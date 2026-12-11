@@ -27,7 +27,6 @@ export type ParticleKind =
 
 export type OverlayKind =
   | 'frost'
-  | 'ice'
   | 'ice-side'
   | 'haze'
   | 'dew'
@@ -286,7 +285,7 @@ export const SOLAR_TERMS: SceneSpec[] = [
     particle: { kind: 'snow', count: 120, size: [1, 2.4], speed: [18, 48], drift: 6, wind: 6 },
     palette: { particle: C.snow },
     accumulation: { ...SNOW_ACCUM, maxHeight: 22 },
-    overlay: 'ice',
+    overlay: 'ice-side',
     overlayStrength: 0.9,
     overlayTint: '#a7d4ff',
   },

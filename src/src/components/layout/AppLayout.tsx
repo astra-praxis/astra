@@ -39,6 +39,7 @@ import { ensureMobileBridge } from '@/stores/mobile';
 import AccountMenu from '@/components/account/AccountMenu';
 import Modal from '@/components/ui/Modal';
 import AgentPage from '@/pages/agent/AgentPage';
+import SettingsSidebar from '@/pages/settings/components/SettingsSidebar';
 import SidebarPanel from './SidebarPanel';
 import SearchPalette from './SearchPalette';
 import './layout.scss';
@@ -60,6 +61,18 @@ const HUB_ITEMS: HubItem[] = [
   { label: '模型管理', desc: '本地模型与推理服务', path: '/models', icon: Cpu },
   { label: 'AI 服务商', desc: 'OpenAI / Anthropic 兼容服务商', path: '/providers', icon: Plug },
   { label: '工具箱', desc: '下载、网络等辅助工具', path: '/tools', icon: Wrench },
+];
+
+/** 这些路由从设置侧栏跳转过来，保留设置左栏，只替换右侧内容 */
+const SETTINGS_PANEL_PATHS = [
+  '/serve',
+  '/remote',
+  '/market/mcp',
+  '/market/skills',
+  '/workspace',
+  '/models',
+  '/providers',
+  '/tools',
 ];
 
 export default function AppLayout() {
@@ -140,6 +153,12 @@ export default function AppLayout() {
   const isDevMode = location.pathname.startsWith('/dev-mode');
   const isAgent = location.pathname === '/' || location.pathname.startsWith('/agent');
   const pageTitlebarId = isAgent ? 'agent' : null;
+  const isSettingsPanel =
+    !isAgent &&
+    !isDevMode &&
+    SETTINGS_PANEL_PATHS.some(
+      (p) => location.pathname === p || location.pathname.startsWith(`${p}/`),
+    );
 
   // macOS 用 Overlay 标题栏（原生栏透明融入、红绿灯叠在自定义标题栏上，
   // 自定义栏必须保留：拖拽区 + 红绿灯留白）；Windows/Linux 下 titleBarStyle
@@ -156,12 +175,21 @@ export default function AppLayout() {
             className="titlebar-left agent-titlebar-left"
             id={pageTitlebarId ? `${pageTitlebarId}-titlebar-left` : undefined}
           >
+            <button
+              type="button"
+              className="titlebar-sidebar-toggle"
+              onClick={toggleSidebarCollapsed}
+              title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              aria-expanded={!sidebarCollapsed}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen size={15} strokeWidth={1.8} />
+              ) : (
+                <PanelLeftClose size={15} strokeWidth={1.8} />
+              )}
+            </button>
             <SearchButton onClick={() => setSearchOpen(true)} />
-          </div>
-
-          <div className="titlebar-center">
-            <img className="titlebar-logo" src="/logo.png" alt="Astra logo" />
-            <span className="title-bar-title">Astra</span>
           </div>
 
           <div className="titlebar-right">
@@ -218,19 +246,21 @@ export default function AppLayout() {
             >
               <LayoutGrid size={16} strokeWidth={1.9} />
             </button>
-            <button
-              className="sidebar-toggle"
-              onClick={toggleSidebarCollapsed}
-              title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-              aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-              aria-expanded={!sidebarCollapsed}
-            >
-              {sidebarCollapsed ? (
-                <PanelLeftOpen size={16} strokeWidth={1.8} />
-              ) : (
-                <PanelLeftClose size={16} strokeWidth={1.8} />
-              )}
-            </button>
+            {!isMac && (
+              <button
+                className="sidebar-toggle"
+                onClick={toggleSidebarCollapsed}
+                title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                aria-expanded={!sidebarCollapsed}
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen size={16} strokeWidth={1.8} />
+                ) : (
+                  <PanelLeftClose size={16} strokeWidth={1.8} />
+                )}
+              </button>
+            )}
           </div>
 
           <SidebarPanel onSearch={() => setSearchOpen(true)} showSearchButton={!isMac} />
@@ -276,7 +306,24 @@ export default function AppLayout() {
                       </button>
                     </div>
                     <div className="page-modal-body">
-                      <Outlet />
+                      {isSettingsPanel ? (
+                        <div className="settings-page">
+                          <aside className="settings-sidebar">
+                            <div className="sidebar-brand">
+                              <h1>设置</h1>
+                              <p>配置 Astra 的工作方式、模型行为与本地环境</p>
+                            </div>
+                            <SettingsSidebar active="" />
+                          </aside>
+                          <div className="settings-main">
+                            <div className="settings-panel-content">
+                              <Outlet />
+                            </div>
+                          </div>
+                        </div>
+                      ) : (
+                        <Outlet />
+                      )}
                     </div>
                   </div>
                 </div>

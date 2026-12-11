@@ -1,5 +1,5 @@
 /**
- * 季节氛围：一键切换 24 节气场景（自动 / 关闭 / 手动预览）。
+ * 季节氛围：开关式启停 + 24 节气手动预览（点「自动」恢复跟随当前节气）。
  * 设置立即生效（不走底部保存栏）。
  */
 import { SOLAR_TERMS, SEASON_LABEL, currentTermId, termName } from '@/lib/seasonScenes';
@@ -7,43 +7,63 @@ import { useSeasonSceneStore } from '@/stores/seasonScene';
 import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 
+function Switch({ on, onToggle, title }: { on: boolean; onToggle: () => void; title: string }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      className={`agent-perm-switch${on ? ' is-on' : ''}`}
+      title={title}
+      onClick={onToggle}
+    >
+      <span className="agent-perm-knob" />
+    </button>
+  );
+}
+
 export default function SeasonSettings() {
   const mode = useSeasonSceneStore((s) => s.mode);
   const setMode = useSeasonSceneStore((s) => s.setMode);
 
+  const enabled = mode !== 'off';
   const autoName = termName(currentTermId());
   const isManual = mode !== 'auto' && mode !== 'off';
+
+  const desc = !enabled
+    ? '已关闭：不渲染任何粒子与覆盖层。'
+    : isManual
+      ? `手动预览：${termName(mode)}（点下方「自动」恢复跟随节气）。`
+      : `跟随当前节气（现在：${autoName}）。`;
 
   return (
     <SettingsSection
       iconId="season"
       title="季节氛围"
-      desc="对话框的粒子与节气氛围效果；默认跟随当前节气，也可以手动挑选预览。"
+      desc="对话框的粒子与节气氛围效果；可一键关闭，也可以手动挑选某个节气预览。"
     >
-      <SettingsRow
-        title="模式"
-        desc={`自动会按当前节气切换（现在：${autoName}）。关闭后不渲染任何粒子与覆盖层。`}
-      >
-        <select
-          value={isManual ? '__manual' : mode}
-          onChange={(e) => {
-            if (e.target.value === '__manual') return;
-            setMode(e.target.value);
-          }}
-          className="agent-perm-input agent-perm-input--select"
-        >
-          <option value="auto">自动（跟随节气 · {autoName}）</option>
-          <option value="off">关闭</option>
-          {isManual && <option value="__manual">手动：{termName(mode)}</option>}
-        </select>
+      <SettingsRow title="启用季节氛围" desc={desc}>
+        <Switch
+          on={enabled}
+          title={enabled ? '关闭季节氛围' : '开启季节氛围'}
+          onToggle={() => setMode(enabled ? 'off' : 'auto')}
+        />
       </SettingsRow>
 
       <SettingsRow
-        title="24 节气"
-        desc="点选立即应用并预览；选回上方「自动」即恢复跟随当前节气。"
+        title="节气预览"
+        desc="点选立即切换为该节气；点「自动」恢复跟随当前节气。"
         stacked
       >
         <div className="season-grid">
+          <button
+            type="button"
+            className={`season-chip${mode === 'auto' ? ' is-active' : ''}`}
+            onClick={() => setMode('auto')}
+          >
+            <span className="season-chip__name">自动</span>
+            <span className="season-chip__season">跟随</span>
+          </button>
           {SOLAR_TERMS.map((t) => (
             <button
               key={t.id}

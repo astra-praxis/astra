@@ -324,3 +324,53 @@ test('deduper: LRU caps at 128 entries, oldest msg_id is forgotten', () => {
   // 重插 0 时按 LRU 把次老的 1 挤出（正确行为），最近的 128 仍在 → 重复
   assert.equal(d.duplicate('c1', 128, 'm128', 's1', 1400), true);
 });
+
+test('collectProjectDirs: workspace projects first, recents appended, current flagged', () => {
+  const { collectProjectDirs } = load();
+  const dirs = collectProjectDirs({
+    current: '/Users/han/projA',
+    projects: [
+      { name: 'projA', path: '/Users/han/projA' },
+      { name: 'projB', path: '/Users/han/projB' },
+    ],
+    recents: ['/Users/han/old', '/Users/han/projA'],
+  });
+  // 跨 realm 数组原型不同，用 JSON 串比较
+  assert.equal(
+    JSON.stringify(dirs.map((d) => d.path)),
+    JSON.stringify(['/Users/han/projA', '/Users/han/projB', '/Users/han/old']),
+  );
+  assert.equal(dirs[0].name, 'projA');
+  assert.equal(dirs[0].current, true);
+  assert.equal(dirs[0].recent, false); // 工作空间项目优先于最近
+  assert.equal(dirs[2].recent, true);
+  assert.equal(dirs[2].name, 'old'); // 最近目录用末段名
+  assert.equal(dirs[2].current, false);
+});
+
+test('collectProjectDirs: current only in recents is deduped and flagged', () => {
+  const { collectProjectDirs } = load();
+  const dirs = collectProjectDirs({
+    current: '/Users/han/tmp/notInProjects',
+    projects: [{ name: 'projB', path: '/Users/han/projB' }],
+    recents: ['/Users/han/tmp/notInProjects'],
+  });
+  assert.equal(dirs.length, 2);
+  const cur = dirs.find((d) => d.path === '/Users/han/tmp/notInProjects');
+  assert.ok(cur);
+  assert.equal(cur.current, true);
+  assert.equal(cur.recent, true);
+  assert.equal(cur.name, 'notInProjects');
+});
+
+test('collectProjectDirs: tolerates malformed entries and empty current', () => {
+  const { collectProjectDirs } = load();
+  const dirs = collectProjectDirs({
+    current: '',
+    projects: [{ name: 1, path: 2 }, null, { path: '  /Users/han/x  ' }],
+    recents: 'not-an-array',
+  });
+  assert.equal(JSON.stringify(dirs.map((d) => d.path)), JSON.stringify(['/Users/han/x']));
+  assert.equal(dirs[0].name, 'x');
+  assert.equal(dirs[0].current, false);
+});

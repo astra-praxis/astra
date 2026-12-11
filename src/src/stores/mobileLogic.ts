@@ -231,3 +231,46 @@ export function planModelSelection(req: {
   }
   return { ok: false, error: '未知的模型来源' };
 }
+
+// ===== PC 目录切换（手机端 fs_dirs / fs_set_dir） =====
+
+export interface ProjectDirEntry {
+  /** 展示名（项目名；最近目录用末段名） */
+  name: string;
+  /** 绝对路径（手机端切换与文件浏览都以它为根） */
+  path: string;
+  /** 来源是否为「最近使用」 */
+  recent: boolean;
+  /** 是否为桌面当前打开的项目 */
+  current: boolean;
+}
+
+/** 手机可切换的 PC 目录候选：工作空间项目优先，其次最近使用；去重并标记当前。
+ *  纯函数（零 import）。返回集合同时是 fs_set_dir 的白名单——桌面端再校验一次，
+ *  手机只能切到桌面已经知道的项目/最近目录，不能把 Agent 指到任意路径。 */
+export function collectProjectDirs(input: {
+  current: string;
+  projects: ReadonlyArray<{ name?: unknown; path?: unknown }>;
+  recents: unknown;
+}): ProjectDirEntry[] {
+  const current = (input.current ?? '').trim();
+  const out: ProjectDirEntry[] = [];
+  const seen = new Set<string>();
+  const push = (name: unknown, path: unknown, recent: boolean) => {
+    const p = typeof path === 'string' ? path.trim() : '';
+    if (!p || seen.has(p)) return;
+    seen.add(p);
+    const n = typeof name === 'string' ? name.trim() : '';
+    out.push({ name: n || p.split('/').pop() || p, path: p, recent, current: p === current });
+  };
+  for (const proj of input.projects) {
+    if (proj) push(proj.name, proj.path, false);
+  }
+  const recents = Array.isArray(input.recents) ? input.recents : [];
+  for (const r of recents) {
+    if (typeof r === 'string' && r.trim()) push(r.split('/').pop(), r, true);
+  }
+  // 当前目录可能来自临时选择（不在项目/最近里），补进来并标记当前
+  if (current) push(current.split('/').pop(), current, true);
+  return out;
+}

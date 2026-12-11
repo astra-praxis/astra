@@ -456,3 +456,12 @@
     font-size: 12px;
   }
 }
+
+/* ===== 设置页复用：设备与中继 ===== */
+/* RemoteSettings 的两张卡片（公网中继 / 设备密钥）需要纵向间距，
+   与遥控页 .remote-page 的 16px 节奏保持一致 */
+.remote-settings {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}

@@ -2,21 +2,24 @@
  * 手机遥控桥（前端转接层）。
  *
  * mobile_bridge.rs 在局域网起 HTTP+WS 服务（扫码即绑定）；对话真相仍在 agent store，
- * 队列真相也是（Zed 式排队 + 既有续发 effect）。本模块只做四件事：
+ * 队列真相也是（Zed 式排队 + 既有续发 effect）。本模块只做五件事：
  * 1. 把手机的 WS 指令（发送 / 排序 / 删除）翻译成 agent store 的既有动作
  *    （目标空闲 → 直接起跑；目标在跑 → 入队等既有续发）
  * 2. 把桌面队列变化镜像给桥（hello 快照 + 增量广播），配对数同步展示
  * 3. 驻留会话 Run 结算且仍有排队时，把它换到前台，让 AgentPage 既有续发 effect 接手
  * 4. 把桌面配置（模型来源 / 思考 / 放权）镜像给桥，并接收手机的配置修改
+ * 5. 把手机的 PC 文件浏览 / 目录切换（fs_*）转给桌面既有文件能力
  */
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 import { useAgentStore, ensureAgentListeners, type UserImage } from '@/stores/agent';
 import { useChatToolbarStore } from './chatToolbar';
+import { useWorkspaceStore } from './workspace';
 import type { AgentSessionMeta } from '@/pages/agent/AgentHistoryPanel';
 import type { EnqueuePlan, MobileSkillLite } from './mobileLogic';
 import {
+  collectProjectDirs,
   normalizeAutoMode,
   normalizeEffort,
   parseMobileSend,
@@ -77,6 +80,9 @@ interface MobileBridgeState {
   relayError: string;
   relayStart: (opts: { host: string; controlPort: number; token: string; tls: boolean }) => Promise<void>;
   relayStop: () => Promise<void>;
+  /** 只读同步桥/中继真实状态（应用启动自动重连中继时 info 会是空的）：
+   *  桥未运行则不拉起，仅把 info 归空；桥在跑则拉完整入口信息（含 relay） */
+  refreshInfo: () => Promise<void>;
   /** 已入库的中继配置（relay.json）：表单回填用；开启成功后自动落盘 */
   relayConfig: RelayConfig | null;
   relayConfigLoaded: boolean;
@@ -128,7 +134,7 @@ export const useMobileBridgeStore = create<MobileBridgeState>((set, get) => ({
     set({ starting: true, error: '' });
     try {
       const info = await invoke<MobileBridgeInfo>('mobile_bridge_start');
-      set({ info, running: true, starting: false });
+      set({ info, running: true, starting: false, relayOn: info.relay != null });
       // 重启 = 新 token = 桥侧空镜像；立即推一次让 hello 快照有数据
       pushQueueSnapshot();
       pushConfig();
@@ -229,6 +235,9 @@ export const useMobileBridgeStore = create<MobileBridgeState>((set, get) => ({
         relayError: e instanceof Error ? e.message : String(e),
         relayStarting: false,
       });
+      // 失败可能是「中继已在运行」（应用启动自动重连 / 并发开启）：同步一次真实状态，
+      // 命中则 UI 自动切到「停止中继」
+      void get().refreshInfo();
     }
   },
   relayStop: async () => {
@@ -253,6 +262,29 @@ export const useMobileBridgeStore = create<MobileBridgeState>((set, get) => ({
       });
     }
   },
+
+  /** 只读同步桥/中继真实状态：不调用 start（避免误拉起桥），
+   *  仅当桥已在跑时取完整 info（令牌/QR 不变，已在跑时 start 原样返回） */
+  refreshInfo: async () => {
+    try {
+      const status = await invoke<BridgeStatus>('mobile_bridge_status');
+      if (!status.running) {
+        set({ info: null, running: false, paired: 0, relayOn: false });
+        return;
+      }
+      const info = await invoke<MobileBridgeInfo>('mobile_bridge_start');
+      set({
+        info,
+        running: true,
+        paired: status.paired,
+        relayOn: info.relay != null,
+        // 状态已核对，旧的中继报错不再成立
+        relayError: info.relay != null ? '' : get().relayError,
+      });
+    } catch {
+      // 后端不可用（本地调试）时忽略
+    }
+  },
 }));
 
 // ===== 手机指令 → agent store =====
@@ -260,6 +292,33 @@ export const useMobileBridgeStore = create<MobileBridgeState>((set, get) => ({
 /** 给手机端弹 toast（复用桥的广播通道） */
 function phoneToast(text: string) {
   invoke('mobile_bridge_server_event', { value: { type: 'toast', text } }).catch(() => {});
+}
+
+/** 读取桌面「最近使用目录」（localStorage，缺失/损坏时返回空） */
+function readRecentProjects(): string[] {
+  try {
+    const list = JSON.parse(localStorage.getItem('astra.recentProjects') ?? '[]');
+    return Array.isArray(list) ? list.filter((p): p is string => typeof p === 'string') : [];
+  } catch {
+    return [];
+  }
+}
+
+/** 手机可切换的 PC 目录候选：工作空间项目 + 最近使用；该集合同时作为 fs_set_dir 白名单 */
+function mobileDirCandidates(current: string) {
+  return collectProjectDirs({
+    current,
+    projects: useWorkspaceStore.getState().projects.map((p) => ({ name: p.name, path: p.path })),
+    recents: readRecentProjects(),
+  });
+}
+
+/** 回 fs_set_dir 结果（成功带新当前目录，失败带原因） */
+function respondFsSetDir(reqId: number, project: string | null, error: string | null) {
+  const value: Record<string, unknown> = { type: 'fs_set_dir_result', req_id: reqId };
+  if (project) value.project = project;
+  if (error) value.error = error;
+  invoke('mobile_bridge_server_event', { value }).catch(() => {});
 }
 
 /** 手机入队消息去重器（模块级单例：跨会话、跨页面生命周期生效） */
@@ -729,6 +788,42 @@ async function handleBridgeEvent(ev: BridgeEvent) {
               value: { type: 'fs_read_result', req_id: reqId, error: String(e) },
             }).catch(() => {});
           });
+      }
+      break;
+    case 'fs_dirs':
+      // 手机查看 PC 目录：当前项目 + 工作空间项目 + 最近使用（此集合即切换白名单）
+      {
+        const reqId = ev.req_id ?? 0;
+        const current = useAgentStore.getState().projectPath;
+        const value: Record<string, unknown> = {
+          type: 'fs_dirs_result',
+          req_id: reqId,
+          dirs: mobileDirCandidates(current),
+        };
+        if (current) value.project = current;
+        invoke('mobile_bridge_server_event', { value }).catch(() => {});
+      }
+      break;
+    case 'fs_set_dir':
+      // 手机切换 PC 项目目录：只允许切到候选目录（安全边界在桌面端强制，不信手机）
+      {
+        const reqId = ev.req_id ?? 0;
+        const target = String(ev.path ?? '').trim();
+        const agent = useAgentStore.getState();
+        if (!target || !mobileDirCandidates(agent.projectPath).some((d) => d.path === target)) {
+          respondFsSetDir(reqId, null, '该目录不在 PC 端可选范围内');
+          break;
+        }
+        if (agent.sessionBusy) {
+          respondFsSetDir(reqId, null, 'PC 端正在运行，请结束后再切换目录');
+          break;
+        }
+        if (target !== agent.projectPath) {
+          // 复用桌面既有入口：空草稿原地改绑；有内容时自动开新 tab（Thread 锚点不可变）
+          agent.openDraftForProject(target);
+        }
+        respondFsSetDir(reqId, useAgentStore.getState().projectPath || target, null);
+        phoneToast('PC 目录已切换');
       }
       break;
     case 'queue_reorder':

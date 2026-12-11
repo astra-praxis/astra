@@ -122,6 +122,29 @@ fn live_events_for_hello() -> Vec<Value> {
         .collect()
 }
 
+/// 桌面机标识（hello.machine 下发）：手机端用用户名作为已绑定桌面的显示名，
+/// hostname 作副标题；两者都取不到时手机端回落 host:port。
+/// 结果进程内缓存（env/hostname 不随连接变化，避免每连接 spawn 子进程）。
+fn machine_identity() -> &'static (String, String) {
+    static IDENTITY: OnceLock<(String, String)> = OnceLock::new();
+    IDENTITY.get_or_init(|| {
+        let user = std::env::var("USER")
+            .or_else(|_| std::env::var("USERNAME"))
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let host = std::process::Command::new("hostname")
+            .arg("-s")
+            .output()
+            .ok()
+            .and_then(|o| String::from_utf8(o.stdout).ok())
+            .map(|s| s.trim().to_string())
+            .filter(|s| !s.is_empty())
+            .unwrap_or_default();
+        (user, host)
+    })
+}
+
 // --- 待处置上下文：问题/权限卡片 id → 会话 id（scoped 作答校验归属用） ---
 
 /// 上限防膨胀（超限整体清空：最坏情况是 scoped 设备短暂答不了老卡片）
@@ -1151,6 +1174,7 @@ async fn ws_connection(socket: axum::extract::ws::WebSocket, shared: BridgeShare
                 .unwrap_or(false)
         })
         .collect::<Vec<_>>();
+    let (machine_user, machine_host) = machine_identity();
     let hello = json!({
         "type": "hello",
         "sessions": sessions,
@@ -1159,6 +1183,8 @@ async fn ws_connection(socket: axum::extract::ws::WebSocket, shared: BridgeShare
         "current": current,
         "live": live,
         "scope": ctx.scope.tag(),
+        // 桌面机标识：手机端把用户名作为绑定项显示名（host 作副标题）
+        "machine": { "user": machine_user, "host": machine_host },
     });
     let _ = out_tx.send(hello.to_string()).await;
 
@@ -1308,6 +1334,23 @@ async fn handle_client_msg(
             let _ = shared.app.emit(
                 "mobile-bridge-event",
                 json!({ "type": "fs_read", "req_id": req_id, "path": path, "client": format!("c{}", conn_id) }),
+            );
+        }
+        // 手机查看 / 切换 PC 项目目录：候选范围与白名单校验同样在前端（workspace state 住在那），
+        // 桥只做 req_id 透传；结果经 mobile_bridge_server_event 广播回手机
+        Some("fs_dirs") => {
+            let req_id = v["req_id"].as_u64().unwrap_or(0);
+            let _ = shared.app.emit(
+                "mobile-bridge-event",
+                json!({ "type": "fs_dirs", "req_id": req_id, "client": format!("c{}", conn_id) }),
+            );
+        }
+        Some("fs_set_dir") => {
+            let req_id = v["req_id"].as_u64().unwrap_or(0);
+            let path = v["path"].as_str().unwrap_or("").to_string();
+            let _ = shared.app.emit(
+                "mobile-bridge-event",
+                json!({ "type": "fs_set_dir", "req_id": req_id, "path": path, "client": format!("c{}", conn_id) }),
             );
         }
         Some("queue_reorder") => {

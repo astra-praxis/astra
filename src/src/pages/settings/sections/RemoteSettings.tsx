@@ -39,6 +39,7 @@ export default function RemoteSettings() {
   const relayError = useMobileBridgeStore((s) => s.relayError);
   const relayStart = useMobileBridgeStore((s) => s.relayStart);
   const relayStop = useMobileBridgeStore((s) => s.relayStop);
+  const refreshInfo = useMobileBridgeStore((s) => s.refreshInfo);
   const relayConfig = useMobileBridgeStore((s) => s.relayConfig);
   const relayConfigLoaded = useMobileBridgeStore((s) => s.relayConfigLoaded);
   const relayConfigLoad = useMobileBridgeStore((s) => s.relayConfigLoad);
@@ -64,7 +65,17 @@ export default function RemoteSettings() {
   useEffect(() => {
     void refreshKeys();
     void relayConfigLoad();
-  }, [refreshKeys, relayConfigLoad]);
+    // 应用启动时后端会自动重连中继（relay_auto_resume），但 store.info 是空的；
+    // 不同步的话这里会一直显示「开启中继」，点了只会报错
+    void refreshInfo();
+  }, [refreshKeys, relayConfigLoad, refreshInfo]);
+
+  // 切回窗口/账户切换后中继可能已自动恢复：再对一次真实状态
+  useEffect(() => {
+    const onFocus = () => void refreshInfo();
+    window.addEventListener('focus', onFocus);
+    return () => window.removeEventListener('focus', onFocus);
+  }, [refreshInfo]);
 
   // 已入库的中继配置回填表单（仅当表单还是初始空值时，避免覆盖正在输入的内容）
   useEffect(() => {
@@ -225,7 +236,9 @@ export default function RemoteSettings() {
             </button>
           </div>
         )}
-        {relayError && <div className="remote-page__form-error" role="alert">{relayError}</div>}
+        {relayError && !info?.relay && (
+          <div className="remote-page__form-error" role="alert">{relayError}</div>
+        )}
       </section>
 
       {/* ===== 持久设备 key ===== */}

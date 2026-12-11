@@ -13,6 +13,14 @@ pub(crate) struct SubProject {
     path: String,
 }
 
+/// 目录浏览条目（项目文件浏览器用）
+#[derive(Debug, Serialize)]
+pub(crate) struct DirEntryInfo {
+    name: String,
+    path: String,
+    is_dir: bool,
+}
+
 #[derive(Debug, Serialize)]
 pub(crate) struct ProjectCard {
     name: String,
@@ -21,7 +29,41 @@ pub(crate) struct ProjectCard {
     sub_projects: Vec<SubProject>,
 }
 
-// ===== 命令：扫描工作空间 =====
+// ===== 命令：列出目录一级条目（项目文件浏览器） =====
+
+/// 列出目录下的一级条目：目录在前、按名称排序；跳过隐藏项；上限 2000 条。
+#[tauri::command]
+pub(crate) async fn list_dir_entries(path: String) -> Result<Vec<DirEntryInfo>, String> {
+    tokio::task::spawn_blocking(move || {
+        let dir = Path::new(&path);
+        let entries = fs::read_dir(dir).map_err(|e| format!("读取目录失败: {e}"))?;
+        let mut out: Vec<DirEntryInfo> = Vec::new();
+        for entry in entries.flatten() {
+            if out.len() >= 2000 {
+                break;
+            }
+            let name = entry.file_name().to_string_lossy().to_string();
+            if name.starts_with('.') {
+                continue;
+            }
+            let entry_path = entry.path();
+            let is_dir = entry.file_type().map(|t| t.is_dir()).unwrap_or(false);
+            out.push(DirEntryInfo {
+                name,
+                path: entry_path.to_string_lossy().to_string(),
+                is_dir,
+            });
+        }
+        out.sort_by(|a, b| {
+            b.is_dir
+                .cmp(&a.is_dir)
+                .then_with(|| a.name.to_lowercase().cmp(&b.name.to_lowercase()))
+        });
+        Ok(out)
+    })
+    .await
+    .map_err(|e| format!("任务执行失败: {e}"))?
+}
 
 #[tauri::command]
 pub(crate) async fn scan_workspace(path: String) -> Result<Vec<ProjectCard>, String> {

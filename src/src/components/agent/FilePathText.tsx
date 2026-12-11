@@ -18,6 +18,7 @@
 import { useEffect, useState, type MouseEvent } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { useFilePreviewStore } from '@/stores/filePreview';
+import { useAgentStore } from '@/stores/agent';
 import { useWorkspaceStore } from '@/stores/workspace';
 
 // 绝对路径：POSIX 以 / 开头，Windows 盘符 C:\ 开头；排除 URL、空白与常见包裹符号
@@ -45,7 +46,37 @@ export function isAbsoluteFilePath(s: string): boolean {
 }
 
 export function openFilePath(path: string) {
-  useFilePreviewStore.getState().openFile(path);
+  useFilePreviewStore.getState().openFile(resolvePathForOpen(path));
+}
+
+/** 当前解析基准：优先当前 Agent 会话的项目根，其次活动工作空间。 */
+function currentBaseDir(): string | null {
+  return useAgentStore.getState().projectPath || useWorkspaceStore.getState().activePath || null;
+}
+
+/**
+ * 把相对路径按当前项目根解析为绝对路径（规范化 . / .. / 重复分隔符）。
+ * 已是绝对路径（POSIX / Windows 盘符）时原样返回。
+ */
+export function resolvePathForOpen(path: string): string {
+  if (/^(?:[A-Za-z]:[\\/]|\/)/.test(path)) return path;
+  const base = currentBaseDir();
+  if (!base) return path;
+  const sep = base.includes('\\') && !base.includes('/') ? '\\' : '/';
+  const combined = `${base}${sep}${path}`.replace(/[\\/]+/g, sep);
+  const isWin = /^[A-Za-z]:/.test(combined);
+  const root = isWin ? combined.slice(0, 2) : '';
+  const rest = isWin ? combined.slice(2) : combined;
+  const out: string[] = [];
+  for (const seg of rest.split(/[\\/]/)) {
+    if (!seg || seg === '.') continue;
+    if (seg === '..') {
+      out.pop();
+      continue;
+    }
+    out.push(seg);
+  }
+  return isWin ? `${root}${sep}${out.join(sep)}` : `/${out.join('/')}`;
 }
 
 /** 存在性验证缓存：key = baseDir\0candidate，跨实例去重避免重复 IPC */
@@ -59,7 +90,7 @@ const CANDIDATE_LIMIT = 50;
  * 解析失败或不存在返回 false。结果缓存，同一「基准 + 路径」只发一次 IPC。
  */
 export function verifyPathExists(path: string): Promise<boolean> {
-  const baseDir = useWorkspaceStore.getState().activePath || null;
+  const baseDir = currentBaseDir();
   const key = `${baseDir ?? ''}\u0000${path}`;
   let p = existsCache.get(key);
   if (!p) {

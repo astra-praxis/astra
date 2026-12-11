@@ -1,46 +1,70 @@
 /**
- * 应用布局：可拖拽标题栏 + 侧边栏 + 内容区
- * 移植自 src/routes/+layout.svelte
+ * 应用布局：标题栏 + 全局侧栏（搜索 / 会话历史）+ Agent 常驻底页。
+ *
+ * 信息架构（单页 + 弹框）：
+ * - Agent 页是唯一常驻页面，任何时刻都挂在内容区底部。
+ * - 其余功能（Agent 服务 / 手机遥控 / MCP / 技能 / 工作空间 / 设置 / 模型等）
+ *   不再占用左侧菜单，改为「全部功能」弹框入口，打开后以浮层弹框叠加在
+ *   Agent 之上（路由仍是真实路径，深链可用；关闭即回到 /agent）。
  */
 import { useEffect, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router';
 import { invoke } from '@tauri-apps/api/core';
 import {
-  Bot,
-  FolderOpen,
-  Blocks,
-  GraduationCap,
   Activity,
-  Square,
-  X,
+  ArrowLeft,
+  Blocks,
+  Cpu,
+  FolderOpen,
+  FolderTree,
+  GraduationCap,
+  LayoutGrid,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Plug,
+  Plus,
+  Search,
   Server,
+  Settings,
   Smartphone,
+  Wrench,
+  X,
 } from 'lucide-react';
-import { useNmStore } from '@/stores/nm';
 import { useFavoriteStore } from '@/stores/favorite';
 import { useChatToolbarStore } from '@/stores/chatToolbar';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { useAgentStore } from '@/stores/agent';
+import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { ensureMobileBridge } from '@/stores/mobile';
 import AccountMenu from '@/components/account/AccountMenu';
+import Modal from '@/components/ui/Modal';
+import AgentPage from '@/pages/agent/AgentPage';
+import SidebarPanel from './SidebarPanel';
+import SearchPalette from './SearchPalette';
 import './layout.scss';
 
-const menuItems = [
-  { id: 'agent', label: 'Agent', path: '/agent', icon: Bot },
-  { id: 'serve', label: 'Agent 服务', path: '/serve', icon: Server },
-  { id: 'remote', label: '手机遥控', path: '/remote', icon: Smartphone },
-  { id: 'workspace', label: '工作空间', path: '/workspace', icon: FolderOpen },
-  { id: 'market-mcp', label: '扩展管理', path: '/market/mcp', icon: Blocks },
-  { id: 'market-skills', label: '技能管理', path: '/market/skills', icon: GraduationCap },
+interface HubItem {
+  label: string;
+  desc: string;
+  path: string;
+  icon: typeof Server;
+}
+
+const HUB_ITEMS: HubItem[] = [
+  { label: 'Agent 服务', desc: '把 Agent 以本地服务方式暴露给其他客户端', path: '/serve', icon: Server },
+  { label: '手机遥控', desc: '扫码绑定手机，远程操作当前 Agent', path: '/remote', icon: Smartphone },
+  { label: '扩展管理', desc: 'MCP 服务器与运行状态', path: '/market/mcp', icon: Blocks },
+  { label: '技能管理', desc: '用户技能库与技能文档', path: '/market/skills', icon: GraduationCap },
+  { label: '工作空间', desc: '管理项目根目录与项目卡片', path: '/workspace', icon: FolderOpen },
+  { label: '设置', desc: '外观、Agent 行为、记忆与中继', path: '/settings/general', icon: Settings },
+  { label: '模型管理', desc: '本地模型与推理服务', path: '/models', icon: Cpu },
+  { label: 'AI 服务商', desc: 'OpenAI / Anthropic 兼容服务商', path: '/providers', icon: Plug },
+  { label: '工具箱', desc: '下载、网络等辅助工具', path: '/tools', icon: Wrench },
 ];
 
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
-
-  const nmScanning = useNmStore((s) => s.scanning);
-  const nmCleaning = useNmStore((s) => s.cleaning);
-  const nmProgress = useNmStore((s) => s.progress);
-  const stopScan = useNmStore((s) => s.stopScan);
 
   const favorite = useFavoriteStore((s) => s.favorite);
   const loadFavorite = useFavoriteStore((s) => s.load);
@@ -48,10 +72,23 @@ export default function AppLayout() {
   const loadInitialToolbar = useChatToolbarStore((s) => s.loadInitial);
   const loadFromSettings = useWorkspaceStore((s) => s.loadFromSettings);
 
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const projectPath = useAgentStore((s) => s.projectPath);
+  const toggleExplorer = useProjectExplorerStore((s) => s.toggle);
+  const explorerOpen = useProjectExplorerStore((s) => s.open);
 
-  const titleBusy = nmScanning || nmCleaning;
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [hubOpen, setHubOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
+  // 侧栏收起/展开（持久化）；收起后只留图标列
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => localStorage.getItem('astra.sidebar.collapsed') === '1',
+  );
+  const toggleSidebarCollapsed = () => {
+    setSidebarCollapsed((c) => {
+      localStorage.setItem('astra.sidebar.collapsed', c ? '0' : '1');
+      return !c;
+    });
+  };
 
   // 初始化：收藏开发模式 + 工具栏数据 + 工作空间 + 手机遥控桥监听
   useEffect(() => {
@@ -66,10 +103,15 @@ export default function AppLayout() {
   useEffect(() => {
     function handleGlobalKeydown(e: KeyboardEvent) {
       const cmd = e.metaKey || e.ctrlKey;
-      // Cmd+, → 打开设置页
+      // Cmd+K → 打开搜索弹窗
+      if (cmd && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setSearchOpen(true);
+      }
+      // Cmd+, → 打开设置弹框
       if (cmd && e.key === ',') {
         e.preventDefault();
-        navigate('/settings');
+        navigate('/settings/general');
       }
       // Cmd+W → 最小化到托盘（隐藏窗口）
       if (cmd && e.key === 'w' && !e.shiftKey) {
@@ -89,11 +131,14 @@ export default function AppLayout() {
     invoke('drag_window');
   }
 
-  const isActive = (path: string) =>
-    location.pathname === path || location.pathname.startsWith(path + '/');
+  function newChat() {
+    useAgentStore.getState().newTab();
+    navigate('/agent');
+  }
 
   // Agent 页：模型切换收进输入框、顶部功能移入标题栏（页面通过 portal 渲染到挂载点）
-  const isAgent = location.pathname.startsWith('/agent');
+  const isDevMode = location.pathname.startsWith('/dev-mode');
+  const isAgent = location.pathname === '/' || location.pathname.startsWith('/agent');
   const pageTitlebarId = isAgent ? 'agent' : null;
 
   // macOS 用 Overlay 标题栏（原生栏透明融入、红绿灯叠在自定义标题栏上，
@@ -103,122 +148,185 @@ export default function AppLayout() {
   const isMac = navigator.userAgent.includes('Macintosh');
 
   return (
-    <div className={`app-layout${sidebarCollapsed ? ' collapsed' : ''}`}>
+    <div className="app-layout">
       {/* 顶部标题栏（可拖拽）：左 chat 工具 ｜ 中 标题 ｜ 右 状态+快捷入口 */}
       {isMac && (
-      <header className="title-bar" onMouseDown={onTitlebarMouseDown}>
-        {pageTitlebarId ? (
-          // 左侧 padding 留出 macOS 红绿灯区域
+        <header className="title-bar" onMouseDown={onTitlebarMouseDown}>
           <div
             className="titlebar-left agent-titlebar-left"
-            id={`${pageTitlebarId}-titlebar-left`}
-          />
-        ) : (
-          // 其他页面：模型切换等已收进 chat/agent 页输入框，标题栏左侧留空
-          <div className="titlebar-left" />
-        )}
+            id={pageTitlebarId ? `${pageTitlebarId}-titlebar-left` : undefined}
+          >
+            <SearchButton onClick={() => setSearchOpen(true)} />
+          </div>
 
-        <div className="titlebar-center">
-          <img className="titlebar-logo" src="/logo.png" alt="Astra logo" />
-          <span className="title-bar-title">Astra</span>
-        </div>
+          <div className="titlebar-center">
+            <img className="titlebar-logo" src="/logo.png" alt="Astra logo" />
+            <span className="title-bar-title">Astra</span>
+          </div>
 
-        <div className="titlebar-right">
-          {pageTitlebarId && (
-            <div className="agent-titlebar-right" id={`${pageTitlebarId}-titlebar-right`} />
-          )}
-          {favorite && (
-            <button
-              className="titlebar-dev-entry"
-              onClick={() => navigate(`/dev-mode/${encodeURIComponent(favorite.path)}?quick=1`)}
-              title={`开发模式: ${favorite.name}`}
-            >
-              <Activity size={14} strokeWidth={1.8} />
-              <span className="dev-entry-name">{favorite.name}</span>
-            </button>
-          )}
-          <div className={`titlebar-loading${titleBusy ? ' titlebar-visible' : ''}`}>
-            <div className={`titlebar-spinner${titleBusy ? ' spinner-visible' : ''}`} />
-            <span className={`titlebar-progress${titleBusy ? ' progress-visible' : ''}`}>
-              {nmProgress}
-            </span>
-            {nmScanning && (
-              <button className="titlebar-stop-btn" onClick={stopScan} title="停止">
-                <Square size={12} strokeWidth={3} />
+          <div className="titlebar-right">
+            {pageTitlebarId && <div className="agent-titlebar-right" id={`${pageTitlebarId}-titlebar-right`} />}
+            {projectPath && (
+              <button
+                className={`titlebar-project${explorerOpen ? ' is-active' : ''}`}
+                onClick={() => {
+                  if (!explorerOpen) navigate('/agent');
+                  toggleExplorer(projectPath);
+                }}
+                title={`${explorerOpen ? '收起' : '展开'}项目文件`}
+                aria-label={explorerOpen ? '收起项目文件' : '展开项目文件'}
+                aria-pressed={explorerOpen}
+              >
+                <FolderTree size={14} strokeWidth={1.9} />
+              </button>
+            )}
+            {favorite && (
+              <button
+                className="titlebar-dev-entry"
+                onClick={() => navigate(`/dev-mode/${encodeURIComponent(favorite.path)}?quick=1`)}
+                title={`开发模式: ${favorite.name}`}
+              >
+                <Activity size={14} strokeWidth={1.8} />
+                <span className="dev-entry-name">{favorite.name}</span>
               </button>
             )}
           </div>
-        </div>
-      </header>
+        </header>
       )}
 
       <div className="app-body">
         {/* 移动端遮罩 */}
-        {sidebarOpen && (
-          <div className="mobile-overlay" onClick={() => setSidebarOpen(false)} />
-        )}
+        {sidebarOpen && <div className="mobile-overlay" onClick={() => setSidebarOpen(false)} />}
 
         {/* 汉堡按钮（移动端） */}
         <button className="hamburger" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="切换菜单">
-          {sidebarOpen ? (
-            <X size={22} strokeWidth={2.5} />
-          ) : (
-            <MenuIcon />
-          )}
+          {sidebarOpen ? <X size={22} strokeWidth={2.5} /> : <MenuIcon />}
         </button>
 
-        {/* 侧边栏 */}
-        <aside className={`sidebar${sidebarOpen ? ' open' : ''}`}>
-          <div className="sidebar-header">
-            <button
-              className="header-logo-btn"
-              onClick={() => setSidebarCollapsed(!sidebarCollapsed)}
-              title={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
-              aria-label={sidebarCollapsed ? '展开侧边栏' : '收起侧边栏'}
-            >
-              <img className="header-logo" src="/logo.png" alt="Astra logo" />
+        {/* 全局侧栏：新建对话 + 全部功能 + 搜索 + 会话历史 + 账户 */}
+        <aside className={`sidebar${sidebarOpen ? ' open' : ''}${sidebarCollapsed ? ' is-collapsed' : ''}`}>
+          <div className="sidebar-head">
+            <button className="sidebar-new" onClick={newChat} title="新建对话">
+              <Plus size={16} strokeWidth={2.2} />
+              <span className="sidebar-new-label">新建对话</span>
             </button>
-            <h2 className="header-title">Astra</h2>
+            <button
+              className="sidebar-hub"
+              onClick={() => setHubOpen(true)}
+              title="全部功能"
+              aria-label="全部功能"
+            >
+              <LayoutGrid size={16} strokeWidth={1.9} />
+            </button>
+            <button
+              className="sidebar-toggle"
+              onClick={toggleSidebarCollapsed}
+              title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              aria-expanded={!sidebarCollapsed}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen size={16} strokeWidth={1.8} />
+              ) : (
+                <PanelLeftClose size={16} strokeWidth={1.8} />
+              )}
+            </button>
           </div>
 
-          <nav className="sidebar-nav">
-            {menuItems.map((item) => {
-              const Icon = item.icon;
-              return (
-                <a
-                  key={item.id}
-                  href={item.path}
-                  className={isActive(item.path) ? 'active' : ''}
-                  onClick={(e) => {
-                    e.preventDefault();
-                    navigate(item.path);
-                    setSidebarOpen(false);
-                  }}
-                  title={item.label}
-                >
-                  <span className="nav-icon">
-                    <Icon size={18} strokeWidth={1.8} />
-                  </span>
-                  <span className="nav-label">{item.label}</span>
-                </a>
-              );
-            })}
-          </nav>
+          <SidebarPanel onSearch={() => setSearchOpen(true)} showSearchButton={!isMac} />
 
-          {/* 底部：用户入口（praxis 式，legacy 模式不渲染）；设置入口收进用户菜单 */}
           <div className="sidebar-footer">
             <div className="sidebar-footer__account">
               <AccountMenu collapsed={sidebarCollapsed} />
             </div>
+            <button
+              className="sidebar-settings"
+              onClick={() => navigate('/settings/general')}
+              title="设置"
+              aria-label="设置"
+            >
+              <Settings size={16} strokeWidth={1.9} />
+            </button>
           </div>
         </aside>
 
-        {/* 主内容区 */}
+        {/* 主内容区：Agent 常驻；其他路由以弹框叠加 */}
         <main className="content">
-          <Outlet />
+          {isDevMode ? (
+            <Outlet />
+          ) : (
+            <>
+              <AgentPage />
+              {!isAgent && (
+                <div className="page-modal-overlay" onClick={() => navigate('/agent')}>
+                  <div
+                    className="page-modal"
+                    role="dialog"
+                    aria-modal="true"
+                    onClick={(e) => e.stopPropagation()}
+                  >
+                    <div className="page-modal-head">
+                      <button
+                        type="button"
+                        className="page-modal-back"
+                        onClick={() => navigate('/agent')}
+                      >
+                        <ArrowLeft size={15} strokeWidth={2} />
+                        返回
+                      </button>
+                    </div>
+                    <div className="page-modal-body">
+                      <Outlet />
+                    </div>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
         </main>
       </div>
+
+      {/* 全部功能：单页 + 弹框的信息架构入口 */}
+      <Modal open={hubOpen} onClose={() => setHubOpen(false)} title="全部功能" variant="wide">
+        <div className="hub-grid">
+          {HUB_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.path}
+                type="button"
+                className="hub-item"
+                onClick={() => {
+                  setHubOpen(false);
+                  navigate(item.path);
+                }}
+              >
+                <span className="hub-item__icon">
+                  <Icon size={18} strokeWidth={1.8} />
+                </span>
+                <span className="hub-item__text">
+                  <span className="hub-item__label">{item.label}</span>
+                  <span className="hub-item__desc">{item.desc}</span>
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </Modal>
+
+      <SearchPalette open={searchOpen} onClose={() => setSearchOpen(false)} />
     </div>
+  );
+}
+
+/** 顶栏搜索入口：图标 + 文案 + ⌘K（默认收起为图标） */
+function SearchButton({ onClick }: { onClick: () => void }) {
+  return (
+    <button type="button" className="titlebar-search" onClick={onClick} title="搜索（⌘K）">
+      <Search size={14} strokeWidth={2} />
+      <span className="titlebar-search__label">搜索</span>
+      <kbd className="titlebar-search__kbd">⌘K</kbd>
+    </button>
   );
 }
 

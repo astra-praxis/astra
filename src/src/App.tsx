@@ -2,7 +2,6 @@ import { HashRouter, Routes, Route, Navigate } from 'react-router';
 import AccountGate from './components/account/AccountGate';
 import AppLayout from './components/layout/AppLayout';
 import WorkspacePage from './pages/workspace/WorkspacePage';
-import AgentPage from './pages/agent/AgentPage';
 import ToolsPage from './pages/tools/ToolsPage';
 import DownloaderPage from './pages/tools/DownloaderPage';
 import NmPage from './pages/tools/NmPage';
@@ -27,8 +26,9 @@ export default function App() {
       <Routes>
         <Route element={<AppLayout />}>
           <Route path="/" element={<Navigate to="/agent" replace />} />
+          {/* Agent 页是唯一常驻底页（由 AppLayout 直接渲染）；其余页面走 Outlet 叠加为弹框 */}
+          <Route path="/agent" element={null} />
           <Route path="/workspace" element={<WorkspacePage />} />
-          <Route path="/agent" element={<AgentPage />} />
           <Route path="/tools" element={<ToolsPage />} />
           <Route path="/tools/downloader" element={<DownloaderPage />} />
           <Route path="/tools/nm" element={<NmPage />} />

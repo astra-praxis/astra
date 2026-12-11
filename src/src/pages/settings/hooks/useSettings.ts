@@ -16,6 +16,7 @@ import type {
   GenerationConfigState,
   ProviderInfo,
   SettingsValues,
+  ToolConfigDir,
   WorkspaceConfig,
 } from '../settings.types';
 
@@ -76,6 +77,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         searchEndpoint: settings.search_endpoint ?? '',
         memoryAgentSummary: settings.memory_agent_summary ?? false,
         memorySummaryProviderId: settings.memory_summary_provider_id ?? null,
+        toolConfigDirs: settings.tool_config_dirs ?? [],
         genConfig: gen,
       };
 
@@ -131,13 +133,18 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           search_endpoint: draft.searchEndpoint.trim() || null,
           memory_agent_summary: draft.memoryAgentSummary,
           memory_summary_provider_id: draft.memorySummaryProviderId,
+          tool_config_dirs: normalizeToolConfigDirs(draft.toolConfigDirs),
         },
       });
       await invoke('generation_set_config', { config: draft.genConfig });
 
       // 保存值即新基线（搜索地址按保存时的 trim 归一，避免基线与草稿永久不等）
       set({
-        baseline: { ...draft, searchEndpoint: draft.searchEndpoint.trim() },
+        baseline: {
+          ...draft,
+          searchEndpoint: draft.searchEndpoint.trim(),
+          toolConfigDirs: normalizeToolConfigDirs(draft.toolConfigDirs),
+        },
         saving: false,
         savedFlash: true,
       });
@@ -159,6 +166,14 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 }));
 
+/** 工具目录覆盖：只保留 path 非空的项，并按 id 排序（与保存时的归一一致） */
+function normalizeToolConfigDirs(dirs: ToolConfigDir[]): ToolConfigDir[] {
+  return dirs
+    .filter((d) => !!d.path)
+    .map((d) => ({ id: d.id, path: d.path }))
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
 /** 脏检查：草稿与基线是否一致（搜索地址按 trim 归一，与保存逻辑一致） */
 export function settingsEqual(a: SettingsValues, b: SettingsValues): boolean {
   return (
@@ -170,6 +185,9 @@ export function settingsEqual(a: SettingsValues, b: SettingsValues): boolean {
     a.searchEndpoint.trim() === b.searchEndpoint.trim() &&
     a.memoryAgentSummary === b.memoryAgentSummary &&
     a.memorySummaryProviderId === b.memorySummaryProviderId &&
+    a.toolConfigDirs.length === b.toolConfigDirs.length &&
+    JSON.stringify(normalizeToolConfigDirs(a.toolConfigDirs)) ===
+      JSON.stringify(normalizeToolConfigDirs(b.toolConfigDirs)) &&
     JSON.stringify(a.genConfig) === JSON.stringify(b.genConfig)
   );
 }

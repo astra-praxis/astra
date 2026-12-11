@@ -20,6 +20,22 @@ export interface WorkspaceConfig {
   path: string;
 }
 
+/** 单个 Agent 工具的配置目录覆盖（与后端 ToolConfigDir 对齐） */
+export interface ToolConfigDir {
+  id: string;
+  /** null = 使用该工具默认目录 */
+  path: string | null;
+}
+
+/** 工具配置目录清单项（tool_config_catalog 返回，与后端 ToolConfigEntry 对齐） */
+export interface ToolConfigEntry {
+  id: string;
+  label: string;
+  default_path: string;
+  exists: boolean;
+  is_astra: boolean;
+}
+
 /** get_settings / save_settings 载荷（与后端 AppSettings 对齐） */
 export interface AppSettings {
   editor: EditorSetting;
@@ -30,6 +46,7 @@ export interface AppSettings {
   search_endpoint?: string | null;
   memory_agent_summary?: boolean;
   memory_summary_provider_id?: string | null;
+  tool_config_dirs?: ToolConfigDir[];
 }
 
 /** 供应商配置（list_providers 返回，与后端 ProviderConfig 对齐） */
@@ -54,5 +71,6 @@ export interface SettingsValues {
   searchEndpoint: string;
   memoryAgentSummary: boolean;
   memorySummaryProviderId: string | null;
+  toolConfigDirs: ToolConfigDir[];
   genConfig: GenerationConfigState;
 }

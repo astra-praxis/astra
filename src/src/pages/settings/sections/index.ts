@@ -11,6 +11,8 @@ import ImageGenerationSettings from './ImageGenerationSettings';
 import DevelopmentSettings from './DevelopmentSettings';
 import WorkspaceSettings from './WorkspaceSettings';
 import RemoteSettings from './RemoteSettings';
+import ToolConfigSettings from './ToolConfigSettings';
+import SeasonSettings from './SeasonSettings';
 
 export interface SettingsSectionDef {
   id: string;
@@ -56,6 +58,18 @@ export const PREFERENCE_SECTIONS: SettingsSectionDef[] = [
     label: '设备与中继',
     desc: '手机遥控的持久设备密钥与公网中继接入',
     component: RemoteSettings,
+  },
+  {
+    id: 'tool-config',
+    label: '工具配置目录',
+    desc: '切换 Claude Code / Codex / OpenCode 等 Agent 工具使用的配置目录',
+    component: ToolConfigSettings,
+  },
+  {
+    id: 'season',
+    label: '季节氛围',
+    desc: '24 节气对应的对话框粒子与冰冻/雾/光效果',
+    component: SeasonSettings,
   },
   {
     id: 'image-gen',

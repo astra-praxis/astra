@@ -162,9 +162,8 @@ body .content:has(.agent-root) {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  // 与上方 tab 栏隔开 10px；水平不留 padding：让 entries 的滚动条贴到
-  // 面板右缘（与 chat 页一致），侧边距由 entries 左 padding 和 dock 自身 margin 承担
-  margin-top: 10px;
+  // 水平不留 padding：让 entries 的滚动条贴到面板右缘（与 chat 页一致），
+  // 侧边距由 entries 左 padding 和 dock 自身 margin 承担
   padding: 0 0 16px;
 }
 

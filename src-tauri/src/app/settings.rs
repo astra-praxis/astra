@@ -27,6 +27,30 @@ pub(crate) struct DevModeFavorite {
     name: String,
 }
 
+/// 单个 Agent 工具的配置目录覆盖（id 见 tool_config_catalog）。
+#[derive(Debug, Serialize, Deserialize, Clone)]
+pub(crate) struct ToolConfigDir {
+    /// 工具 id：astra | claude-code | codex | opencode | gemini-cli |
+    /// qwen-code | trae | workbuddy
+    pub(crate) id: String,
+    /// 用户选择的目录；None / 缺省 = 使用该工具默认目录
+    #[serde(default)]
+    pub(crate) path: Option<String>,
+}
+
+/// 工具配置目录清单项（tool_config_catalog 返回给前端）。
+#[derive(Debug, Serialize, Clone)]
+pub(crate) struct ToolConfigEntry {
+    pub(crate) id: String,
+    pub(crate) label: String,
+    /// 该工具默认配置目录（绝对路径）
+    pub(crate) default_path: String,
+    /// 默认目录当前是否存在
+    pub(crate) exists: bool,
+    /// 是否为 Astra 自身配置目录（只读展示，始终保留可回退）
+    pub(crate) is_astra: bool,
+}
+
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub(crate) struct AppSettings {
     pub(crate) editor: EditorSetting,
@@ -53,6 +77,9 @@ pub(crate) struct AppSettings {
     /// agent 摘要使用的 provider id；None = 自动选第一个配置齐全的
     #[serde(default)]
     pub(crate) memory_summary_provider_id: Option<String>,
+    /// 各 Agent 工具的配置目录覆盖（id → 自定义路径）；空 = 全部使用默认
+    #[serde(default)]
+    pub(crate) tool_config_dirs: Vec<ToolConfigDir>,
 }
 
 impl Default for AppSettings {
@@ -71,6 +98,7 @@ impl Default for AppSettings {
             search_endpoint: None,
             memory_agent_summary: false,
             memory_summary_provider_id: None,
+            tool_config_dirs: Vec::new(),
         }
     }
 }
@@ -157,6 +185,51 @@ pub(crate) fn save_settings(app: tauri::AppHandle, settings: AppSettings) -> Res
         settings.active_workspace
     );
     Ok(())
+}
+
+// ===== 命令：工具配置目录 =====
+
+/// 已知 Agent 工具的默认配置目录（astra 自身排第一，只读）。
+/// 纯函数便于单测：exists 按传入路径实时探测。
+pub(crate) fn default_tool_config_entries(
+    astra_home: &std::path::Path,
+    home: &std::path::Path,
+) -> Vec<ToolConfigEntry> {
+    let entry = |id: &str, label: &str, path: std::path::PathBuf, is_astra: bool| ToolConfigEntry {
+        id: id.to_string(),
+        label: label.to_string(),
+        exists: path.exists(),
+        default_path: path.to_string_lossy().to_string(),
+        is_astra,
+    };
+    vec![
+        entry("astra", "Astra（本应用）", astra_home.to_path_buf(), true),
+        entry("claude-code", "Claude Code", home.join(".claude"), false),
+        entry("codex", "Codex", home.join(".codex"), false),
+        entry(
+            "opencode",
+            "OpenCode",
+            home.join(".config").join("opencode"),
+            false,
+        ),
+        entry("gemini-cli", "Gemini CLI", home.join(".gemini"), false),
+        entry("qwen-code", "Qwen Code", home.join(".qwen"), false),
+        entry("trae", "Trae", home.join(".trae"), false),
+        entry("workbuddy", "WorkBuddy", home.join(".workbuddy"), false),
+    ]
+}
+
+/// 返回工具目录清单（默认目录 + 是否存在）；用户覆盖值由前端草稿合并。
+#[tauri::command]
+pub(crate) fn tool_config_catalog() -> Vec<ToolConfigEntry> {
+    let home = dirs::home_dir().unwrap_or_default();
+    default_tool_config_entries(&crate::app::accounts::astra_home(), &home)
+}
+
+/// 在系统文件管理器中打开工具配置目录。
+#[tauri::command]
+pub(crate) fn tool_config_open_dir(path: String) -> Result<(), String> {
+    crate::app::downloader::open_download_folder(path)
 }
 
 // ===== 命令：设置收藏的开发模式 =====
@@ -553,6 +626,33 @@ pub(crate) fn get_preset_editors() -> Vec<EditorSetting> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn default_tool_config_entries_keeps_astra_first_and_covers_known_tools() {
+        let home = std::path::Path::new("/tmp/astra-test-home");
+        let astra_home = std::path::Path::new("/tmp/astra-test-home/.astra");
+        let entries = default_tool_config_entries(astra_home, home);
+        assert_eq!(entries[0].id, "astra");
+        assert!(entries[0].is_astra);
+        assert_eq!(
+            entries[0].default_path,
+            astra_home.to_string_lossy().to_string()
+        );
+        let ids: Vec<&str> = entries.iter().map(|e| e.id.as_str()).collect();
+        for id in [
+            "claude-code",
+            "codex",
+            "opencode",
+            "gemini-cli",
+            "qwen-code",
+            "trae",
+            "workbuddy",
+        ] {
+            assert!(ids.contains(&id), "missing tool {id}");
+        }
+        // 非 astra 项均为可切换项
+        assert!(entries.iter().skip(1).all(|e| !e.is_astra));
+    }
 
     #[test]
     fn needs_cmd_interpreter_matches_windows_batch_extensions() {

@@ -740,7 +740,9 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     set({ imageRecognition: enabled });
   },
   usage: null,
-  thinkingEnabled: typeof localStorage !== 'undefined' && localStorage.getItem('astra-agent-thinking') === '1',
+  thinkingEnabled: typeof localStorage !== 'undefined'
+    ? localStorage.getItem('astra-agent-thinking') !== '0'
+    : true,
   setThinkingEnabled: (v) => {
     localStorage.setItem('astra-agent-thinking', v ? '1' : '0');
     set({ thinkingEnabled: v });

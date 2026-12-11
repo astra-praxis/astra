@@ -22,10 +22,10 @@
   --brand-600: #4f46e5;
   --brand-700: #4338ca;
 
-  /* 对话用户气泡（亮色：深色卡片风格） */
-  --user-bubble-bg: #0d1120;
-  --user-bubble-text: #dfe3f0;
-  --user-bubble-border: rgba(255, 255, 255, 0.08);
+  /* 对话用户气泡（亮色：品牌色浅底深字，跟随主题） */
+  --user-bubble-bg: var(--brand-100);
+  --user-bubble-text: var(--text-primary);
+  --user-bubble-border: var(--brand-200);
 
   /* ===== 2. 语义色（Tailwind emerald / amber / red / blue） ===== */
   --success-50: #ecfdf5;
@@ -149,15 +149,15 @@
   --highlight-bg: rgba(254, 240, 138, 0.5);
   --highlight-text: #1e293b;
 
-  /* 深色侧边栏（两种主题下侧边栏都是深空蓝黑底） */
-  --sidebar-bg: #0d1120;
-  --sidebar-text: #8b93ad;
-  --sidebar-text-hover: #dfe3f0;
-  --sidebar-active-bg: #6366f1;
+  /* 侧边栏跟随主题：亮色纯白底，暗色纯黑底 */
+  --sidebar-bg: #ffffff;
+  --sidebar-text: var(--text-secondary);
+  --sidebar-text-hover: var(--text-primary);
+  --sidebar-active-bg: var(--brand-500);
   --sidebar-active-text: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.08);
-  --sidebar-hover-bg: rgba(124, 131, 242, 0.14);
-  --sidebar-accent: #7c83f2;
+  --sidebar-border: var(--divider);
+  --sidebar-hover-bg: var(--bg-surface-soft);
+  --sidebar-accent: var(--brand-500);
 }
 
 [data-theme='dark'] {
@@ -173,10 +173,10 @@
   --brand-600: #c1c6f4;
   --brand-700: #dcdff9;
 
-  /* 对话用户气泡（暗色：换为品牌色浅调卡片，不再用近黑侧边栏底） */
-  --user-bubble-bg: #262e52;
-  --user-bubble-text: #e5e7f2;
-  --user-bubble-border: rgba(152, 162, 242, 0.4);
+  /* 对话用户气泡（暗色：品牌色暗底浅字，跟随主题） */
+  --user-bubble-bg: var(--brand-100);
+  --user-bubble-text: var(--text-primary);
+  --user-bubble-border: var(--brand-200);
 
   /* ===== 2. 语义色 ===== */
   --success-50: rgba(16, 185, 129, 0.12);
@@ -300,13 +300,13 @@
   --highlight-bg: rgba(254, 240, 138, 0.25);
   --highlight-text: #e5e7f2;
 
-  /* 深色侧边栏（两种主题下侧边栏都是深空蓝黑底） */
-  --sidebar-bg: #090b14;
-  --sidebar-text: #7e849e;
-  --sidebar-text-hover: #dfe3f0;
+  /* 侧边栏跟随主题：亮色纯白底，暗色纯黑底 */
+  --sidebar-bg: #000000;
+  --sidebar-text: #8b93ad;
+  --sidebar-text-hover: #ffffff;
   --sidebar-active-bg: #6366f1;
   --sidebar-active-text: #ffffff;
-  --sidebar-border: rgba(255, 255, 255, 0.06);
-  --sidebar-hover-bg: rgba(124, 131, 242, 0.16);
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.07);
   --sidebar-accent: #7c83f2;
 }

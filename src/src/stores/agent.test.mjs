@@ -38,11 +38,11 @@ test('image preference defaults off, persists explicitly and does not replace th
   store.getState().setImageRecognition(false);
   assert.equal(load(undefined, undefined, storage).useAgentStore.getState().imageRecognition, false);
 });
-test('thinking preference defaults off/medium, persists to localStorage with invalid fallback', () => {
+test('thinking preference defaults on/medium, persists to localStorage with invalid fallback', () => {
   const values = new Map();
   const storage = { getItem: (key) => values.get(key) ?? null, setItem: (key, value) => values.set(key, value) };
   const store = load(undefined, undefined, storage).useAgentStore;
-  assert.equal(store.getState().thinkingEnabled, false);
+  assert.equal(store.getState().thinkingEnabled, true);
   assert.equal(store.getState().thinkingEffort, 'medium');
   const id = store.getState().sessionId;
   store.getState().setThinkingEnabled(true);

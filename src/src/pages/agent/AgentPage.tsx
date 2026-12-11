@@ -12,29 +12,30 @@ import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { openWithDefaultApp, openWithEditor } from '@/lib/openService';
-import { ArrowRight, AtSign, ChevronDown, CircleAlert, FileText, FolderOpen, GripVertical, Loader2, PanelLeftClose, PanelLeftOpen, Pencil, Play, RotateCcw, Trash, X } from 'lucide-react';
+import { ArrowRight, ChevronDown, CircleAlert, FileText, FolderOpen, FolderTree, GripVertical, Loader2, Pencil, Play, Plus, RotateCcw, Trash, X } from 'lucide-react';
 import OrbArt from '@/components/illustrations/OrbArt';
 
 import { useChatToolbarStore } from '@/stores/chatToolbar';
 import { useAgentStore, ensureAgentListeners, refreshAgentStatus, nextQueuedFor, type Entry, type QueuedMessage, type UserImage, withId } from '@/stores/agent';
 import { broadcastUserMessage } from '@/stores/mobile';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { isSendEnter } from '@/hooks/useMention';
 import { EntryView, EntriesFooter, userMsgPreview, VIRTUOSO_COMPONENTS } from './EntryView';
 import { MAX_AUTO_RETRIES, RETRY_DELAY_MS, bannerView, finishAction, isDeadRun, nextAutoAttempt } from './retry';
-import { ThinkingButton, ContextUsage, RunningSubtasks } from './StatusWidgets';
+import { ContextUsage, RunningSubtasks } from './StatusWidgets';
 
 /** 运行中状态行的哨兵条目：占据列表最后一项（见 AgentPage 内 items 处注释） */
 const STATUS_ITEM = Symbol('statusline');
 type ListItem = Entry | typeof STATUS_ITEM;
 import ModelPicker from '@/components/agent/ModelPicker';
+import SeasonCanvas from '@/components/agent/SeasonCanvas';
+import ProjectExplorer from '@/components/layout/ProjectExplorer';
 import { useAgentThemeStore } from '@/lib/agentTheme';
 
 import MentionInput, { type MentionInputHandle } from '../chat/MentionInput';
 import SettingsSheet from '../chat/SettingsSheet';
 import { parseSlashCommand, type UserSkillLite } from '@/hooks/useSlash';
-import AgentHistoryPanel, { type AgentSessionMeta } from './AgentHistoryPanel';
-import AgentTabs from './AgentTabs';
 import LinkPreviewPanel from './LinkPreviewPanel';
 import FilePreviewPanel from './FilePreviewPanel';
 import { useLinkPreviewStore } from '@/stores/linkPreview';
@@ -93,13 +94,8 @@ export default function AgentPage() {
   const setError = useAgentStore((s) => s.setError);
   const projectPath = useAgentStore((s) => s.projectPath);
   const openDraftForProject = useAgentStore((s) => s.openDraftForProject);
-  const sessions = useAgentStore((s) => s.sessions);
   const refreshSessions = useAgentStore((s) => s.refreshSessions);
   const usage = useAgentStore((s) => s.usage);
-  const thinkingEnabled = useAgentStore((s) => s.thinkingEnabled);
-  const thinkingEffort = useAgentStore((s) => s.thinkingEffort);
-  const setThinkingEnabled = useAgentStore((s) => s.setThinkingEnabled);
-  const setThinkingEffort = useAgentStore((s) => s.setThinkingEffort);
 
   const pushUser = useAgentStore((s) => s.pushUser);
   const setRunState = useAgentStore((s) => s.setRunState);
@@ -255,20 +251,11 @@ export default function AgentPage() {
     [spill],
   );
 
-  // ===== 历史面板开关（持久化，重启后保持上次的开合状态） =====
-  const [historyOpen, setHistoryOpen] = useState(() => localStorage.getItem('astra.history.open') === '1');
-
   const agentTheme = useAgentThemeStore((s) => s.id);
 
   // 链接预览面板（agent 回复中的链接拦截后在此用 iframe 打开）
   const linkPreviewOpen = useLinkPreviewStore((s) => s.open);
   const filePreviewOpen = useFilePreviewStore((s) => s.open);
-  const toggleHistory = useCallback(() => {
-    setHistoryOpen((o) => {
-      localStorage.setItem('astra.history.open', o ? '0' : '1');
-      return !o;
-    });
-  }, []);
 
   useEffect(() => {
     void refreshSessions();
@@ -1043,47 +1030,11 @@ export default function AgentPage() {
   }, [projects]);
   const [recentPicks, setRecentPicks] = useState<{ name: string; path: string }[]>([]);
 
-  /** 新建会话标签：当前会话驻留内存，切回零重建 */
-  const newTab = useCallback(() => {
-    useAgentStore.getState().newTab();
-  }, []);
-
-  /** 恢复页面历史；续聊模型上下文由后端 SQLite 加载。切换时当前会话驻留内存。 */
-  const selectSession = useCallback(
-    (s: AgentSessionMeta) => {
-      const st = useAgentStore.getState();
-      if (st.sessionBusy) return;
-      if (st.entries.length > 0) void st.saveSession(st.sessionId).catch(() => {});
-      st.activateSession(s);
-      setError('');
-    },
-    [setError],
-  );
-
-  const archiveSession = useCallback((id: string, archived: boolean) => {
-    void useAgentStore.getState().archiveSession(id, archived);
-  }, []);
-
   // ===== 渲染 =====
   return (
     <div className="agent-root" data-agent-theme={agentTheme}>
-      {/* 历史面板：全高左侧栏（Zed 式），与右列并排；开合时右列整体（tab + 对话）一起右移/左移 */}
-      {historyOpen && (
-        <AgentHistoryPanel
-          sessions={sessions}
-          currentSessionId={sessionId}
-          projectPath={projectPath}
-          onSelect={(s) => selectSession(s)}
-          onArchive={archiveSession}
-          onNewChat={newTab}
-        />
-      )}
-
-      {/* 右列：标签栏 + 对话流 */}
+      {/* 右列：对话流 */}
       <div className="agent-col">
-        {/* 多会话标签栏（tab 即 AgentSession 视图；当前会话切换时驻留内存） */}
-        <AgentTabs />
-
         <div className="agent-main">
           {entries.length === 0 ? (
             // 空会话不需要虚拟化：保留原布局（flex 撑满 + 内容居中）
@@ -1169,6 +1120,7 @@ export default function AgentPage() {
           {/* 输入区（@ 提及 / / 技能弹层内聚在 MentionInput 内，浮层绝对定位于输入框上方） */}
           <RunningSubtasks />
           <div className="agent-dock-wrap">
+            <SeasonCanvas />
             <div className="agent-dock">
               {/* 错误提示：与编辑/排队/粘贴 chip 同层，展示在对话框最上方 */}
               {error && (
@@ -1385,20 +1337,6 @@ export default function AgentPage() {
               {/* 底栏（Zed thread_view 式 justify-between 两组）：左 = 上下文/思考模式，右 = 用量 + 模型 + 发送 */}
               <div className="agent-dock__bar">
                 <div className="agent-dock__bar-left">
-                  {/* 历史面板开关（Zed 式推拉门）：从标题栏移入对话框底栏最左 */}
-                  <button
-                    type="button"
-                    className={`agent-dock__iconbtn${historyOpen ? ' is-active' : ''}`}
-                    onClick={toggleHistory}
-                    title={historyOpen ? '隐藏历史面板' : '显示历史面板'}
-                    aria-label={historyOpen ? '隐藏历史面板' : '显示历史面板'}
-                  >
-                    {historyOpen ? (
-                      <PanelLeftClose size={15} strokeWidth={1.8} />
-                    ) : (
-                      <PanelLeftOpen size={15} strokeWidth={1.8} />
-                    )}
-                  </button>
                   {/* 文件夹：已绑定时按钮显示文件夹名（过长省略、悬停看全路径），
                       点击弹出向上菜单直接切换/解绑；未绑定时列出最近文件夹 */}
                   <div className="agent-dock__folderwrap" ref={folderRootRef}>
@@ -1406,11 +1344,11 @@ export default function AgentPage() {
                       type="button"
                       className={`agent-dock__folder-btn${projectPath ? ' is-bound' : ''}${folderMenuOpen ? ' is-open' : ''}`}
                       onClick={openFolderMenu}
-                      title={projectPath ?? '选择文件夹，让助手读取其中的文件'}
+                      title={projectPath ?? '添加上下文（文件夹 / 文件）'}
                       aria-haspopup="menu"
                       aria-expanded={folderMenuOpen}
                     >
-                      <FolderOpen size={15} strokeWidth={1.8} />
+                      <Plus size={15} strokeWidth={2} />
                       {projectPath && (
                         <span className="agent-dock__folder-name">
                           {projects.find((p) => p.path === projectPath)?.name ?? projectPath.split('/').pop()}
@@ -1472,6 +1410,20 @@ export default function AgentPage() {
                             className="agent-dock__folder-item"
                             onClick={() => {
                               setFolderMenuOpen(false);
+                              useProjectExplorerStore.getState().openFor(projectPath);
+                            }}
+                          >
+                            <FolderTree size={13} strokeWidth={1.8} />
+                            浏览项目文件…
+                          </button>
+                        )}
+                        {projectPath && (
+                          <button
+                            type="button"
+                            role="menuitem"
+                            className="agent-dock__folder-item"
+                            onClick={() => {
+                              setFolderMenuOpen(false);
                               void openProjectInFolder();
                             }}
                           >
@@ -1510,25 +1462,6 @@ export default function AgentPage() {
                       </div>
                     )}
                   </div>
-                  {projectPath && (
-                    <button
-                      type="button"
-                      className="agent-dock__iconbtn"
-                      disabled={running}
-                      onClick={() => composerRef.current?.insertText('@')}
-                      title="添加上下文（@ 引用文件）"
-                      aria-label="添加上下文"
-                    >
-                      <AtSign size={15} strokeWidth={1.8} />
-                    </button>
-                  )}
-                  {/* 图片理解：模型经 read_file 直接读项目内图片（需图片识别开启，视觉模型） */}
-                  <ThinkingButton
-                    enabled={thinkingEnabled}
-                    effort={thinkingEffort}
-                    onToggle={() => setThinkingEnabled(!thinkingEnabled)}
-                    onEffortChange={setThinkingEffort}
-                  />
                 </div>
                 <div className="agent-dock__bar-right">
                   <ContextUsage usage={usage} />
@@ -1570,6 +1503,9 @@ export default function AgentPage() {
           </div>
         </div>
       </div>
+
+      {/* 项目文件浏览器（停靠在预览左侧） */}
+      <ProjectExplorer />
 
       {/* 链接预览面板：agent 回复中的链接拦截后在此用 iframe 打开 */}
       {linkPreviewOpen && <LinkPreviewPanel />}

@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { ChevronLeft, FileText } from 'lucide-react';
 import { useLogsStore, type LogEntry } from '@/stores/logs';
 import { formatClockMs } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import './LogsPage.scss';
 
 type FilterLevel = 'all' | 'error' | 'warn' | 'info';
@@ -39,6 +40,7 @@ function levelLabel(level: LogEntry['level']): string {
 }
 
 export default function LogsPage() {
+  const t = useT();
   const entries = useLogsStore((s) => s.entries);
   const clear = useLogsStore((s) => s.clear);
 
@@ -62,22 +64,24 @@ export default function LogsPage() {
   return (
     <div className="logs-page">
       <div className="logs-header">
-        <Link to="/settings" className="back-btn" title="返回设置">
+        <Link to="/settings" className="back-btn" title={t('logs.page.back-to-settings')}>
           <ChevronLeft size={14} strokeWidth={2.5} />
-          返回设置
+          {t('logs.page.back-to-settings')}
         </Link>
         <div className="logs-titles">
-          <h1>日志</h1>
-          <p className="logs-subtitle">应用运行日志，用于诊断问题</p>
+          <h1>{t('logs.page.logs')}</h1>
+          <p className="logs-subtitle">{t('logs.page.app-runtime-logs-for-troubleshooting')}</p>
         </div>
         <div className="logs-actions">
-          <span className="logs-count">{filteredEntries.length} 条记录</span>
+          <span className="logs-count">
+            {t('logs.page.n-entries', { n: filteredEntries.length })}
+          </span>
           <button
             className="clear-btn"
             onClick={() => clear()}
             disabled={entries.length === 0}
           >
-            清空
+            {t('logs.page.clear')}
           </button>
         </div>
       </div>
@@ -88,15 +92,15 @@ export default function LogsPage() {
           onChange={(e) => setFilterLevel(e.target.value as FilterLevel)}
           className="filter-select"
         >
-          <option value="all">全部级别</option>
-          <option value="error">错误</option>
-          <option value="warn">警告</option>
-          <option value="info">信息</option>
+          <option value="all">{t('logs.page.all-levels')}</option>
+          <option value="error">{t('logs.page.error')}</option>
+          <option value="warn">{t('logs.page.warning')}</option>
+          <option value="info">{t('logs.page.info')}</option>
         </select>
         <input
           type="text"
           className="filter-input"
-          placeholder="搜索来源/内容..."
+          placeholder={t('logs.page.search-source-message')}
           value={filterSource}
           onChange={(e) => setFilterSource(e.target.value)}
         />
@@ -105,7 +109,7 @@ export default function LogsPage() {
       {filteredEntries.length === 0 ? (
         <div className="logs-empty">
           <FileText size={48} strokeWidth={1.5} />
-          <p>暂无日志记录</p>
+          <p>{t('logs.page.no-log-entries')}</p>
         </div>
       ) : (
         <div className="logs-list">

@@ -389,7 +389,7 @@ pub async fn agent_start_run(
             if let Ok(artifacts) = threads.artifacts() {
                 config.artifact_registry = Some(artifacts);
             }
-            config.texts = std::sync::Arc::new(agent_core::TextPack::zh());
+            config.texts = std::sync::Arc::new(crate::app::settings::text_pack(&app));
             config.thinking_enabled = req.thinking_enabled;
             config.thinking_effort = req.thinking_effort.clone();
             // Anthropic 原生 Messages API 后端（vision/tool_call 为协议内建

@@ -4,8 +4,10 @@
  */
 import { Check, RotateCcw, Save, TriangleAlert } from 'lucide-react';
 import { settingsEqual, useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 
 export default function SettingsSaveBar() {
+  const t = useT();
   const draft = useSettingsStore((s) => s.draft);
   const baseline = useSettingsStore((s) => s.baseline);
   const saving = useSettingsStore((s) => s.saving);
@@ -20,16 +22,16 @@ export default function SettingsSaveBar() {
   const hasError = saveError.length > 0;
 
   let dotClass = '';
-  let statusText = '设置已同步到当前配置。更改会在保存后生效，外观主题则立即生效。';
+  let statusText = t('settings.save-bar.settings-are-in-sync-with-the-current-co');
   if (hasError) {
     dotClass = ' error';
     statusText = saveError;
   } else if (dirty) {
     dotClass = ' dirty';
-    statusText = '有未保存的更改，保存后生效。';
+    statusText = t('settings.save-bar.you-have-unsaved-changes-they-take-effec');
   } else if (savedFlash) {
     dotClass = ' saved';
-    statusText = '已保存。';
+    statusText = t('settings.save-bar.saved');
   }
 
   return (
@@ -42,20 +44,20 @@ export default function SettingsSaveBar() {
         <div className="savebar-actions">
           <button className="btn-discard" onClick={discard} disabled={saving}>
             <RotateCcw size={14} strokeWidth={2} />
-            放弃更改
+            {t('settings.save-bar.discard-changes')}
           </button>
           <button className="btn-save" onClick={() => void save()} disabled={saving}>
             {saving ? (
-              '保存中...'
+              t('settings.save-bar.saving')
             ) : savedFlash ? (
               <>
                 <Check size={16} strokeWidth={3} />
-                已保存
+                {t('settings.save-bar.saved-2')}
               </>
             ) : (
               <>
                 <Save size={16} strokeWidth={2.5} />
-                保存设置
+                {t('settings.save-bar.save-settings')}
               </>
             )}
           </button>
@@ -72,7 +74,7 @@ export default function SettingsSaveBar() {
         <div className="savebar-actions">
           <span className="savebar-error-hint">
             <TriangleAlert size={14} strokeWidth={2} />
-            修改未丢失，可修正后重试或放弃更改
+            {t('settings.save-bar.your-changes-are-not-lost-fix-and-retry')}
           </span>
         </div>
       )}

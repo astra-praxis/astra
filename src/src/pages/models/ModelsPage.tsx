@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { Link } from 'react-router';
 import { ChevronLeft, Plus, RefreshCw } from 'lucide-react';
 import type { ModelConfig, RunningModelInfo } from '@/features/models/types';
+import { useT } from '@/lib/i18n';
 import ModelFormModal from '@/features/models/ModelFormModal';
 import ModelCard from '@/features/models/ModelCard';
 import ScanPanel from '@/features/models/ScanPanel';
@@ -10,6 +11,7 @@ import Modal from '@/components/ui/Modal';
 import './ModelsPage.scss';
 
 export default function ModelsPage() {
+  const t = useT();
   // ===== 状态 =====
   const [models, setModels] = useState<ModelConfig[]>([]);
   const [runningInfo, setRunningInfo] = useState<RunningModelInfo[]>([]);
@@ -38,7 +40,7 @@ export default function ModelsPage() {
     try {
       setModels(await invoke<ModelConfig[]>('list_model_configs'));
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('models.page.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
@@ -79,7 +81,7 @@ export default function ModelsPage() {
       });
       await pollRunning();
     } catch (e) {
-      setError(`启动失败: ${e}`);
+      setError(t('models.page.failed-to-start-error', { error: String(e) }));
     } finally {
       setActionLoading(null);
     }
@@ -91,7 +93,7 @@ export default function ModelsPage() {
       await invoke('stop_llama_server', { port: model.port });
       await pollRunning();
     } catch (e) {
-      setError(`停止失败: ${e}`);
+      setError(t('models.page.failed-to-stop-error', { error: String(e) }));
     } finally {
       setActionLoading(null);
     }
@@ -106,7 +108,7 @@ export default function ModelsPage() {
       setModels((prev) => prev.filter((m) => m.id !== target.id));
       setDeleteTarget(null);
     } catch (e) {
-      setError(`删除失败: ${e}`);
+      setError(t('models.page.delete-failed-error', { error: String(e) }));
       setDeleteTarget(null);
     }
   }
@@ -126,21 +128,21 @@ export default function ModelsPage() {
     <div className="models-page">
       <div className="models-page__header">
         <div className="models-page__header-left">
-          <Link to="/settings" className="models-page__back" title="返回设置">
+          <Link to="/settings" className="models-page__back" title={t('models.page.back-to-settings')}>
             <ChevronLeft size={14} strokeWidth={2.5} />
-            返回设置
+            {t('models.page.back-to-settings')}
           </Link>
-          <h1 className="models-page__title">模型管理</h1>
-          <p className="models-page__subtitle">管理 llama.cpp 模型服务</p>
+          <h1 className="models-page__title">{t('models.page.models')}</h1>
+          <p className="models-page__subtitle">{t('models.page.manage-llama-cpp-model-servers')}</p>
         </div>
         <div className="models-page__actions">
           <button className="models-page__refresh" onClick={() => void loadModels()} disabled={loading}>
             <RefreshCw size={16} strokeWidth={2.5} />
-            刷新
+            {t('models.page.refresh')}
           </button>
           <button className="btn-add" onClick={openAddModal}>
             <Plus size={16} strokeWidth={2.5} />
-            添加模型
+            {t('models.page.add-model')}
           </button>
         </div>
       </div>
@@ -160,7 +162,7 @@ export default function ModelsPage() {
       {loading && (
         <div className="models-page__loading">
           <div className="spinner" />
-          <span>正在加载模型配置...</span>
+          <span>{t('models.page.loading-model-configs')}</span>
         </div>
       )}
 
@@ -171,15 +173,15 @@ export default function ModelsPage() {
       {!loading && models.length === 0 && !error && (
         <div className="models-page__empty">
           <span className="models-page__empty-icon">🤖</span>
-          <h3>还没有配置任何模型</h3>
-          <p>点击上方"添加模型"按钮，配置第一个 llama.cpp 模型</p>
+          <h3>{t('models.page.no-models-configured-yet')}</h3>
+          <p>{t('models.page.click-add-model-above-to-configure-your')}</p>
         </div>
       )}
 
       {/* 模型卡片 */}
       {!loading && models.length > 0 && (
         <>
-          <div className="models-page__count">{models.length} 个模型</div>
+          <div className="models-page__count">{t('models.page.count-models', { count: models.length })}</div>
           <div className="models-page__grid">
             {models.map((model) => (
               <ModelCard
@@ -207,18 +209,18 @@ export default function ModelsPage() {
       {deleteTarget && (
         <Modal
           open
-          title="确认删除"
+          title={t('models.page.delete')}
           onClose={() => setDeleteTarget(null)}
           variant="confirm"
           footer={
             <button className="btn-danger" onClick={doDelete}>
-              确认删除
+              {t('models.page.delete')}
             </button>
           }
         >
           <div className="confirm-icon">⚠️</div>
           <p className="confirm-text">
-            确定要删除模型 <strong>{deleteTarget.name}</strong> 吗？
+            {t('models.page.delete-model-name', { name: deleteTarget.name })}
           </p>
           <div className="confirm-path">{deleteTarget.name}</div>
         </Modal>

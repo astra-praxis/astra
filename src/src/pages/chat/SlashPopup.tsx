@@ -4,6 +4,7 @@
 import { useEffect, useRef } from 'react';
 import { Sparkles } from 'lucide-react';
 import type { UserSkillLite } from '@/hooks/useSlash';
+import { useT } from '@/lib/i18n';
 import './MentionPopup.scss';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function SlashPopup({ query, skills, selectedIndex, onSelect }: Props) {
+  const t = useT();
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // 选中项变化时滚动跟随（键盘导航/初始打开）
@@ -28,12 +30,12 @@ export default function SlashPopup({ query, skills, selectedIndex, onSelect }: P
     <div className="mention-popup">
       <div className="mention-header">
         <Sparkles size={12} strokeWidth={2.5} />
-        <span>选择技能</span>
-        {query && <span className="mention-query">搜索: {query}</span>}
+        <span>{t('chat.slash.choose-a-skill')}</span>
+        {query && <span className="mention-query">{t('chat.slash.search-query', { query })}</span>}
       </div>
       <div className="mention-list" ref={listRef}>
         {skills.length === 0 ? (
-          <div className="mention-empty">没有匹配的技能</div>
+          <div className="mention-empty">{t('chat.slash.no-matching-skills')}</div>
         ) : (
           skills.map((skill, i) => (
             <div
@@ -57,7 +59,7 @@ export default function SlashPopup({ query, skills, selectedIndex, onSelect }: P
         )}
       </div>
       <div className="mention-hint">
-        <kbd>↑↓</kbd> 选择 · <kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 关闭
+        <kbd>↑↓</kbd> {t('chat.slash.select')} · <kbd>Enter</kbd> {t('chat.slash.confirm')} · <kbd>Esc</kbd> {t('chat.slash.close')}
       </div>
     </div>
   );

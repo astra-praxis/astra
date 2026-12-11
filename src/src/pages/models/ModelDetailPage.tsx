@@ -3,11 +3,13 @@ import { invoke } from '@tauri-apps/api/core';
 import { useNavigate, useParams } from 'react-router';
 import { ArrowLeft, Play, Square } from 'lucide-react';
 import type { ModelConfig } from '@/features/models/types';
+import { useT } from '@/lib/i18n';
 import './ModelDetailPage.scss';
 
 type ApiTab = 'curl' | 'python' | 'rust';
 
 export default function ModelDetailPage() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -106,14 +108,14 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
       const all = await invoke<ModelConfig[]>('list_model_configs');
       const found = all.find((m) => m.id === id);
       if (!found) {
-        setError('未找到该模型配置');
+        setError(t('models.detail.model-config-not-found'));
       } else {
         modelRef.current = found;
         setModel(found);
         await pollStatus();
       }
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('models.detail.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
@@ -143,7 +145,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
       });
       await pollStatus();
     } catch (e) {
-      setError(`启动失败: ${e}`);
+      setError(t('models.detail.failed-to-start-error', { error: String(e) }));
     } finally {
       setActionLoading(false);
     }
@@ -156,7 +158,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
       await invoke('stop_llama_server', { port: model.port });
       await pollStatus();
     } catch (e) {
-      setError(`停止失败: ${e}`);
+      setError(t('models.detail.failed-to-stop-error', { error: String(e) }));
     } finally {
       setActionLoading(false);
     }
@@ -187,7 +189,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
       <div className="model-detail__page-header">
         <button className="model-detail__back" onClick={() => navigate('/models')}>
           <ArrowLeft size={18} strokeWidth={2.5} />
-          返回
+          {t('models.detail.back')}
         </button>
       </div>
 
@@ -195,7 +197,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
       {loading && (
         <div className="model-detail__loading">
           <div className="spinner" />
-          <span>正在加载...</span>
+          <span>{t('models.detail.loading')}</span>
         </div>
       )}
 
@@ -224,9 +226,9 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
                           : 'model-detail__status--stopped'
                       }`}
                     >
-                      {isRunning ? '运行中' : '已停止'}
+                      {isRunning ? t('models.detail.running') : t('models.detail.stopped')}
                     </span>
-                    <span className="model-detail__meta-tag">端口 {model.port}</span>
+                    <span className="model-detail__meta-tag">{t('models.detail.port-port', { port: model.port })}</span>
                     <span className="model-detail__meta-tag">ngl {model.ngl}</span>
                   </div>
                 </div>
@@ -239,7 +241,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
                     disabled={actionLoading}
                   >
                     <Square size={14} strokeWidth={2.5} />
-                    {actionLoading ? '处理中...' : '停止服务'}
+                    {actionLoading ? t('models.detail.working') : t('models.detail.stop-server')}
                   </button>
                 ) : (
                   <button
@@ -248,7 +250,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
                     disabled={actionLoading}
                   >
                     <Play size={14} strokeWidth={2.5} />
-                    {actionLoading ? '处理中...' : '启动服务'}
+                    {actionLoading ? t('models.detail.working') : t('models.detail.start-server')}
                   </button>
                 )}
               </div>
@@ -256,25 +258,25 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
 
             <div className="model-detail__info-grid">
               <div className="model-detail__info-item">
-                <span className="model-detail__info-label">模型名称</span>
+                <span className="model-detail__info-label">{t('models.detail.model-name')}</span>
                 <span className="model-detail__info-value">{model.name}</span>
               </div>
               <div className="model-detail__info-item">
-                <span className="model-detail__info-label">端口</span>
+                <span className="model-detail__info-label">{t('models.detail.port')}</span>
                 <span className="model-detail__info-value">{model.port}</span>
               </div>
               <div className="model-detail__info-item">
-                <span className="model-detail__info-label">ngl (GPU 层数)</span>
+                <span className="model-detail__info-label">{t('models.detail.ngl-gpu-layers')}</span>
                 <span className="model-detail__info-value">{model.ngl}</span>
               </div>
               <div className="model-detail__info-item">
-                <span className="model-detail__info-label">模型 ID</span>
+                <span className="model-detail__info-label">{t('models.detail.model-id')}</span>
                 <span className="model-detail__info-value model-detail__info-value--mono">
                   {model.id}
                 </span>
               </div>
               <div className="model-detail__info-item model-detail__info-item--full">
-                <span className="model-detail__info-label">模型文件路径</span>
+                <span className="model-detail__info-label">{t('models.detail.model-file-path')}</span>
                 <span
                   className="model-detail__info-value model-detail__info-value--mono model-detail__path-value"
                   title={model.model_path}
@@ -283,7 +285,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
                 </span>
               </div>
               <div className="model-detail__info-item model-detail__info-item--full">
-                <span className="model-detail__info-label">llama-server 路径</span>
+                <span className="model-detail__info-label">{t('models.detail.llama-server-path')}</span>
                 <span
                   className="model-detail__info-value model-detail__info-value--mono model-detail__path-value"
                   title={model.server_path}
@@ -297,9 +299,9 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
           {/* 启动命令 */}
           <div className="model-detail__section-card">
             <div className="model-detail__section-title">
-              <h2>启动命令</h2>
+              <h2>{t('models.detail.start-command')}</h2>
               <button className="model-detail__btn-copy" onClick={() => copyText(startCommand)}>
-                {copied ? '✓ 已复制' : '复制'}
+                {copied ? t('models.detail.copied') : t('models.detail.copy')}
               </button>
             </div>
             <div className="model-detail__code-block">
@@ -312,12 +314,12 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
           {/* API 使用文档 */}
           <div className="model-detail__section-card">
             <div className="model-detail__section-title">
-              <h2>API 使用文档</h2>
+              <h2>{t('models.detail.api-usage')}</h2>
             </div>
             <div className="model-detail__api-note">
-              <strong>💡 OpenAI 兼容:</strong>
-              llama-server 提供了 OpenAI 兼容的 API，可以在{' '}
-              <code>/v1/chat/completions</code> 端点使用标准的 OpenAI 格式进行对话。
+              <strong>💡 {t('models.detail.openai-compatible')}</strong>
+              {t('models.detail.llama-server-exposes-an-openai-compatibl')}{' '}
+              <code>/v1/chat/completions</code> {t('models.detail.endpoint-to-chat-in-standard-openai-form')}
             </div>
 
             {/* 选项卡 */}
@@ -341,7 +343,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
                 Rust
               </button>
               <button className="model-detail__btn-copy-inline" onClick={copyCurrentCode}>
-                {copied ? '✓ 已复制' : '📋 复制'}
+                {copied ? t('models.detail.copied') : t('models.detail.copy-2')}
               </button>
             </div>
 
@@ -377,12 +379,12 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
               <div className="model-detail__endpoint-item">
                 <span className="model-detail__endpoint-method">POST</span>
                 <span className="model-detail__endpoint-path">/v1/chat/completions</span>
-                <span className="model-detail__endpoint-desc">OpenAI 兼容聊天接口</span>
+                <span className="model-detail__endpoint-desc">{t('models.detail.openai-compatible-chat-endpoint')}</span>
               </div>
               <div className="model-detail__endpoint-item">
                 <span className="model-detail__endpoint-method">POST</span>
                 <span className="model-detail__endpoint-path">/completion</span>
-                <span className="model-detail__endpoint-desc">llama.cpp 原生补全接口</span>
+                <span className="model-detail__endpoint-desc">{t('models.detail.llama-cpp-native-completion-endpoint')}</span>
               </div>
             </div>
           </div>
@@ -390,10 +392,10 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
           {/* llama-server Web UI */}
           <div className="model-detail__section-card">
             <div className="model-detail__section-title">
-              <h2>在线对话</h2>
+              <h2>{t('models.detail.live-chat')}</h2>
               {isRunning && (
                 <a href={webuiUrl} target="_blank" rel="noopener" className="model-detail__btn-copy">
-                  🔗 新窗口打开
+                  {t('models.detail.open-in-new-window')}
                 </a>
               )}
             </div>
@@ -407,7 +409,7 @@ async fn chat() -> Result<(), Box<dyn std::error::Error>> {
             ) : (
               <div className="model-detail__webui-placeholder">
                 <span className="model-detail__placeholder-icon">💤</span>
-                <p>模型未运行，请先启动服务以加载在线对话界面</p>
+                <p>{t('models.detail.the-model-is-not-running-start-the-serve')}</p>
               </div>
             )}
           </div>

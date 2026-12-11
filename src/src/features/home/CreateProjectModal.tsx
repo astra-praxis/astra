@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core';
 import Modal from '@/components/ui/Modal';
 import type { ProjectCard } from './types';
 import { SquarePen } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import './CreateProjectModal.scss';
 
 interface Props {
@@ -18,6 +19,7 @@ export default function CreateProjectModal({
   onCreated,
   onError,
 }: Props) {
+  const t = useT();
   const [newFolderName, setNewFolderName] = useState('');
   const [newProjectName, setNewProjectName] = useState('');
   const [creating, setCreating] = useState(false);
@@ -39,7 +41,7 @@ export default function CreateProjectModal({
       });
       onCreated(newProject);
     } catch (e) {
-      onError(`创建失败: ${e}`);
+      onError(t('home.create.failed-to-create-error', { error: String(e) }));
     } finally {
       setCreating(false);
     }
@@ -48,7 +50,7 @@ export default function CreateProjectModal({
   return (
     <Modal
       open
-      title="新建项目"
+      title={t('home.create.new-project')}
       onClose={requestClose}
       closeDisabled={creating}
       closeOnOverlay={false}
@@ -61,12 +63,12 @@ export default function CreateProjectModal({
           {creating ? (
             <>
               <span className="create-project-modal__btn-spinner" />
-              创建中...
+              {t('home.create.creating')}
             </>
           ) : (
             <>
               <SquarePen size={16} strokeWidth={2.5} />
-              创建项目
+              {t('home.create.create-project')}
             </>
           )}
         </button>
@@ -74,33 +76,33 @@ export default function CreateProjectModal({
     >
       <div className="form-group">
         <label htmlFor="folder-name">
-          文件夹名称 <span className="required">*</span>
+          {t('home.create.folder-name')} <span className="required">*</span>
         </label>
         <input
           id="folder-name"
           type="text"
-          placeholder="例如：my-project"
+          placeholder={t('home.create.e-g-my-project')}
           value={newFolderName}
           onChange={(e) => setNewFolderName(e.target.value)}
           disabled={creating}
           onKeyDown={(e) => e.key === 'Enter' && createNewProject()}
         />
-        <p className="input-hint">将在当前工作空间下创建此名称的子文件夹</p>
+        <p className="input-hint">{t('home.create.creates-a-subfolder-with-this-name-in-th')}</p>
       </div>
       <div className="form-group">
         <label htmlFor="project-name">
-          项目名称 <span className="required">*</span>
+          {t('home.create.project-name')} <span className="required">*</span>
         </label>
         <input
           id="project-name"
           type="text"
-          placeholder="输入项目显示名称"
+          placeholder={t('home.create.enter-a-display-name-for-the-project')}
           value={newProjectName}
           onChange={(e) => setNewProjectName(e.target.value)}
           disabled={creating}
           onKeyDown={(e) => e.key === 'Enter' && createNewProject()}
         />
-        <p className="input-hint">项目 README.md 的标题</p>
+        <p className="input-hint">{t('home.create.title-of-the-project-s-readme-md')}</p>
       </div>
     </Modal>
   );

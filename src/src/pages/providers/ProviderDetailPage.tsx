@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useChatToolbarStore } from '@/stores/chatToolbar';
 import { formatTimestampSec } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import Modal from '@/components/ui/Modal';
 import './ProviderDetailPage.scss';
 
@@ -33,8 +34,8 @@ interface ProviderConfig {
 }
 
 const KIND_LABEL: Record<ProviderKind, string> = {
-  openai: 'OpenAI 兼容 API',
-  anthropic: 'Anthropic Messages API',
+  openai: 'providers.detail.kind-openai',
+  anthropic: 'providers.detail.kind-anthropic',
 };
 
 interface ModelInfo {
@@ -47,6 +48,7 @@ interface ModelInfo {
 type ExampleTab = 'curl' | 'python';
 
 export default function ProviderDetailPage() {
+  const t = useT();
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
@@ -182,7 +184,7 @@ export default function ProviderDetailPage() {
       });
       await useChatToolbarStore.getState().fetchProviderModels();
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('providers.detail.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
@@ -206,7 +208,7 @@ export default function ProviderDetailPage() {
       );
       setModelsLoaded(true);
     } catch (e) {
-      setModelsError(`获取模型失败: ${e}`);
+      setModelsError(t('providers.detail.failed-to-fetch-models-error', { error: String(e) }));
       setModelsLoaded(true);
     } finally {
       setModelsLoading(false);
@@ -232,7 +234,7 @@ export default function ProviderDetailPage() {
       });
       await useChatToolbarStore.getState().fetchProviderModels();
     } catch (e) {
-      setError(`切换模型失败: ${e}`);
+      setError(t('providers.detail.failed-to-switch-model-error', { error: String(e) }));
     }
   }
 
@@ -260,11 +262,11 @@ export default function ProviderDetailPage() {
     setEditError('');
     if (!provider) return;
     if (!editName.trim()) {
-      setEditError('请输入名称');
+      setEditError(t('providers.detail.enter-a-name'));
       return;
     }
     if (!editBaseUrl.trim()) {
-      setEditError('请输入 API 地址');
+      setEditError(t('providers.detail.enter-an-api-url'));
       return;
     }
 
@@ -282,7 +284,7 @@ export default function ProviderDetailPage() {
       await loadProvider();
       void useChatToolbarStore.getState().loadProviders(); // 同步全局 toolbar
     } catch (e) {
-      setEditError(`保存失败: ${e}`);
+      setEditError(t('providers.detail.save-failed-error', { error: String(e) }));
     } finally {
       setEditSaving(false);
     }
@@ -298,7 +300,7 @@ export default function ProviderDetailPage() {
       void useChatToolbarStore.getState().loadProviders(); // 同步全局 toolbar
       navigate('/providers');
     } catch (e) {
-      setError(`删除失败: ${e}`);
+      setError(t('providers.detail.delete-failed-error', { error: String(e) }));
       setShowDeleteConfirm(false);
     }
   }
@@ -335,7 +337,7 @@ export default function ProviderDetailPage() {
 
   // ===== 辅助 =====
   function maskKey(key: string): string {
-    if (!key) return '未设置';
+    if (!key) return t('providers.detail.not-set');
     if (key.length <= 8) return '••••';
     return key.slice(0, 4) + '••••••••' + key.slice(-4);
   }
@@ -345,13 +347,13 @@ export default function ProviderDetailPage() {
       {/* 返回 */}
       <button className="provider-detail__back" onClick={() => navigate('/providers')}>
         <ArrowLeft size={18} strokeWidth={2.5} />
-        返回列表
+        {t('providers.detail.back-to-list')}
       </button>
 
       {loading && (
         <div className="provider-detail__loading">
           <div className="spinner" />
-          <span>正在加载...</span>
+          <span>{t('providers.detail.loading')}</span>
         </div>
       )}
 
@@ -367,21 +369,21 @@ export default function ProviderDetailPage() {
                 <div>
                   <h1 className="provider-detail__title">{provider.name}</h1>
                   <p className="provider-detail__subtitle">
-                    {KIND_LABEL[provider.kind] ?? 'OpenAI 兼容 API'}
+                    {t(KIND_LABEL[provider.kind] ?? 'providers.detail.kind-openai')}
                   </p>
                 </div>
               </div>
               <div className="provider-detail__header-actions">
                 <button className="provider-detail__btn-edit" onClick={openEditModal}>
                   <Pencil size={15} strokeWidth={2.5} />
-                  编辑
+                  {t('providers.detail.edit')}
                 </button>
                 <button
                   className="provider-detail__btn-danger-sm"
                   onClick={() => setShowDeleteConfirm(true)}
                 >
                   <Trash2 size={15} strokeWidth={2.5} />
-                  删除
+                  {t('providers.detail.delete')}
                 </button>
               </div>
             </div>
@@ -389,7 +391,7 @@ export default function ProviderDetailPage() {
             {/* 基本信息网格 */}
             <div className="provider-detail__info-grid">
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">API 地址</span>
+                <span className="provider-detail__info-label">{t('providers.detail.api-url')}</span>
                 <span className="provider-detail__info-value provider-detail__info-value--mono">
                   {provider.base_url}
                 </span>
@@ -401,31 +403,31 @@ export default function ProviderDetailPage() {
                 </span>
               </div>
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">当前模型</span>
+                <span className="provider-detail__info-label">{t('providers.detail.current-model')}</span>
                 <span className="provider-detail__info-value provider-detail__info-value--mono provider-detail__info-value--highlight">
-                  {provider.active_model ?? '未选择'}
+                  {provider.active_model ?? t('providers.detail.not-selected')}
                 </span>
               </div>
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">服务商类型</span>
+                <span className="provider-detail__info-label">{t('providers.detail.provider-type')}</span>
                 <span className="provider-detail__info-value">
-                  {KIND_LABEL[provider.kind] ?? 'OpenAI 兼容'}
+                  {t(KIND_LABEL[provider.kind] ?? 'providers.detail.kind-openai')}
                 </span>
               </div>
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">创建时间</span>
+                <span className="provider-detail__info-label">{t('providers.detail.created')}</span>
                 <span className="provider-detail__info-value">
                   {formatTimestampSec(provider.created_at)}
                 </span>
               </div>
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">更新时间</span>
+                <span className="provider-detail__info-label">{t('providers.detail.updated')}</span>
                 <span className="provider-detail__info-value">
                   {formatTimestampSec(provider.updated_at)}
                 </span>
               </div>
               <div className="provider-detail__info-item">
-                <span className="provider-detail__info-label">模型数量</span>
+                <span className="provider-detail__info-label">{t('providers.detail.models')}</span>
                 <span className="provider-detail__info-value">
                   {models.length > 0 ? models.length : '—'}
                 </span>
@@ -441,15 +443,15 @@ export default function ProviderDetailPage() {
               <div className="provider-detail__title-row">
                 <h2 className="provider-detail__section-title">
                   <List size={20} strokeWidth={1.8} />
-                  可用模型
+                  {t('providers.detail.available-models')}
                 </h2>
                 {modelsLoading ? (
                   <span className="provider-detail__badge-loading">
                     <span className="mini-spinner" />
-                    获取中...
+                    {t('providers.detail.fetching')}
                   </span>
                 ) : modelsLoaded && models.length > 0 ? (
-                  <span className="provider-detail__badge-count">{models.length} 个</span>
+                  <span className="provider-detail__badge-count">{t('providers.detail.count', { count: models.length })}</span>
                 ) : null}
               </div>
               <button
@@ -462,7 +464,7 @@ export default function ProviderDetailPage() {
                   strokeWidth={2.5}
                   className={modelsLoading ? 'provider-detail__spinning' : ''}
                 />
-                刷新模型列表
+                {t('providers.detail.refresh-models')}
               </button>
             </div>
 
@@ -471,21 +473,21 @@ export default function ProviderDetailPage() {
             {!modelsLoading && !modelsLoaded && (
               <div className="provider-detail__empty-models">
                 <span className="provider-detail__empty-icon-sm">📋</span>
-                <p>点击"刷新模型列表"获取可用模型</p>
+                <p>{t('providers.detail.click-refresh-models-to-load-available-m')}</p>
               </div>
             )}
 
             {modelsLoading && (
               <div className="provider-detail__loading-sm">
                 <div className="mini-spinner" />
-                <span>正在获取模型列表...</span>
+                <span>{t('providers.detail.fetching-models')}</span>
               </div>
             )}
 
             {!modelsLoading && modelsLoaded && models.length === 0 && !modelsError && (
               <div className="provider-detail__empty-models">
                 <span className="provider-detail__empty-icon-sm">📭</span>
-                <p>未发现任何模型</p>
+                <p>{t('providers.detail.no-models-found')}</p>
               </div>
             )}
 
@@ -508,7 +510,7 @@ export default function ProviderDetailPage() {
                     <ChevronDown size={14} strokeWidth={2.5} className="provider-detail__select-chevron" />
                   </div>
                   <span className="provider-detail__active-badge">
-                    当前: {provider.active_model}
+                    {t('providers.detail.current-model-2', { model: provider.active_model ?? '' })}
                   </span>
                 </div>
 
@@ -537,7 +539,7 @@ export default function ProviderDetailPage() {
             <div className="provider-detail__section-header">
               <h2 className="provider-detail__section-title">
                 <Code size={20} strokeWidth={1.8} />
-                调用示例
+                {t('providers.detail.usage-examples')}
               </h2>
               <button
                 className="provider-detail__btn-copy"
@@ -546,12 +548,12 @@ export default function ProviderDetailPage() {
                 {copied ? (
                   <>
                     <Check size={14} strokeWidth={2.5} />
-                    已复制
+                    {t('providers.detail.copied')}
                   </>
                 ) : (
                   <>
                     <Copy size={14} strokeWidth={2.5} />
-                    复制
+                    {t('providers.detail.copy')}
                   </>
                 )}
               </button>
@@ -587,18 +589,18 @@ export default function ProviderDetailPage() {
               <div className="provider-detail__section-header">
                 <h2 className="provider-detail__section-title">
                   <FileText size={20} strokeWidth={1.8} />
-                  模型配置文档
+                  {t('providers.detail.model-config-document')}
                 </h2>
                 <button className="provider-detail__btn-copy" onClick={() => void copyConfig()}>
                   {configCopied ? (
                     <>
                       <Check size={14} strokeWidth={2.5} />
-                      已复制
+                      {t('providers.detail.copied')}
                     </>
                   ) : (
                     <>
                       <Copy size={14} strokeWidth={2.5} />
-                      复制
+                      {t('providers.detail.copy')}
                     </>
                   )}
                 </button>
@@ -615,25 +617,25 @@ export default function ProviderDetailPage() {
       {showEditModal && (
         <Modal
           open
-          title="编辑服务商"
+          title={t('providers.detail.edit-provider')}
           onClose={() => setShowEditModal(false)}
           closeOnOverlay={false}
           footer={
             <button className="btn-save" onClick={saveEdit} disabled={editSaving}>
-              {editSaving ? '保存中...' : '保存'}
+              {editSaving ? t('providers.detail.saving') : t('providers.detail.save')}
             </button>
           }
         >
           {editError && <div className="form-error">{editError}</div>}
           <div className="form-group">
-            <label>服务商类型</label>
+            <label>{t('providers.detail.provider-type')}</label>
             <div className="kind-seg">
               <button
                 type="button"
                 className={`kind-seg__btn ${editKind === 'openai' ? 'kind-seg__btn--active' : ''}`}
                 onClick={() => setEditKind('openai')}
               >
-                OpenAI 兼容
+                {t('providers.detail.openai-compatible')}
               </button>
               <button
                 type="button"
@@ -645,16 +647,16 @@ export default function ProviderDetailPage() {
             </div>
             <p className="input-hint">
               {editKind === 'anthropic'
-                ? 'Anthropic 原生 Messages API，走 x-api-key 认证'
-                : '适用于 OpenAI 兼容网关与本地服务（默认）'}
+                ? t('providers.detail.anthropic-native-messages-api-authentica')
+                : t('providers.detail.for-openai-compatible-gateways-and-local')}
             </p>
           </div>
           <div className="form-group">
-            <label>名称</label>
+            <label>{t('providers.detail.name')}</label>
             <input type="text" value={editName} onChange={(e) => setEditName(e.target.value)} />
           </div>
           <div className="form-group">
-            <label>API 地址</label>
+            <label>{t('providers.detail.api-url')}</label>
             <input
               type="text"
               value={editBaseUrl}
@@ -677,18 +679,18 @@ export default function ProviderDetailPage() {
       {showDeleteConfirm && (
         <Modal
           open
-          title="确认删除"
+          title={t('providers.detail.delete-2')}
           onClose={() => setShowDeleteConfirm(false)}
           variant="confirm"
           footer={
             <button className="btn-danger" onClick={doDelete}>
-              确认删除
+              {t('providers.detail.delete-2')}
             </button>
           }
         >
           <div className="confirm-icon">⚠️</div>
           <p className="confirm-text">
-            确定要删除服务商 <strong>{provider?.name}</strong> 吗？此操作不可撤销。
+            {t('providers.detail.delete-provider-name-this-cannot-be-undo', { name: provider?.name ?? '' })}
           </p>
         </Modal>
       )}

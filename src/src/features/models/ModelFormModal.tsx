@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import Modal from '@/components/ui/Modal';
+import { useT } from '@/lib/i18n';
 import type { ModelConfig, PathCheckResult } from './types';
 import './ModelFormModal.scss';
 
@@ -13,6 +14,7 @@ interface ModelFormModalProps {
 }
 
 export default function ModelFormModal({ model = null, onClose, onSaved }: ModelFormModalProps) {
+  const t = useT();
   // 仅捕获初值：弹窗每次打开都全新挂载
   const isEdit = model !== null;
   const initial = model ?? {
@@ -36,21 +38,21 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
   async function save() {
     setFormError('');
     if (!name.trim()) {
-      setFormError('请输入模型名称');
+      setFormError(t('models.form.enter-a-model-name'));
       return;
     }
     if (!modelPath.trim()) {
-      setFormError('请输入模型文件路径');
+      setFormError(t('models.form.enter-the-model-file-path'));
       return;
     }
     const portNum = Number(port);
     if (!port || portNum < 1 || portNum > 65535) {
-      setFormError('端口号范围 1-65535');
+      setFormError(t('models.form.port-must-be-1-65535'));
       return;
     }
     const nglNum = Number(ngl);
     if (ngl.trim() === '' || nglNum < 0 || !Number.isInteger(nglNum)) {
-      setFormError('ngl 必须为非负整数');
+      setFormError(t('models.form.ngl-must-be-a-non-negative-integer'));
       return;
     }
 
@@ -71,7 +73,7 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
       onClose();
       onSaved();
     } catch (e) {
-      setFormError(`保存失败: ${e}`);
+      setFormError(t('models.form.save-failed-error', { error: String(e) }));
     } finally {
       setFormSaving(false);
     }
@@ -88,7 +90,7 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
     } catch (e) {
       setPathResult({
         modelValid: false,
-        modelError: `校验失败: ${e}`,
+        modelError: t('models.form.check-failed-error', { error: String(e) }),
         serverValid: false,
         serverError: '',
       });
@@ -100,41 +102,41 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
   return (
     <Modal
       open
-      title={isEdit ? '编辑模型' : '添加模型'}
+      title={isEdit ? t('models.form.edit-model') : t('models.form.add-model')}
       onClose={onClose}
       closeOnOverlay={false}
       footer={
         <button className="btn-save" onClick={save} disabled={formSaving}>
-          {formSaving ? '保存中...' : '保存'}
+          {formSaving ? t('models.form.saving') : t('models.form.save')}
         </button>
       }
     >
       {formError && <div className="form-error">{formError}</div>}
       <div className="form-group">
-        <label>模型名称</label>
+        <label>{t('models.form.model-name')}</label>
         <input
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder="如: qwen2.5-7b"
+          placeholder={t('models.form.e-g-qwen2-5-7b')}
         />
       </div>
       <div className="form-group">
         <label>
-          llama 路径 <span className="optional-tag">(可选)</span>
+          {t('models.form.llama-path')} <span className="optional-tag">{t('models.form.optional')}</span>
         </label>
         <input
           type="text"
           value={serverPath}
           onChange={(e) => setServerPath(e.target.value)}
-          placeholder="留空使用系统 PATH 中的 llama"
+          placeholder={t('models.form.leave-blank-to-use-llama-from-path')}
         />
         <p className="input-hint">
-          若已配置环境变量，可留空直接使用 <code>llama</code> 命令
+          {t('models.form.if-the-environment-variable-is-set-leave')} <code>llama</code> {t('models.form.command')}
         </p>
       </div>
       <div className="form-group">
-        <label>模型文件路径 (.gguf)</label>
+        <label>{t('models.form.model-file-path-gguf')}</label>
         <input
           type="text"
           value={modelPath}
@@ -144,7 +146,7 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
       </div>
       <div className="form-row">
         <div className="form-group">
-          <label>端口</label>
+          <label>{t('models.form.port')}</label>
           <input
             type="number"
             value={port}
@@ -154,7 +156,7 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
           />
         </div>
         <div className="form-group">
-          <label>ngl (GPU 层数)</label>
+          <label>{t('models.form.ngl-gpu-layers')}</label>
           <input type="number" value={ngl} onChange={(e) => setNgl(e.target.value)} min={0} />
         </div>
       </div>
@@ -165,10 +167,10 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
           {pathChecking ? (
             <>
               <span className="btn-spinner" />
-              校验中...
+              {t('models.form.checking')}
             </>
           ) : (
-            <>🔍 校验路径</>
+            <>{t('models.form.check-paths')}</>
           )}
         </button>
         {pathResult && (
@@ -178,16 +180,20 @@ export default function ModelFormModal({ model = null, onClose, onSaved }: Model
                 pathResult.modelValid ? 'path-ok' : 'path-fail'
               }`}
             >
-              {pathResult.modelValid ? '✅' : '❌'} 模型文件：
-              {pathResult.modelValid ? '有效' : pathResult.modelError}
+              {pathResult.modelValid ? '✅' : '❌'}{' '}
+              {t('models.form.model-file-status', {
+                status: pathResult.modelValid ? t('models.form.valid') : pathResult.modelError,
+              })}
             </div>
             <div
               className={`path-result-item ${
                 pathResult.serverValid ? 'path-ok' : 'path-fail'
               }`}
             >
-              {pathResult.serverValid ? '✅' : '❌'} llama 路径：
-              {pathResult.serverValid ? '有效' : pathResult.serverError}
+              {pathResult.serverValid ? '✅' : '❌'}{' '}
+              {t('models.form.llama-path-status', {
+                status: pathResult.serverValid ? t('models.form.valid') : pathResult.serverError,
+              })}
             </div>
           </div>
         )}

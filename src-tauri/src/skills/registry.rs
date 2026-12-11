@@ -3,6 +3,8 @@ use std::fs;
 use std::path::Path;
 use std::process::Command;
 
+use crate::app::i18n;
+
 // ===== Skills 管理 =====
 
 #[derive(Debug, Serialize)]
@@ -24,19 +26,20 @@ pub(crate) fn parse_skill_frontmatter(content: &str) -> (String, String, String)
 
 #[tauri::command]
 pub(crate) fn list_skills() -> Result<Vec<SkillCard>, String> {
-    let home = dirs::home_dir().ok_or("无法获取用户主目录")?;
+    let home = dirs::home_dir().ok_or_else(|| i18n::t("skills.home-missing", &[]))?;
     let skills_dir = home.join(".agents").join("skills");
 
     if !skills_dir.exists() {
         return Ok(Vec::new());
     }
 
-    let entries = fs::read_dir(&skills_dir).map_err(|e| format!("读取 skills 目录失败: {}", e))?;
+    let entries = fs::read_dir(&skills_dir)
+        .map_err(|e| i18n::t("skills.read-dir-failed", &[("error", &e.to_string())]))?;
 
     let mut skills = Vec::new();
 
     for entry in entries {
-        let entry = entry.map_err(|e| format!("读取条目失败: {}", e))?;
+        let entry = entry.map_err(|e| i18n::t("skills.read-entry-failed", &[("error", &e.to_string())]))?;
         let entry_path = entry.path();
 
         if !entry_path.is_dir() {
@@ -83,9 +86,10 @@ pub(crate) fn list_skills() -> Result<Vec<SkillCard>, String> {
 pub(crate) fn delete_skill(path: String) -> Result<(), String> {
     let dir = Path::new(&path);
     if !dir.exists() {
-        return Err("技能目录不存在".to_string());
+        return Err(i18n::t("skills.dir-not-found", &[]));
     }
-    fs::remove_dir_all(dir).map_err(|e| format!("删除失败: {}", e))?;
+    fs::remove_dir_all(dir)
+        .map_err(|e| i18n::t("skills.delete-failed", &[("error", &e.to_string())]))?;
     Ok(())
 }
 
@@ -94,7 +98,7 @@ pub(crate) fn delete_skill(path: String) -> Result<(), String> {
 pub(crate) fn update_skill(path: String) -> Result<String, String> {
     let dir = Path::new(&path);
     if !dir.exists() || !dir.is_dir() {
-        return Err("技能目录不存在".to_string());
+        return Err(i18n::t("skills.dir-not-found", &[]));
     }
 
     // 从路径中提取 skill 名称
@@ -105,7 +109,7 @@ pub(crate) fn update_skill(path: String) -> Result<String, String> {
         .to_string();
 
     if skill_name.is_empty() {
-        return Err("无法提取技能名称".to_string());
+        return Err(i18n::t("skills.name-extract-failed", &[]));
     }
 
     // 执行 npx skills add <skill-name> -g -y 来更新
@@ -114,7 +118,7 @@ pub(crate) fn update_skill(path: String) -> Result<String, String> {
     crate::proc_util::hide_window(&mut cmd);
     let output = cmd
         .output()
-        .map_err(|e| format!("执行 npx skills add 失败: {}", e))?;
+        .map_err(|e| i18n::t("skills.npx-add-failed", &[("error", &e.to_string())]))?;
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
@@ -122,14 +126,17 @@ pub(crate) fn update_skill(path: String) -> Result<String, String> {
     if output.status.success() {
         Ok(format!("{}\n{}", stdout, stderr))
     } else {
-        Err(format!("更新失败: {}\n{}", stdout, stderr))
+        Err(i18n::t(
+            "skills.update-failed",
+            &[("detail", &format!("{}\n{}", stdout, stderr))],
+        ))
     }
 }
 
 /// 更新所有 Skills（通过 npx skills update -g）
 #[tauri::command]
 pub(crate) fn update_all_skills() -> Result<Vec<(String, Result<String, String>)>, String> {
-    let home = dirs::home_dir().ok_or("无法获取用户主目录")?;
+    let home = dirs::home_dir().ok_or_else(|| i18n::t("skills.home-missing", &[]))?;
     let skills_dir = home.join(".agents").join("skills");
 
     if !skills_dir.exists() {
@@ -142,13 +149,16 @@ pub(crate) fn update_all_skills() -> Result<Vec<(String, Result<String, String>)
     crate::proc_util::hide_window(&mut cmd);
     let output = cmd
         .output()
-        .map_err(|e| format!("执行 npx skills update 失败: {}", e))?;
+        .map_err(|e| i18n::t("skills.npx-update-failed", &[("error", &e.to_string())]))?;
 
     let stdout = String::from_utf8_lossy(&output.stdout).to_string();
     let stderr = String::from_utf8_lossy(&output.stderr).to_string();
 
     if !output.status.success() {
-        return Err(format!("更新失败: {}\n{}", stdout, stderr));
+        return Err(i18n::t(
+            "skills.update-failed",
+            &[("detail", &format!("{}\n{}", stdout, stderr))],
+        ));
     }
 
     // 解析输出，提取更新的 skills
@@ -206,7 +216,7 @@ pub(crate) fn update_all_skills() -> Result<Vec<(String, Result<String, String>)
 pub(crate) fn read_skill_doc(path: String) -> Result<String, String> {
     let dir = Path::new(&path);
     if !dir.exists() || !dir.is_dir() {
-        return Err("技能目录不存在".to_string());
+        return Err(i18n::t("skills.dir-not-found", &[]));
     }
 
     // 按优先级尝试读取文档文件
@@ -214,7 +224,8 @@ pub(crate) fn read_skill_doc(path: String) -> Result<String, String> {
     for candidate in &candidates {
         let file_path = dir.join(candidate);
         if file_path.exists() && file_path.is_file() {
-            return fs::read_to_string(&file_path).map_err(|e| format!("读取文件失败: {}", e));
+            return fs::read_to_string(&file_path)
+                .map_err(|e| i18n::t("skills.read-file-failed", &[("error", &e.to_string())]));
         }
     }
 
@@ -226,12 +237,12 @@ pub(crate) fn read_skill_doc(path: String) -> Result<String, String> {
                 if let Some(ext) = entry_path.extension() {
                     if ext == "md" {
                         return fs::read_to_string(&entry_path)
-                            .map_err(|e| format!("读取文件失败: {}", e));
+                            .map_err(|e| i18n::t("skills.read-file-failed", &[("error", &e.to_string())]));
                     }
                 }
             }
         }
     }
 
-    Err("未找到文档文件（SKILL.md / README.md）".to_string())
+    Err(i18n::t("skills.doc-not-found", &[]))
 }

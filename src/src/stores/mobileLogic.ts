@@ -6,6 +6,9 @@
  * - planEnqueue：发送路径决策（空闲直发 / 重用草稿 / 新开 tab / 激活会话 / 排队 / 拒绝）
  * - sanitizeQueueSnapshot：队列镜像剔除图片（base64 太重，手机端只展示文本）
  * - shouldActivateAfterSettle：驻留会话结算后是否需要换到前台触发既有续发
+ *
+ * 注意：本模块**必须保持零 import**（单测强制），因此文案不经 i18n；
+ * 这些提示面向手机端（中文界面），固定中文。
  */
 
 export interface MobileSkillLite {

@@ -11,6 +11,7 @@
 import { memo, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { Copy, Maximize2, X, ZoomIn, ZoomOut } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 
 type MermaidAPI = (typeof import('mermaid'))['default'];
 
@@ -67,6 +68,7 @@ interface MermaidBlockProps {
 }
 
 const MermaidBlock = memo(function MermaidBlock({ code, streaming = false }: MermaidBlockProps) {
+  const t = useT();
   const [theme, setTheme] = useState(currentTheme);
   const [svg, setSvg] = useState('');
   const [error, setError] = useState('');
@@ -146,11 +148,11 @@ const MermaidBlock = memo(function MermaidBlock({ code, streaming = false }: Mer
     <>
       <pre className="md-mermaid-src">
         <button type="button" className="code-x-btn code-copy-btn" onClick={() => void handleCopy()}>
-          <Copy size={12} strokeWidth={2.2} /> {copied ? '已复制' : '复制'}
+          <Copy size={12} strokeWidth={2.2} /> {copied ? t('chat.mermaid.copied') : t('chat.mermaid.copy')}
         </button>
         <code>{code}</code>
       </pre>
-      {error && !streaming && <div className="md-mermaid-error">Mermaid 渲染失败：{error}</div>}
+      {error && !streaming && <div className="md-mermaid-error">{t('chat.mermaid.mermaid-render-failed-error', { error })}</div>}
     </>
   );
 });
@@ -175,6 +177,7 @@ interface ZoomableSvgProps {
 }
 
 function ZoomableSvg({ svg, fullscreen = false, onClose, onOpenFullscreen }: ZoomableSvgProps) {
+  const t = useT();
   const clipRef = useRef<HTMLDivElement | null>(null);
   const [zoom, setZoom] = useState(1);
   const [pan, setPan] = useState({ x: 0, y: 0 });
@@ -236,21 +239,21 @@ function ZoomableSvg({ svg, fullscreen = false, onClose, onOpenFullscreen }: Zoo
   return (
     <div className={`md-mermaid${fullscreen ? ' is-full' : ''}`}>
       <div className="md-mermaid-toolbar">
-        <button type="button" className="md-mermaid-tbtn" title="缩小" onClick={() => zoomBy(1 / ZOOM_STEP)}>
+        <button type="button" className="md-mermaid-tbtn" title={t('chat.mermaid.zoom-out')} onClick={() => zoomBy(1 / ZOOM_STEP)}>
           <ZoomOut size={13} strokeWidth={2.2} />
         </button>
-        <button type="button" className="md-mermaid-zoom" title="重置缩放（双击图也可）" onClick={reset}>
+        <button type="button" className="md-mermaid-zoom" title={t('chat.mermaid.reset-zoom-or-double-click-the-diagram')} onClick={reset}>
           {Math.round(zoom * 100)}%
         </button>
-        <button type="button" className="md-mermaid-tbtn" title="放大" onClick={() => zoomBy(ZOOM_STEP)}>
+        <button type="button" className="md-mermaid-tbtn" title={t('chat.mermaid.zoom-in')} onClick={() => zoomBy(ZOOM_STEP)}>
           <ZoomIn size={13} strokeWidth={2.2} />
         </button>
         {fullscreen ? (
-          <button type="button" className="md-mermaid-tbtn" title="关闭（Esc）" onClick={onClose}>
+          <button type="button" className="md-mermaid-tbtn" title={t('chat.mermaid.close-esc')} onClick={onClose}>
             <X size={13} strokeWidth={2.2} />
           </button>
         ) : (
-          <button type="button" className="md-mermaid-tbtn" title="全屏查看" onClick={onOpenFullscreen}>
+          <button type="button" className="md-mermaid-tbtn" title={t('chat.mermaid.fullscreen')} onClick={onOpenFullscreen}>
             <Maximize2 size={13} strokeWidth={2.2} />
           </button>
         )}

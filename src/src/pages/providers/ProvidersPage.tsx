@@ -4,6 +4,7 @@ import { Link, useNavigate } from 'react-router';
 import { ChevronLeft, Pencil, Plus, RefreshCw, Trash2, Wifi } from 'lucide-react';
 import { useChatToolbarStore } from '@/stores/chatToolbar';
 import { formatTimestampSec } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import Modal from '@/components/ui/Modal';
 import './ProvidersPage.scss';
 
@@ -22,11 +23,12 @@ interface ProviderConfig {
 }
 
 const KIND_LABEL: Record<ProviderKind, string> = {
-  openai: 'OpenAI 兼容',
-  anthropic: 'Anthropic',
+  openai: 'providers.page.kind-openai',
+  anthropic: 'providers.page.kind-anthropic',
 };
 
 export default function ProvidersPage() {
+  const t = useT();
   const navigate = useNavigate();
   const syncToolbarProviders = useChatToolbarStore((s) => s.loadProviders);
 
@@ -68,7 +70,7 @@ export default function ProvidersPage() {
     try {
       setProviders(await invoke<ProviderConfig[]>('list_providers'));
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('providers.page.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
@@ -88,11 +90,11 @@ export default function ProvidersPage() {
   async function saveNewProvider() {
     setFormError('');
     if (!newName.trim()) {
-      setFormError('请输入名称');
+      setFormError(t('providers.page.enter-a-name'));
       return;
     }
     if (!newBaseUrl.trim()) {
-      setFormError('请输入 API 地址');
+      setFormError(t('providers.page.enter-an-api-url'));
       return;
     }
 
@@ -109,7 +111,7 @@ export default function ProvidersPage() {
       await loadProviders();
       void syncToolbarProviders(); // 同步全局 toolbar
     } catch (e) {
-      setFormError(`保存失败: ${e}`);
+      setFormError(t('providers.page.save-failed-error', { error: String(e) }));
     } finally {
       setFormSaving(false);
     }
@@ -131,11 +133,11 @@ export default function ProvidersPage() {
     setEditError('');
     if (!editTarget) return;
     if (!editName.trim()) {
-      setEditError('请输入名称');
+      setEditError(t('providers.page.enter-a-name'));
       return;
     }
     if (!editBaseUrl.trim()) {
-      setEditError('请输入 API 地址');
+      setEditError(t('providers.page.enter-an-api-url'));
       return;
     }
 
@@ -154,7 +156,7 @@ export default function ProvidersPage() {
       await loadProviders();
       void syncToolbarProviders(); // 同步全局 toolbar
     } catch (e) {
-      setEditError(`保存失败: ${e}`);
+      setEditError(t('providers.page.save-failed-error', { error: String(e) }));
     } finally {
       setEditSaving(false);
     }
@@ -170,7 +172,7 @@ export default function ProvidersPage() {
       void syncToolbarProviders(); // 同步全局 toolbar
       setDeleteTarget(null);
     } catch (e) {
-      setError(`删除失败: ${e}`);
+      setError(t('providers.page.delete-failed-error', { error: String(e) }));
       setDeleteTarget(null);
     }
   }
@@ -185,19 +187,19 @@ export default function ProvidersPage() {
         kind: provider.kind,
       });
       if (models.length > 0) {
-        alert(`连接成功！发现 ${models.length} 个可用模型`);
+        alert(t('providers.page.connected-found-count-available-models', { count: models.length }));
       } else {
-        alert('连接成功，但未发现任何模型');
+        alert(t('providers.page.connected-but-no-models-found'));
       }
     } catch (e) {
-      alert(`连接失败: ${e}`);
+      alert(t('providers.page.connection-failed-error', { error: String(e) }));
     } finally {
       setTesting(null);
     }
   }
 
   function maskKey(key: string): string {
-    if (!key) return '未设置';
+    if (!key) return t('providers.page.not-set');
     if (key.length <= 8) return '••••';
     return key.slice(0, 4) + '••••••••' + key.slice(-4);
   }
@@ -206,12 +208,12 @@ export default function ProvidersPage() {
     <div className="providers-page">
       <div className="providers-page__header">
         <div className="providers-page__header-left">
-          <Link to="/settings" className="providers-page__back" title="返回设置">
+          <Link to="/settings" className="providers-page__back" title={t('providers.page.back-to-settings')}>
             <ChevronLeft size={14} strokeWidth={2.5} />
-            返回设置
+            {t('providers.page.back-to-settings')}
           </Link>
-          <h1 className="providers-page__title">AI 服务商</h1>
-          <p className="providers-page__subtitle">配置 OpenAI 兼容 / Anthropic 服务商与 API 密钥</p>
+          <h1 className="providers-page__title">{t('providers.page.ai-providers')}</h1>
+          <p className="providers-page__subtitle">{t('providers.page.configure-openai-compatible-anthropic-pr')}</p>
         </div>
         <div className="providers-page__actions">
           <button
@@ -220,11 +222,11 @@ export default function ProvidersPage() {
             disabled={loading}
           >
             <RefreshCw size={16} strokeWidth={2.5} />
-            刷新
+            {t('providers.page.refresh')}
           </button>
           <button className="btn-add" onClick={openAddModal}>
             <Plus size={16} strokeWidth={2.5} />
-            增加服务商
+            {t('providers.page.add-provider')}
           </button>
         </div>
       </div>
@@ -242,21 +244,23 @@ export default function ProvidersPage() {
       {loading && (
         <div className="providers-page__loading">
           <div className="spinner" />
-          <span>正在加载...</span>
+          <span>{t('providers.page.loading')}</span>
         </div>
       )}
 
       {!loading && providers.length === 0 && !error && (
         <div className="providers-page__empty">
           <span className="providers-page__empty-icon">🔌</span>
-          <h3>还没有添加任何服务商</h3>
-          <p>点击上方"增加服务商"按钮，添加第一个服务商</p>
+          <h3>{t('providers.page.no-providers-added-yet')}</h3>
+          <p>{t('providers.page.click-add-provider-above-to-add-your-fir')}</p>
         </div>
       )}
 
       {!loading && providers.length > 0 && (
         <>
-          <div className="providers-page__count">{providers.length} 个服务商</div>
+          <div className="providers-page__count">
+            {t('providers.page.count-providers', { count: providers.length })}
+          </div>
           <div className="providers-page__grid">
             {providers.map((provider) => {
               const isTesting = testing?.id === provider.id;
@@ -269,7 +273,7 @@ export default function ProvidersPage() {
                       <div className="providers-page__meta">
                         <span className="providers-page__meta-tag">{provider.base_url}</span>
                         <span className="providers-page__meta-tag providers-page__meta-tag--kind">
-                          {KIND_LABEL[provider.kind] ?? 'OpenAI 兼容'}
+                          {t(KIND_LABEL[provider.kind] ?? 'providers.page.kind-openai')}
                         </span>
                       </div>
                     </div>
@@ -277,12 +281,12 @@ export default function ProvidersPage() {
 
                   <div className="providers-page__details">
                     <div className="providers-page__detail-row">
-                      <span className="providers-page__detail-label">当前模型</span>
+                      <span className="providers-page__detail-label">{t('providers.page.current-model')}</span>
                       <span
                         className="providers-page__detail-value"
                         title={provider.active_model ?? ''}
                       >
-                        {provider.active_model ?? '未选择'}
+                        {provider.active_model ?? t('providers.page.not-selected')}
                       </span>
                     </div>
                     <div className="providers-page__detail-row">
@@ -292,7 +296,7 @@ export default function ProvidersPage() {
                       </span>
                     </div>
                     <div className="providers-page__detail-row">
-                      <span className="providers-page__detail-label">创建时间</span>
+                      <span className="providers-page__detail-label">{t('providers.page.created')}</span>
                       <span className="providers-page__detail-value">
                         {formatTimestampSec(provider.created_at)}
                       </span>
@@ -304,14 +308,14 @@ export default function ProvidersPage() {
                       <button
                         className="providers-page__btn-delete"
                         onClick={() => setDeleteTarget(provider)}
-                        title="删除"
+                        title={t('providers.page.delete')}
                       >
                         <Trash2 size={14} strokeWidth={2.5} />
                       </button>
                       {isTesting && (
                         <span className="providers-page__action-loading">
                           <span className="mini-spinner" />
-                          测试中...
+                          {t('providers.page.testing')}
                         </span>
                       )}
                     </div>
@@ -320,24 +324,24 @@ export default function ProvidersPage() {
                         className="providers-page__btn-test"
                         onClick={() => testConnection(provider)}
                         disabled={isTesting}
-                        title="测试连接"
+                        title={t('providers.page.test-connection')}
                       >
                         <Wifi size={14} strokeWidth={2.5} />
-                        测试
+                        {t('providers.page.test')}
                       </button>
                       <button
                         className="providers-page__btn-edit"
                         onClick={() => openEditModal(provider)}
-                        title="编辑"
+                        title={t('providers.page.edit')}
                       >
                         <Pencil size={14} strokeWidth={2.5} />
-                        编辑
+                        {t('providers.page.edit')}
                       </button>
                       <button
                         className="providers-page__btn-detail"
                         onClick={() => navigate(`/providers/${provider.id}`)}
                       >
-                        详情 →
+                        {t('providers.page.details')}
                       </button>
                     </div>
                   </div>
@@ -352,25 +356,25 @@ export default function ProvidersPage() {
       {showAddModal && (
         <Modal
           open
-          title="添加服务商"
+          title={t('providers.page.add-provider-2')}
           onClose={() => setShowAddModal(false)}
           closeOnOverlay={false}
           footer={
             <button className="btn-save" onClick={saveNewProvider} disabled={formSaving}>
-              {formSaving ? '保存中...' : '保存'}
+              {formSaving ? t('providers.page.saving') : t('providers.page.save')}
             </button>
           }
         >
           {formError && <div className="form-error">{formError}</div>}
           <div className="form-group">
-            <label>服务商类型</label>
+            <label>{t('providers.page.provider-type')}</label>
             <div className="kind-seg">
               <button
                 type="button"
                 className={`kind-seg__btn ${newKind === 'openai' ? 'kind-seg__btn--active' : ''}`}
                 onClick={() => setNewKind('openai')}
               >
-                OpenAI 兼容
+                {t('providers.page.openai-compatible')}
               </button>
               <button
                 type="button"
@@ -382,21 +386,21 @@ export default function ProvidersPage() {
             </div>
             <p className="input-hint">
               {newKind === 'anthropic'
-                ? 'Anthropic 原生 Messages API，走 x-api-key 认证'
-                : '适用于 OpenAI 兼容网关与本地服务（默认）'}
+                ? t('providers.page.anthropic-native-messages-api-authentica')
+                : t('providers.page.for-openai-compatible-gateways-and-local')}
             </p>
           </div>
           <div className="form-group">
-            <label>名称</label>
+            <label>{t('providers.page.name')}</label>
             <input
               type="text"
               value={newName}
               onChange={(e) => setNewName(e.target.value)}
-              placeholder="如: 本地 Ollama"
+              placeholder={t('providers.page.e-g-local-ollama')}
             />
           </div>
           <div className="form-group">
-            <label>API 地址</label>
+            <label>{t('providers.page.api-url')}</label>
             <input
               type="text"
               value={newBaseUrl}
@@ -405,17 +409,17 @@ export default function ProvidersPage() {
             />
 {newKind === 'anthropic' ? (
             <p className="input-hint">
-              与 Claude Code 的 <code>ANTHROPIC_BASE_URL</code> 一致，可不带 /v1
+              {t('providers.page.same-as-claude-code-s')} <code>ANTHROPIC_BASE_URL</code> {t('providers.page.v1-optional')}
             </p>
             ) : (
             <p className="input-hint">
-              OpenAI 兼容 API 地址，通常以 <code>/v1</code> 结尾
+              {t('providers.page.openai-compatible-api-base-url-usually-e')}
             </p>
             )}
           </div>
           <div className="form-group">
             <label>
-              API Key <span className="optional-tag">(可选)</span>
+              API Key <span className="optional-tag">{t('providers.page.optional')}</span>
             </label>
             <input
               type="password"
@@ -423,7 +427,7 @@ export default function ProvidersPage() {
               onChange={(e) => setNewApiKey(e.target.value)}
               placeholder="sk-..."
             />
-            <p className="input-hint">某些本地服务可能不需要 Key，可留空</p>
+            <p className="input-hint">{t('providers.page.some-local-services-need-no-key-leave-bl')}</p>
           </div>
         </Modal>
       )}
@@ -432,25 +436,25 @@ export default function ProvidersPage() {
       {showEditModal && (
         <Modal
           open
-          title="编辑服务商"
+          title={t('providers.page.edit-provider')}
           onClose={() => setShowEditModal(false)}
           closeOnOverlay={false}
           footer={
             <button className="btn-save" onClick={saveEditProvider} disabled={editSaving}>
-              {editSaving ? '保存中...' : '保存'}
+              {editSaving ? t('providers.page.saving') : t('providers.page.save')}
             </button>
           }
         >
           {editError && <div className="form-error">{editError}</div>}
           <div className="form-group">
-            <label>服务商类型</label>
+            <label>{t('providers.page.provider-type')}</label>
             <div className="kind-seg">
               <button
                 type="button"
                 className={`kind-seg__btn ${editKind === 'openai' ? 'kind-seg__btn--active' : ''}`}
                 onClick={() => setEditKind('openai')}
               >
-                OpenAI 兼容
+                {t('providers.page.openai-compatible')}
               </button>
               <button
                 type="button"
@@ -462,21 +466,21 @@ export default function ProvidersPage() {
             </div>
             <p className="input-hint">
               {editKind === 'anthropic'
-                ? 'Anthropic 原生 Messages API，走 x-api-key 认证'
-                : '适用于 OpenAI 兼容网关与本地服务（默认）'}
+                ? t('providers.page.anthropic-native-messages-api-authentica')
+                : t('providers.page.for-openai-compatible-gateways-and-local')}
             </p>
           </div>
           <div className="form-group">
-            <label>名称</label>
+            <label>{t('providers.page.name')}</label>
             <input
               type="text"
               value={editName}
               onChange={(e) => setEditName(e.target.value)}
-              placeholder="如: 本地 Ollama"
+              placeholder={t('providers.page.e-g-local-ollama')}
             />
           </div>
           <div className="form-group">
-            <label>API 地址</label>
+            <label>{t('providers.page.api-url')}</label>
             <input
               type="text"
               value={editBaseUrl}
@@ -485,17 +489,17 @@ export default function ProvidersPage() {
             />
 {editKind === 'anthropic' ? (
             <p className="input-hint">
-              与 Claude Code 的 <code>ANTHROPIC_BASE_URL</code> 一致，可不带 /v1
+              {t('providers.page.same-as-claude-code-s')} <code>ANTHROPIC_BASE_URL</code> {t('providers.page.v1-optional')}
             </p>
             ) : (
             <p className="input-hint">
-              OpenAI 兼容 API 地址，通常以 <code>/v1</code> 结尾
+              {t('providers.page.openai-compatible-api-base-url-usually-e')}
             </p>
             )}
           </div>
           <div className="form-group">
             <label>
-              API Key <span className="optional-tag">(可选)</span>
+              API Key <span className="optional-tag">{t('providers.page.optional')}</span>
             </label>
             <input
               type="password"
@@ -503,7 +507,7 @@ export default function ProvidersPage() {
               onChange={(e) => setEditApiKey(e.target.value)}
               placeholder="sk-..."
             />
-            <p className="input-hint">某些本地服务可能不需要 Key，可留空</p>
+            <p className="input-hint">{t('providers.page.some-local-services-need-no-key-leave-bl')}</p>
           </div>
         </Modal>
       )}
@@ -512,17 +516,17 @@ export default function ProvidersPage() {
       {deleteTarget && (
         <Modal
           open
-          title="确认删除"
+          title={t('providers.page.delete-2')}
           onClose={() => setDeleteTarget(null)}
           variant="confirm"
           footer={
             <button className="btn-danger" onClick={doDelete}>
-              确认删除
+              {t('providers.page.delete-2')}
             </button>
           }
         >
           <div className="confirm-text">
-            确定要删除服务商 <strong>{deleteTarget.name}</strong> 吗？
+            {t('providers.page.delete-provider-name', { name: deleteTarget.name })}
           </div>
         </Modal>
       )}

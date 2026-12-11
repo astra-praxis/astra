@@ -7,7 +7,18 @@ const source = await readFile(new URL('./artifact.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { describeArtifact } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { describeArtifact: describeArtifactRaw } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+
+// 文案走语言包：测试用中文词典解析 key，断言仍针对用户可见文案
+const zhDict = JSON.parse(await readFile(new URL('../../locales/zh.json', import.meta.url), 'utf8'));
+const t = (key, vars) => {
+  const tpl = zhDict[key] ?? key;
+  if (!vars) return tpl;
+  return tpl.replace(/\{(\w+)\}/g, (whole, name) =>
+    vars[name] != null ? String(vars[name]) : whole,
+  );
+};
+const describeArtifact = (artifact) => describeArtifactRaw(artifact, t);
 
 const sdk = (fields = {}) => ({ id: 'art_1', kind: 'file_change', location: 'src/a.ts', ...fields });
 

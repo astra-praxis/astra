@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { describeArtifact, type Artifact } from './artifact';
 import { useFilePreviewStore } from '@/stores/filePreview';
+import { useT } from '@/lib/i18n';
 import './ArtifactList.scss';
 
 export type { Artifact, LegacyArtifact, SdkArtifact } from './artifact';
@@ -15,6 +16,7 @@ type OpenStatus = 'idle' | 'pending' | 'error';
 
 /** 生成资产（image/video）内联预览：data URL 经 media_read_asset 惰性加载 */
 function MediaPreview({ assetId, mediaKind }: { assetId: string; mediaKind: string }) {
+  const t = useT();
   const [url, setUrl] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const previewId = useId();
@@ -41,22 +43,23 @@ function MediaPreview({ assetId, mediaKind }: { assetId: string; mediaKind: stri
         aria-controls={previewId}
         onClick={toggle}
       >
-        {expanded ? '收起预览' : '展开预览'}
+        {expanded ? t('agent.artifact-list.hide-preview') : t('agent.artifact-list.show-preview')}
       </button>
       <div id={previewId} hidden={!expanded}>
         {url && mediaKind === 'image' ? (
-          <img className="artifact-list__image" src={url} alt="生成图片预览" />
+          <img className="artifact-list__image" src={url} alt={t('agent.artifact-list.generated-image-preview')} />
         ) : null}
         {url && mediaKind === 'video' ? (
           <video className="artifact-list__video" src={url} controls preload="metadata" />
         ) : null}
-        {error ? <div className="artifact-list__media-error">预览加载失败：{error}</div> : null}
+        {error ? <div className="artifact-list__media-error">{t('agent.artifact-list.failed-to-load-preview-error', { error })}</div> : null}
       </div>
     </div>
   );
 }
 
 function OpenAssetButton({ assetId }: { assetId: string }) {
+  const t = useT();
   const [status, setStatus] = useState<OpenStatus>('idle');
   const mounted = useRef(false);
   useEffect(() => {
@@ -81,17 +84,18 @@ function OpenAssetButton({ assetId }: { assetId: string }) {
         onClick={open}
         disabled={status === 'pending'}
       >
-        {status === 'pending' ? '打开中…' : '打开'}
+        {status === 'pending' ? t('agent.artifact-list.opening') : t('agent.artifact-list.open')}
       </button>
       <span className="artifact-list__feedback" role="status" aria-live="polite">
-        {status === 'error' ? '打开失败，请重试。' : null}
+        {status === 'error' ? t('agent.artifact-list.failed-to-open-please-try-again') : null}
       </span>
     </>
   );
 }
 
 function ArtifactItem({ artifact }: { artifact: Artifact }) {
-  const { location, label, mode, from, statistics, preview, assetId } = describeArtifact(artifact);
+  const t = useT();
+  const { location, label, mode, from, statistics, preview, assetId } = describeArtifact(artifact, t);
   const [expanded, setExpanded] = useState(false);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>('idle');
   const previewId = useId();
@@ -129,9 +133,9 @@ function ArtifactItem({ artifact }: { artifact: Artifact }) {
             type="button"
             className="artifact-list__copy"
             onClick={() => useFilePreviewStore.getState().openFile(location)}
-            aria-label={`预览文件：${location}`}
+            aria-label={t('agent.artifact-list.preview-file-path', { path: location })}
           >
-            预览
+            {t('agent.artifact-list.preview')}
           </button>
         ) : null}
         {assetId ? <OpenAssetButton assetId={assetId} /> : null}
@@ -140,20 +144,20 @@ function ArtifactItem({ artifact }: { artifact: Artifact }) {
           className="artifact-list__copy"
           onClick={copyLocation}
           disabled={!location || copyStatus === 'pending'}
-          aria-label={`复制路径：${location}`}
+          aria-label={t('agent.artifact-list.copy-path-path', { path: location })}
           aria-describedby={statusId}
         >
-          {copyStatus === 'pending' ? '复制中…' : '复制路径'}
+          {copyStatus === 'pending' ? t('agent.artifact-list.copying') : t('agent.artifact-list.copy-path')}
         </button>
       </div>
-      <code className="artifact-list__path">{location || '未提供路径'}</code>
-      {from ? <div className="artifact-list__from">来源：<code>{from}</code></div> : null}
+      <code className="artifact-list__path">{location || t('agent.artifact-list.no-path-provided')}</code>
+      {from ? <div className="artifact-list__from">{t('agent.artifact-list.from')}<code>{from}</code></div> : null}
       {statistics.length > 0 ? (
         <div className="artifact-list__statistics">{statistics.join(' · ')}</div>
       ) : null}
       <span id={statusId} className="artifact-list__feedback" role="status" aria-live="polite">
-        {copyStatus === 'success' ? '路径已复制' : null}
-        {copyStatus === 'error' ? '复制失败，请选择上方路径手动复制。' : null}
+        {copyStatus === 'success' ? t('agent.artifact-list.path-copied') : null}
+        {copyStatus === 'error' ? t('agent.artifact-list.copy-failed-select-the-path-above-to-cop') : null}
       </span>
       {preview ? (
         <div className="artifact-list__preview">
@@ -164,10 +168,10 @@ function ArtifactItem({ artifact }: { artifact: Artifact }) {
             aria-controls={previewId}
             onClick={() => setExpanded((value) => !value)}
           >
-            {expanded ? '收起预览' : '展开预览'}
+            {expanded ? t('agent.artifact-list.hide-preview') : t('agent.artifact-list.show-preview')}
           </button>
           <div id={previewId} hidden={!expanded}>
-            {expanded ? <pre className="artifact-list__text" tabIndex={0} aria-label="产物纯文本预览">{preview}</pre> : null}
+            {expanded ? <pre className="artifact-list__text" tabIndex={0} aria-label={t('agent.artifact-list.artifact-plain-text-preview')}>{preview}</pre> : null}
           </div>
         </div>
       ) : null}
@@ -183,10 +187,11 @@ function ArtifactItem({ artifact }: { artifact: Artifact }) {
  * 全局文件预览面板（FilePreviewPanel），读取与渲染都由面板经后端命令完成。
  */
 export function ArtifactList({ artifacts }: ArtifactListProps) {
+  const t = useT();
   if (artifacts.length === 0) return null;
   const occurrences = new Map<string, number>();
   return (
-    <ul className="artifact-list" aria-label="工具产物">
+    <ul className="artifact-list" aria-label={t('agent.artifact-list.tool-artifacts')}>
       {artifacts.map((artifact) => {
         const identity = 'location' in artifact
           ? JSON.stringify(['sdk', artifact.id, artifact.location])

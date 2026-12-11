@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { describeArtifact, type Artifact } from '@/components/agent/artifact';
 import { openWithEditor } from '@/lib/openService';
+import { useT } from '@/lib/i18n';
 import { useWorkspaceStore } from '@/stores/workspace';
 import './ArtifactsPage.scss';
 
@@ -70,7 +71,10 @@ function groupArtifacts(records: AgentArtifactInfo[]): ArtifactGroup[] {
   );
 }
 
-function describeRecord(record: AgentArtifactInfo) {
+function describeRecord(
+  record: AgentArtifactInfo,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+) {
   // 复用聊天内 ArtifactList 的种类/模式文案（形状兼容 SDK artifact）
   const sdk: Artifact = {
     id: record.id,
@@ -79,7 +83,7 @@ function describeRecord(record: AgentArtifactInfo) {
     metadata: record.metadata,
     preview: record.preview,
   };
-  return describeArtifact(sdk);
+  return describeArtifact(sdk, t);
 }
 
 function formatTime(ms: number): string {
@@ -88,6 +92,7 @@ function formatTime(ms: number): string {
 }
 
 export default function ArtifactsPage() {
+  const t = useT();
   const [sessions, setSessions] = useState<AgentSessionBrief[]>([]);
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [records, setRecords] = useState<AgentArtifactInfo[]>([]);
@@ -173,14 +178,14 @@ export default function ArtifactsPage() {
     <div className="artifacts-page">
       <div className="artifacts-header">
         <div className="artifacts-title-row">
-          <Link to="/settings" className="btn-back" title="返回设置">
+          <Link to="/settings" className="btn-back" title={t('artifacts.page.back-to-settings')}>
             <ChevronLeft size={14} strokeWidth={2.5} />
-            返回设置
+            {t('artifacts.page.back-to-settings')}
           </Link>
           <div className="artifacts-titles">
-            <h1>产物库</h1>
+            <h1>{t('artifacts.page.artifacts')}</h1>
             <p className="artifacts-subtitle">
-              Agent 会话产出的文件登记（路径为写入时刻的记录，不保证文件当前仍在）
+              {t('artifacts.page.files-registered-as-session-artifacts-pa')}
             </p>
           </div>
         </div>
@@ -189,7 +194,7 @@ export default function ArtifactsPage() {
       <div className="artifacts-body">
         <aside className="session-list">
           {sessions.length === 0 && !error ? (
-            <div className="session-empty">暂无 Agent 会话</div>
+            <div className="session-empty">{t('artifacts.page.no-agent-sessions-yet')}</div>
           ) : (
             sessions.map((s) => (
               <button
@@ -198,9 +203,9 @@ export default function ArtifactsPage() {
                 className={`session-item${s.id === sessionId ? ' is-active' : ''}`}
                 onClick={() => selectSession(s.id)}
               >
-                <span className="session-title">{s.title || '未命名会话'}</span>
+                <span className="session-title">{s.title || t('artifacts.page.untitled-session')}</span>
                 <span className="session-meta">
-                  {s.projectName || '纯聊天'} · {formatTime(s.updatedAt)}
+                  {s.projectName || t('artifacts.page.plain-chat')} · {formatTime(s.updatedAt)}
                 </span>
               </button>
             ))
@@ -213,21 +218,21 @@ export default function ArtifactsPage() {
           {!sessionId && !error ? (
             <div className="artifact-placeholder">
               <FileText size={28} strokeWidth={1.6} />
-              <p>从左侧选择一个会话查看产物</p>
+              <p>{t('artifacts.page.select-a-session-on-the-left-to-view-its')}</p>
             </div>
           ) : null}
 
           {sessionId && loading ? (
-            <div className="artifact-placeholder">加载中…</div>
+            <div className="artifact-placeholder">{t('artifacts.page.loading')}</div>
           ) : null}
 
           {sessionId && !loading && groups.length === 0 && !error ? (
             <div className="artifact-placeholder">
               <FileText size={28} strokeWidth={1.6} />
-              <p>该会话暂无登记的产物</p>
+              <p>{t('artifacts.page.no-artifacts-registered-for-this-session')}</p>
               <p className="artifact-hint">
-                产物在工具成功产出文件时登记（写文件 / 编辑 / 文档转换等），
-                接线之前的旧会话不会有记录
+                {t('artifacts.page.artifacts-are-registered-when-a-tool-suc'
+                )}
               </p>
             </div>
           ) : null}
@@ -236,12 +241,15 @@ export default function ArtifactsPage() {
             <>
               <div className="artifact-context">
                 {activeSession
-                  ? `${activeSession.title || '未命名会话'} · ${groups.length} 个产物`
-                  : `${groups.length} 个产物`}
+                  ? t('artifacts.page.name-count-artifacts', {
+                      name: activeSession.title || t('artifacts.page.untitled-session'),
+                      count: groups.length,
+                    })
+                  : t('artifacts.page.n-artifacts', { n: groups.length })}
               </div>
               <ul className="artifact-groups">
                 {groups.map((group) => {
-                  const described = describeRecord(group.latest);
+                  const described = describeRecord(group.latest, t);
                   return (
                     <li key={group.key} className="artifact-group">
                       <div className="artifact-group__header">
@@ -253,18 +261,18 @@ export default function ArtifactsPage() {
                         <button
                           type="button"
                           onClick={() => copyLocation(group.latest)}
-                          title="复制路径"
+                          title={t('artifacts.page.copy-path')}
                         >
                           {copiedId === group.latest.id ? (
                             <Check size={14} />
                           ) : (
                             <Copy size={14} />
                           )}
-                          {copiedId === group.latest.id ? '已复制' : '复制路径'}
+                          {copiedId === group.latest.id ? t('artifacts.page.copied') : t('artifacts.page.copy-path')}
                         </button>
                         <button type="button" onClick={() => openInEditor(group.latest)}>
                           <ExternalLink size={14} />
-                          编辑器打开
+                          {t('artifacts.page.open-in-editor')}
                         </button>
                         {group.history.length > 1 ? (
                           <button
@@ -274,21 +282,21 @@ export default function ArtifactsPage() {
                           >
                             <History size={14} />
                             {expanded.has(group.key)
-                              ? '收起历史'
-                              : `历史 ${group.history.length} 版`}
+                              ? t('artifacts.page.hide-history')
+                              : t('artifacts.page.history-n-versions', { n: group.history.length })}
                           </button>
                         ) : null}
                       </div>
                       {group.latest.preview ? (
                         <details className="artifact-preview">
-                          <summary>预览</summary>
+                          <summary>{t('artifacts.page.preview')}</summary>
                           <pre>{group.latest.preview}</pre>
                         </details>
                       ) : null}
                       {expanded.has(group.key) ? (
                         <ul className="artifact-history">
                           {[...group.history].reverse().map((record) => {
-                            const info = describeRecord(record);
+                            const info = describeRecord(record, t);
                             return (
                               <li key={record.id} className="artifact-history__item">
                                 <span className="artifact-kind">{info.label}</span>

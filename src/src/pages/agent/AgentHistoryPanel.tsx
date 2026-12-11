@@ -11,6 +11,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Archive, ArchiveRestore, Bot, Eye, EyeOff, Loader2, Plus, Search, X } from 'lucide-react';
 import { hasPendingDecision, useAgentStore } from '@/stores/agent';
+import { useT } from '@/lib/i18n';
 import './AgentHistoryPanel.scss';
 
 export interface AgentSessionMeta {
@@ -57,6 +58,13 @@ function formatTime(ts: number): string {
 
 const BUCKET_ORDER: Bucket[] = ['今天', '昨天', '更早'];
 
+/** 分桶名只用于分组逻辑，展示时按 key 翻译 */
+const BUCKET_KEY: Record<Bucket, string> = {
+  今天: 'agent.history.today',
+  昨天: 'agent.history.yesterday',
+  更早: 'agent.history.earlier',
+};
+
 // ===== 面板宽度（拖拽调节 + 持久化） =====
 const WIDTH_KEY = 'astra.history.width';
 const WIDTH_MIN = 200;
@@ -69,6 +77,7 @@ function loadWidth(): number {
 }
 
 export default function AgentHistoryPanel({ sessions, currentSessionId, projectPath, onSelect, onArchive, onNewChat }: Props) {
+  const t = useT();
   const st = useAgentStore();
   // 搜索框常驻（Zed 式）；↑/↓ 导航游标基于过滤后的平铺顺序
   const [query, setQuery] = useState('');
@@ -167,7 +176,7 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
         <input
           ref={searchInputRef}
           value={query}
-          placeholder="搜索对话历史…"
+          placeholder={t('agent.history.search-conversations')}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Escape') {
@@ -179,7 +188,7 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
           }}
         />
         {query && (
-          <button type="button" className="ahist__search-clear" onClick={() => setQuery('')} aria-label="清空搜索">
+          <button type="button" className="ahist__search-clear" onClick={() => setQuery('')} aria-label={t('agent.history.clear-search')}>
             <X size={11} strokeWidth={2.2} />
           </button>
         )}
@@ -188,8 +197,8 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
           type="button"
           className={`ahist__arch-toggle${showArchived ? ' is-active' : ''}`}
           onClick={() => setShowArchived((v) => !v)}
-          title={showArchived ? '返回会话列表' : '查看已归档会话'}
-          aria-label={showArchived ? '返回会话列表' : '查看已归档会话'}
+          title={showArchived ? t('agent.history.back-to-session-list') : t('agent.history.show-archived-sessions')}
+          aria-label={showArchived ? t('agent.history.back-to-session-list') : t('agent.history.show-archived-sessions')}
         >
           {showArchived ? <EyeOff size={13} strokeWidth={1.8} /> : <Eye size={13} strokeWidth={1.8} />}
         </button>
@@ -197,8 +206,8 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
           type="button"
           className="ahist__new"
           onClick={onNewChat}
-          title="新建会话（当前会话驻留内存，可随时切回）"
-          aria-label="新建会话"
+          title={t('agent.history.new-session-current-one-stays-in-memory')}
+          aria-label={t('agent.history.new-session')}
         >
           <Plus size={14} strokeWidth={2} />
         </button>
@@ -210,19 +219,19 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
             <Bot size={22} strokeWidth={1.5} />
             <p>
               {query
-                ? '没有匹配的会话'
+                ? t('agent.history.no-matching-sessions')
                 : showArchived
-                  ? '没有已归档的会话'
+                  ? t('agent.history.no-archived-sessions')
                   : projectPath
-                    ? '当前项目还没有会话记录'
-                    : '还没有会话记录'}
+                    ? t('agent.history.no-sessions-for-this-project-yet')
+                    : t('agent.history.no-sessions-yet')}
             </p>
           </div>
         )}
 
         {buckets.map((b) => (
           <div key={b.name} className="ahist__group">
-            <div className="ahist__group-name">{b.name}</div>
+            <div className="ahist__group-name">{t(BUCKET_KEY[b.name])}</div>
             {b.sessions.map((s) => {
               idx += 1;
               const myIdx = idx;
@@ -247,25 +256,25 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
                   title={s.title}
                 >
                   <div className="ahist__item-top">
-                    <span className="ahist__item-title">{s.title || 'Agent 会话'}</span>
+                    <span className="ahist__item-title">{s.title || t('agent.history.agent-session')}</span>
                     <span className="ahist__item-time">{formatTime(s.updated_at)}</span>
                   </div>
                   <div className="ahist__item-sub">
                     <span
                       className={`ahist__item-proj${s.project_path ? '' : ' is-chat'}`}
-                      title={s.project_path || '未绑定项目的纯聊天会话'}
+                      title={s.project_path || t('agent.history.plain-chat-session-no-project')}
                     >
-                      {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || '纯聊天'}
+                      {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || t('agent.history.plain-chat')}
                     </span>
                     {running ? (
                       <span className="ahist__item-state is-running">
                         <Loader2 size={10} strokeWidth={2.4} className="ahist__spin" />
-                        运行中
+                        {t('agent.history.running')}
                       </span>
                     ) : waiting ? (
-                      <span className="ahist__item-state is-waiting">待处理</span>
+                      <span className="ahist__item-state is-waiting">{t('agent.history.needs-attention')}</span>
                     ) : open ? (
-                      <span className="ahist__item-state is-open">打开中</span>
+                      <span className="ahist__item-state is-open">{t('agent.history.open')}</span>
                     ) : null}
                   </div>
                   <button
@@ -275,7 +284,7 @@ export default function AgentHistoryPanel({ sessions, currentSessionId, projectP
                       e.stopPropagation();
                       onArchive(s.id, !s.archived);
                     }}
-                    title={s.archived ? '取消归档（回到会话列表）' : '归档会话（不删除，可在「已归档」中找回）'}
+                    title={s.archived ? t('agent.history.unarchive-back-to-list') : t('agent.history.archive-kept-recoverable-under-archived')}
                   >
                     {s.archived ? (
                       <ArchiveRestore size={12} strokeWidth={1.8} />

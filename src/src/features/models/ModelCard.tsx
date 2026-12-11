@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router';
 import { Pencil, Play, Square, Trash2 } from 'lucide-react';
 import type { ModelConfig } from './types';
+import { useT } from '@/lib/i18n';
 import './ModelCard.scss';
 
 interface ModelCardProps {
@@ -25,6 +26,7 @@ export default function ModelCard({
   onStart,
   onEdit,
 }: ModelCardProps) {
+  const t = useT();
   const navigate = useNavigate();
 
   return (
@@ -34,7 +36,7 @@ export default function ModelCard({
         <div className="model-card__info">
           <h3 className="model-card__name">{model.name}</h3>
           <div className="model-card__meta">
-            <span className="model-card__meta-tag">端口 {model.port}</span>
+            <span className="model-card__meta-tag">{t('models.card.port-port', { port: model.port })}</span>
             <span className="model-card__meta-tag">ngl {model.ngl}</span>
           </div>
         </div>
@@ -43,13 +45,13 @@ export default function ModelCard({
             isRunning ? 'model-card__status--running' : 'model-card__status--stopped'
           }`}
         >
-          {isRunning ? (external ? '外部运行中' : '运行中') : '已停止'}
+          {isRunning ? (external ? t('models.card.running-externally') : t('models.card.running')) : t('models.card.stopped')}
         </span>
       </div>
 
       <div className="model-card__paths">
         <div className="model-card__path-row">
-          <span className="model-card__path-label">模型</span>
+          <span className="model-card__path-label">{t('models.card.model')}</span>
           <span className="model-card__path-value" title={model.model_path}>
             {model.model_path}
           </span>
@@ -61,14 +63,14 @@ export default function ModelCard({
           <button
             className="model-card__btn-delete"
             onClick={() => onDelete(model)}
-            title="删除"
+            title={t('models.card.delete')}
           >
             <Trash2 size={14} strokeWidth={1.8} />
           </button>
           {isLoading && (
             <span className="model-card__action-loading">
               <span className="mini-spinner" />
-              处理中...
+              {t('models.card.working')}
             </span>
           )}
         </div>
@@ -77,9 +79,9 @@ export default function ModelCard({
             external ? (
               <span
                 className="model-card__external"
-                title="该模型服务由 astra 之外启动（终端/脚本），请在外部停止"
+                title={t('models.card.this-server-runs-outside-astra-terminal')}
               >
-                外部启动
+                {t('models.card.external')}
               </span>
             ) : (
               <button
@@ -88,7 +90,7 @@ export default function ModelCard({
                 disabled={isLoading}
               >
                 <Square size={14} strokeWidth={1.8} />
-                停止
+                {t('models.card.stop')}
               </button>
             )
           ) : (
@@ -98,16 +100,16 @@ export default function ModelCard({
               disabled={isLoading}
             >
               <Play size={14} strokeWidth={1.8} />
-              启动
+              {t('models.card.start')}
             </button>
           )}
           <button
             className="model-card__btn-detail"
             onClick={() => navigate(`/models/${model.id}`)}
           >
-            详情 →
+            {t('models.card.details')}
           </button>
-          <button className="model-card__btn-edit" onClick={() => onEdit(model)} title="编辑">
+          <button className="model-card__btn-edit" onClick={() => onEdit(model)} title={t('models.card.edit')}>
             <Pencil size={14} strokeWidth={1.8} />
           </button>
         </div>

@@ -17,6 +17,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { openWithDefaultApp } from '@/lib/openService';
 import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { useFilePreviewStore } from '@/stores/filePreview';
+import { useT } from '@/lib/i18n';
 
 interface Entry {
   name: string;
@@ -27,6 +28,7 @@ interface Entry {
 export default function ProjectExplorer() {
   const open = useProjectExplorerStore((s) => s.open);
   const root = useProjectExplorerStore((s) => s.root);
+  const t = useT();
 
   const [children, setChildren] = useState<Record<string, Entry[]>>({});
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
@@ -140,14 +142,14 @@ export default function ProjectExplorer() {
   }
 
   return (
-    <aside className="pex" aria-label="项目文件">
+    <aside className="pex" aria-label={t('layout.explorer.project-files')}>
       <header className="pex__head">
         <span className="pex__title" title={root}>
           <FolderOpen size={14} strokeWidth={1.8} />
           {rootName}
         </span>
         <div className="pex__actions">
-          <button type="button" onClick={openInFinder} title="在 Finder 打开" aria-label="在 Finder 打开">
+          <button type="button" onClick={openInFinder} title={t('layout.explorer.open-in-finder')} aria-label={t('layout.explorer.open-in-finder')}>
             <FolderOpen size={13} strokeWidth={1.8} />
           </button>
         </div>
@@ -164,7 +166,7 @@ export default function ProjectExplorer() {
         ) : (
           <div className="pex__loading">
             <Loader2 size={13} className="pex__spin" />
-            加载中…
+            {t('layout.explorer.loading')}
           </div>
         )}
       </div>

@@ -9,6 +9,7 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { ArrowLeft, Trash2, RefreshCw, Plus, Pause, Play, Folder, File } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
 import { formatSize, formatSpeed, formatRelativeSec } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import './DownloaderPage.scss';
 
 interface DownloadTask {
@@ -54,23 +55,24 @@ interface FinalNotice {
 function getStatusInfo(status: string): { text: string; className: string } {
   switch (status) {
     case 'Pending':
-      return { text: '等待中', className: 's-pending' };
+      return { text: 'tools.downloader.status-pending', className: 's-pending' };
     case 'Downloading':
-      return { text: '下载中', className: 's-downloading' };
+      return { text: 'tools.downloader.status-downloading', className: 's-downloading' };
     case 'Paused':
-      return { text: '已暂停', className: 's-paused' };
+      return { text: 'tools.downloader.status-paused', className: 's-paused' };
     case 'Completed':
-      return { text: '已完成', className: 's-completed' };
+      return { text: 'tools.downloader.status-completed', className: 's-completed' };
     case 'Failed':
-      return { text: '失败', className: 's-failed' };
+      return { text: 'tools.downloader.status-failed', className: 's-failed' };
     case 'Cancelled':
-      return { text: '已取消', className: 's-cancelled' };
+      return { text: 'tools.downloader.status-cancelled', className: 's-cancelled' };
     default:
       return { text: status, className: '' };
   }
 }
 
 export default function DownloaderPage() {
+  const t = useT();
   const navigate = useNavigate();
 
   const [tasks, setTasks] = useState<DownloadTask[]>([]);
@@ -105,7 +107,7 @@ export default function DownloaderPage() {
     try {
       setTasks(await invoke<DownloadTask[]>('list_downloads'));
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('tools.downloader.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
@@ -142,11 +144,17 @@ export default function DownloaderPage() {
           const p = event.payload;
           const time = p.finished_at ? formatRelativeSec(p.finished_at) : '';
           if (p.status === 'Completed') {
-            showFinalNotice('success', `下载完成「${p.filename}」${time}`);
+            showFinalNotice('success', t('tools.downloader.download-complete-name-time', { name: p.filename, time }));
           } else if (p.status === 'Failed') {
             showFinalNotice(
               'error',
-              `下载失败「${p.filename}」${time}${p.error ? `：${p.error}` : ''}`
+              p.error
+                ? t('tools.downloader.download-failed-name-time-error', {
+                    name: p.filename,
+                    time,
+                    error: p.error,
+                  })
+                : t('tools.downloader.download-failed-name-time', { name: p.filename, time })
             );
           }
           loadTasks();
@@ -173,7 +181,7 @@ export default function DownloaderPage() {
   async function addDownload() {
     setFormError('');
     if (!newUrl.trim()) {
-      setFormError('请输入下载链接');
+      setFormError(t('tools.downloader.enter-a-download-url'));
       return;
     }
 
@@ -187,7 +195,7 @@ export default function DownloaderPage() {
       setShowAddModal(false);
       await loadTasks();
     } catch (e) {
-      setFormError(`添加失败: ${e}`);
+      setFormError(t('tools.downloader.failed-to-add-error', { error: String(e) }));
     } finally {
       setFormSaving(false);
     }
@@ -199,7 +207,7 @@ export default function DownloaderPage() {
       await invoke('pause_download', { taskId });
       await loadTasks();
     } catch (e) {
-      setError(`暂停失败: ${e}`);
+      setError(t('tools.downloader.failed-to-pause-error', { error: String(e) }));
     }
   }
 
@@ -208,7 +216,7 @@ export default function DownloaderPage() {
       await invoke('start_download', { taskId });
       await loadTasks();
     } catch (e) {
-      setError(`继续失败: ${e}`);
+      setError(t('tools.downloader.failed-to-resume-error', { error: String(e) }));
     }
   }
 
@@ -217,7 +225,7 @@ export default function DownloaderPage() {
       await invoke('retry_download', { taskId });
       await loadTasks();
     } catch (e) {
-      setError(`重试失败: ${e}`);
+      setError(t('tools.downloader.failed-to-retry-error', { error: String(e) }));
     }
   }
 
@@ -231,7 +239,7 @@ export default function DownloaderPage() {
       });
       await loadTasks();
     } catch (e) {
-      setError(`删除失败: ${e}`);
+      setError(t('tools.downloader.delete-failed-error', { error: String(e) }));
     }
   }
 
@@ -239,7 +247,7 @@ export default function DownloaderPage() {
     try {
       await invoke('open_download_folder', { path });
     } catch (e) {
-      setError(`打开文件夹失败: ${e}`);
+      setError(t('tools.downloader.failed-to-open-folder-error', { error: String(e) }));
     }
   }
 
@@ -247,7 +255,7 @@ export default function DownloaderPage() {
     try {
       await invoke('open_download_file', { path });
     } catch (e) {
-      setError(`打开文件失败: ${e}`);
+      setError(t('tools.downloader.failed-to-open-file-error', { error: String(e) }));
     }
   }
 
@@ -263,7 +271,7 @@ export default function DownloaderPage() {
       setProgressMap({});
       await loadTasks();
     } catch (e) {
-      setError(`清空失败: ${e}`);
+      setError(t('tools.downloader.failed-to-clear-error', { error: String(e) }));
     }
   }
 
@@ -281,9 +289,9 @@ export default function DownloaderPage() {
         <div className="header-left">
           <button className="btn-back" onClick={() => navigate('/tools')}>
             <ArrowLeft size={18} strokeWidth={2.5} />
-            返回
+            {t('tools.downloader.back')}
           </button>
-          <h1>下载记录</h1>
+          <h1>{t('tools.downloader.downloads')}</h1>
         </div>
         <div className="header-actions">
           <button
@@ -291,15 +299,15 @@ export default function DownloaderPage() {
             onClick={clearHistory}
           >
             <Trash2 size={16} strokeWidth={2.5} />
-            {confirmClear ? '确认清空？' : '清空记录'}
+            {confirmClear ? t('tools.downloader.clear-all') : t('tools.downloader.clear-history')}
           </button>
           <button className="btn-refresh" onClick={loadTasks} disabled={loading}>
             <RefreshCw size={16} strokeWidth={2.5} />
-            刷新
+            {t('tools.downloader.refresh')}
           </button>
           <button className="btn-add" onClick={openAddModal}>
             <Plus size={16} strokeWidth={2.5} />
-            新建下载
+            {t('tools.downloader.new-download')}
           </button>
         </div>
       </div>
@@ -329,7 +337,7 @@ export default function DownloaderPage() {
       {loading && (
         <div className="loading">
           <div className="spinner" />
-          <span>正在加载...</span>
+          <span>{t('tools.downloader.loading')}</span>
         </div>
       )}
 
@@ -337,15 +345,15 @@ export default function DownloaderPage() {
       {!loading && tasks.length === 0 && !error && (
         <div className="empty-state">
           <div className="empty-icon-big">📥</div>
-          <h3>暂无下载记录</h3>
-          <p>点击「新建下载」按钮开始第一个下载</p>
+          <h3>{t('tools.downloader.no-downloads-yet')}</h3>
+          <p>{t('tools.downloader.click-new-download-to-start-your-first-o')}</p>
         </div>
       )}
 
       {/* 下载列表 */}
       {!loading && tasks.length > 0 && (
         <>
-          <div className="tasks-count">{tasks.length} 个任务</div>
+          <div className="tasks-count">{t('tools.downloader.n-tasks', { n: tasks.length })}</div>
           <div className="tasks-list">
             {tasks.map((task) => {
               const statusInfo = getStatusInfo(task.status);
@@ -358,7 +366,7 @@ export default function DownloaderPage() {
                       <div className="task-header-row">
                         <h3 className="task-filename">{task.filename}</h3>
                         <span className={`task-status ${statusInfo.className}`}>
-                          {statusInfo.text}
+                          {t(statusInfo.text)}
                         </span>
                       </div>
                       <div className="task-url" title={task.url}>
@@ -386,7 +394,9 @@ export default function DownloaderPage() {
                           <>
                             <span className="meta-divider">·</span>
                             <span className="meta-time">
-                              完成于 {formatRelativeSec(task.completed_at)}
+                              {t('tools.downloader.finished-time', {
+                                time: formatRelativeSec(task.completed_at),
+                              })}
                             </span>
                           </>
                         )}
@@ -423,10 +433,10 @@ export default function DownloaderPage() {
                       <button
                         className="btn-action btn-pause"
                         onClick={() => pauseTask(task.id)}
-                        title="暂停"
+                        title={t('tools.downloader.pause')}
                       >
                         <Pause size={14} strokeWidth={2.5} />
-                        暂停
+                        {t('tools.downloader.pause')}
                       </button>
                     )}
 
@@ -435,10 +445,10 @@ export default function DownloaderPage() {
                       <button
                         className="btn-action btn-resume"
                         onClick={() => resumeTask(task.id)}
-                        title="继续"
+                        title={t('tools.downloader.continue')}
                       >
                         <Play size={14} strokeWidth={2.5} />
-                        继续
+                        {t('tools.downloader.continue')}
                       </button>
                     )}
 
@@ -447,10 +457,10 @@ export default function DownloaderPage() {
                       <button
                         className="btn-action btn-retry"
                         onClick={() => retryTask(task.id)}
-                        title="重试"
+                        title={t('tools.downloader.retry')}
                       >
                         <RefreshCw size={14} strokeWidth={2.5} />
-                        重试
+                        {t('tools.downloader.retry')}
                       </button>
                     )}
 
@@ -460,15 +470,15 @@ export default function DownloaderPage() {
                         <button
                           className="btn-action btn-file"
                           onClick={() => openFile(task.file_path)}
-                          title="打开文件"
+                          title={t('tools.downloader.open-file')}
                         >
                           <File size={14} strokeWidth={2.5} />
-                          打开文件
+                          {t('tools.downloader.open-file')}
                         </button>
                         <button
                           className="btn-action btn-folder"
                           onClick={() => openFolder(task.save_path)}
-                          title="打开文件夹"
+                          title={t('tools.downloader.open-folder')}
                         >
                           <Folder size={14} strokeWidth={2.5} />
                         </button>
@@ -480,7 +490,7 @@ export default function DownloaderPage() {
                       <button
                         className="btn-action btn-delete-sm"
                         onClick={() => deleteTask(task.id, false)}
-                        title="删除任务"
+                        title={t('tools.downloader.delete-task')}
                       >
                         <Trash2 size={14} strokeWidth={2.5} />
                       </button>
@@ -497,18 +507,18 @@ export default function DownloaderPage() {
       <Modal
         open={showAddModal}
         onClose={() => setShowAddModal(false)}
-        title="新建下载"
+        title={t('tools.downloader.new-download')}
         closeOnOverlay={false}
         footer={
           <button className="btn-save" onClick={addDownload} disabled={formSaving}>
-            {formSaving ? '添加中...' : '开始下载'}
+            {formSaving ? t('tools.downloader.adding') : t('tools.downloader.start-download')}
           </button>
         }
       >
         {formError && <div className="form-error">{formError}</div>}
         <div className="form-group">
           <label>
-            下载链接 <span className="required">*</span>
+            {t('tools.downloader.download-url')} <span className="required">*</span>
           </label>
           <input
             type="text"
@@ -519,24 +529,24 @@ export default function DownloaderPage() {
         </div>
         <div className="form-group">
           <label>
-            文件名 <span className="optional-tag">(可选)</span>
+            {t('tools.downloader.filename')} <span className="optional-tag">{t('tools.downloader.optional')}</span>
           </label>
           <input
             type="text"
             value={newFilename}
             onChange={(e) => setNewFilename(e.target.value)}
-            placeholder="留空自动从 URL 提取"
+            placeholder={t('tools.downloader.leave-empty-to-extract-from-the-url')}
           />
         </div>
         <div className="form-group">
           <label>
-            保存路径 <span className="optional-tag">(可选)</span>
+            {t('tools.downloader.save-path')} <span className="optional-tag">{t('tools.downloader.optional')}</span>
           </label>
           <input
             type="text"
             value={newPath}
             onChange={(e) => setNewPath(e.target.value)}
-            placeholder="留空使用系统下载目录"
+            placeholder={t('tools.downloader.leave-empty-to-use-the-system-downloads')}
           />
         </div>
       </Modal>

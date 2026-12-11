@@ -10,6 +10,7 @@ import { ChevronLeft, Zap, Star, RefreshCw, Square } from 'lucide-react';
 import { logs } from '@/stores/logs';
 import { useFavoriteStore } from '@/stores/favorite';
 import { formatClockSec } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import Modal from '@/components/ui/Modal';
 import './DevModePage.scss';
 
@@ -65,6 +66,7 @@ function extractWiscpsid(input: string): string {
 }
 
 export default function DevModePage() {
+  const t = useT();
   const navigate = useNavigate();
   const { encoded } = useParams<{ encoded: string }>();
   const [searchParams] = useSearchParams();
@@ -151,7 +153,7 @@ export default function DevModePage() {
       await invoke('clear_dev_history', { projectPath });
       setHistory([]);
     } catch (e) {
-      setError(`清除历史失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-clear-history-error', { error: String(e) }));
     }
   }
 
@@ -172,9 +174,9 @@ export default function DevModePage() {
         // 记录日志
         if (e.payload.command === 'install') {
           if (e.payload.success) {
-            logs.info('install', `安装完成 (${e.payload.work_dir})`);
+            logs.info('install', t('dev-mode.page.log-install-done-work-dir', { dir: e.payload.work_dir }));
           } else {
-            logs.error('install', `安装失败 (退出码 ${e.payload.exit_code}): ${e.payload.work_dir}`);
+            logs.error('install', t('dev-mode.page.log-install-failed-exit-code-work-dir', { code: e.payload.exit_code, dir: e.payload.work_dir }));
           }
         }
       });
@@ -198,10 +200,13 @@ export default function DevModePage() {
             // 记录错误日志
             logs.error(
               'dev-server',
-              `${info?.card_name ?? e.payload.server_id} 启动失败 (退出码 ${e.payload.exit_code})`
+              t('dev-mode.page.log-start-failed-exit-code', {
+                name: info?.card_name ?? e.payload.server_id,
+                code: e.payload.exit_code,
+              })
             );
           } else {
-            logs.info('dev-server', `${info?.card_name ?? e.payload.server_id} 已停止`);
+            logs.info('dev-server', t('dev-mode.page.log-stopped-name', { name: info?.card_name ?? e.payload.server_id }));
           }
         }
       );
@@ -239,7 +244,7 @@ export default function DevModePage() {
         if (cardCategories.length > 0) setSelectedFolder(cardCategories[0].folder_name);
         await loadHistory();
       } catch (e) {
-        if (!disposed) setError(`加载失败: ${e}`);
+        if (!disposed) setError(t('dev-mode.page.failed-to-load-error', { error: String(e) }));
       } finally {
         if (!disposed) setLoading(false);
       }
@@ -284,7 +289,7 @@ export default function DevModePage() {
       }
     }
     const command = devCommandForCard(card);
-    logs.info('dev-server', `启动 ${card.display_name}/${subDir.label}`);
+    logs.info('dev-server', t('dev-mode.page.log-starting-cardsubdir', { name: `${card.display_name}/${subDir.label}` }));
     try {
       const id = await invoke<string>('start_dev_server', {
         workDir: subDir.work_dir,
@@ -307,8 +312,8 @@ export default function DevModePage() {
       setRunningServers((prev) => ({ ...prev, [id]: info }));
       await loadHistory();
     } catch (e) {
-      setError(`启动失败: ${e}`);
-      logs.error('dev-server', `启动失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-start-error', { error: String(e) }));
+      logs.error('dev-server', t('dev-mode.page.log-start-failed-error', { error: String(e) }));
     }
   }
 
@@ -321,17 +326,17 @@ export default function DevModePage() {
         delete ns[serverId];
         return ns;
       });
-      logs.info('dev-server', `${info?.card_name ?? serverId} 已停止`);
+      logs.info('dev-server', t('dev-mode.page.log-stopped-name', { name: info?.card_name ?? serverId }));
     } catch (e) {
-      setError(`停止失败: ${e}`);
-      logs.error('dev-server', `停止失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-stop-error', { error: String(e) }));
+      logs.error('dev-server', t('dev-mode.page.log-stop-failed-error', { error: String(e) }));
     }
   }
 
   async function runInstall(card: DevCardInfo, subDir: DevSubDir) {
     const k = `${card.folder_name}:${subDir.key}`;
     setInstalling((prev) => ({ ...prev, [k]: true }));
-    logs.info('install', `${card.display_name}/${subDir.label} pnpm install`);
+    logs.info('install', t('dev-mode.page.log-running-pnpm-install', { name: `${card.display_name}/${subDir.label}` }));
     try {
       await invoke<string>('run_card_command', {
         workDir: subDir.work_dir,
@@ -339,8 +344,8 @@ export default function DevModePage() {
         commandName: 'install',
       });
     } catch (e) {
-      setError(`安装失败: ${e}`);
-      logs.error('install', `${card.display_name}/${subDir.label} 安装失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-install-error', { error: String(e) }));
+      logs.error('install', t('dev-mode.page.log-install-failed-name-error', { name: `${card.display_name}/${subDir.label}`, error: String(e) }));
     }
   }
 
@@ -359,7 +364,7 @@ export default function DevModePage() {
       }
       await startDev(card, subDir);
     } catch (e) {
-      setError(`切换失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-switch-error', { error: String(e) }));
     } finally {
       setSwitching(false);
     }
@@ -371,7 +376,7 @@ export default function DevModePage() {
       setCards(await invoke<DevCardInfo[]>('scan_dev_dirs', { projectPath }));
       await loadHistory();
     } catch (e) {
-      setError(`刷新失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-refresh-error', { error: String(e) }));
     } finally {
       setRefreshing(false);
     }
@@ -392,10 +397,10 @@ export default function DevModePage() {
     try {
       await invoke<number>('stop_all_dev_servers');
       setRunningServers({});
-      logs.info('dev-server', '已停止所有服务');
+      logs.info('dev-server', t('dev-mode.page.log-all-services-stopped'));
     } catch (e) {
-      setError(`停止失败: ${e}`);
-      logs.error('dev-server', `停止失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-stop-error', { error: String(e) }));
+      logs.error('dev-server', t('dev-mode.page.log-stop-failed-error', { error: String(e) }));
     } finally {
       setStoppingAll(false);
     }
@@ -434,10 +439,10 @@ export default function DevModePage() {
       };
       setRunningServers((prev) => ({ ...prev, [id]: info }));
       await loadHistory();
-      logs.info('dev-server', `启动 ${entry.card_name}/${entry.subdir_key}`);
+      logs.info('dev-server', t('dev-mode.page.log-starting-cardsubdir', { name: `${entry.card_name}/${entry.subdir_key}` }));
     } catch (e) {
-      setError(`启动失败: ${e}`);
-      logs.error('dev-server', `启动失败: ${e}`);
+      setError(t('dev-mode.page.failed-to-start-error', { error: String(e) }));
+      logs.error('dev-server', t('dev-mode.page.log-start-failed-error', { error: String(e) }));
     }
   }
 
@@ -504,7 +509,7 @@ export default function DevModePage() {
       setCookieInput(data.cookie);
       setCookiePreview(data.cookie);
     } catch (e) {
-      setConfigError(`读取配置失败: ${e}`);
+      setConfigError(t('dev-mode.page.failed-to-load-settings-error', { error: String(e) }));
     } finally {
       setConfigLoading(false);
     }
@@ -518,7 +523,7 @@ export default function DevModePage() {
       await invoke('save_dev_cookie', { masterPath: configMasterPath, cookie: cookiePreview });
       setShowConfig(false);
     } catch (e) {
-      setConfigError(`保存失败: ${e}`);
+      setConfigError(t('dev-mode.page.save-failed-error', { error: String(e) }));
     } finally {
       setConfigSaving(false);
     }
@@ -529,7 +534,7 @@ export default function DevModePage() {
     try {
       await invoke('open_login_url', { url: configData.proxy_target });
     } catch (e) {
-      setConfigError(`打开浏览器失败: ${e}`);
+      setConfigError(t('dev-mode.page.failed-to-open-browser-error', { error: String(e) }));
     }
   }
 
@@ -541,12 +546,12 @@ export default function DevModePage() {
         <div className="base-card-head">
           <span className="base-card-name">{card.display_name}</span>
           {isTemplate ? (
-            <span className="base-card-badge">模板</span>
+            <span className="base-card-badge">{t('dev-mode.page.template')}</span>
           ) : (
             <button
               className="btn-config"
               onClick={() => openConfig(card.path)}
-              title="配置 Cookie / 代理地址"
+              title={t('dev-mode.page.configure-cookie-proxy-url')}
             >
               ⚙
             </button>
@@ -567,11 +572,11 @@ export default function DevModePage() {
                       if (id) stopDev(id);
                     }}
                   >
-                    停止
+                    {t('dev-mode.page.stop')}
                   </button>
                 ) : (
                   <button className="btn-sm btn-start" onClick={() => startDev(card, subDir)}>
-                    启动
+                    {t('dev-mode.page.start')}
                   </button>
                 )}
                 <button
@@ -594,14 +599,14 @@ export default function DevModePage() {
           return (
             <div key={`bar-${subDir.key}`} className="running-status-bar">
               <span className="run-dot-sm" />
-              <span className="running-status-label">{subDir.label} 运行中</span>
+              <span className="running-status-label">{t('dev-mode.page.name-running', { name: subDir.label })}</span>
               {srv?.port && (
                 <a
                   className="port-badge"
                   href={`http://localhost:${srv.port}`}
                   target="_blank"
                   rel="noreferrer"
-                  title="点击打开"
+                  title={t('dev-mode.page.click-to-open')}
                 >
                   :{srv.port}
                 </a>
@@ -609,7 +614,7 @@ export default function DevModePage() {
               <span className="running-status-time">
                 {formatClockSec(srv?.started_at ?? 0)}
               </span>
-              <button className="log-stop-btn" onClick={() => stopDev(sid)} title="停止">
+              <button className="log-stop-btn" onClick={() => stopDev(sid)} title={t('dev-mode.page.stop')}>
                 <Square size={9} fill="currentColor" strokeWidth={0} />
               </button>
             </div>
@@ -626,18 +631,18 @@ export default function DevModePage() {
         {!isQuickMode && (
           <button className="back-btn" onClick={goBack}>
             <ChevronLeft size={18} strokeWidth={2.5} />
-            返回
+            {t('dev-mode.page.back')}
           </button>
         )}
         <div className="dev-nav-info">
           <Zap size={16} strokeWidth={2} />
           <span className="dev-nav-title">{projectName}</span>
-          <span className="dev-nav-badge">开发模式</span>
+          <span className="dev-nav-badge">{t('dev-mode.page.dev-mode')}</span>
         </div>
         <button
           className={`fav-btn${isFavorited ? ' fav-active' : ''}`}
           onClick={toggleFavorite}
-          title={isFavorited ? '取消收藏' : '收藏为快捷入口'}
+          title={isFavorited ? t('dev-mode.page.remove-from-favorites') : t('dev-mode.page.add-to-favorites')}
         >
           <Star size={16} fill={isFavorited ? 'currentColor' : 'none'} strokeWidth={isFavorited ? 1 : 1.5} />
         </button>
@@ -646,21 +651,21 @@ export default function DevModePage() {
             className="stop-all-nav"
             onClick={stopAllServers}
             disabled={stoppingAll}
-            title="一键停止所有服务"
+            title={t('dev-mode.page.stop-all-services')}
           >
             {stoppingAll ? (
               <div className="btn-spinner-sm" />
             ) : (
               <Square size={14} fill="currentColor" strokeWidth={0} />
             )}
-            <span>停止全部 ({runningList.length})</span>
+            <span>{t('dev-mode.page.stop-all-n', { n: runningList.length })}</span>
           </button>
         )}
         <button
           className="refresh-btn"
           onClick={refresh}
           disabled={refreshing}
-          title="刷新目录"
+          title={t('dev-mode.page.rescan-directory')}
         >
           {refreshing ? <div className="btn-spinner-sm" /> : <RefreshCw size={16} strokeWidth={2} />}
         </button>
@@ -678,7 +683,7 @@ export default function DevModePage() {
       {loading ? (
         <div className="dev-loading">
           <div className="spinner" />
-          <span>正在扫描卡片目录...</span>
+          <span>{t('dev-mode.page.scanning-card-directories')}</span>
         </div>
       ) : (
         <>
@@ -687,8 +692,8 @@ export default function DevModePage() {
             {/* 左栏：基础服务 */}
             <div className="col-left">
               <div className="col-header">
-                <span className="col-title">基础服务</span>
-                <span className="col-hint">主站点 + 模板</span>
+                <span className="col-title">{t('dev-mode.page.base-services')}</span>
+                <span className="col-hint">{t('dev-mode.page.main-site-templates')}</span>
               </div>
 
               {mainCards.map((card) => renderBaseCard(card, false))}
@@ -698,15 +703,15 @@ export default function DevModePage() {
             {/* 右栏：卡片 */}
             <div className="col-right">
               <div className="col-header">
-                <span className="col-title">卡片</span>
-                <span className="col-hint">{cardList.length} 个</span>
+                <span className="col-title">{t('dev-mode.page.cards')}</span>
+                <span className="col-hint">{t('dev-mode.page.n-items', { n: cardList.length })}</span>
                 {runningList.length > 0 && (
                   <button
                     className="btn-sm btn-stop-all"
                     onClick={stopAllServers}
                     disabled={stoppingAll}
                   >
-                    停止全部
+                    {t('dev-mode.page.stop-all')}
                   </button>
                 )}
               </div>
@@ -754,7 +759,7 @@ export default function DevModePage() {
                                   if (id) stopDev(id);
                                 }}
                               >
-                                停止
+                                {t('dev-mode.page.stop')}
                               </button>
                             ) : (
                               <>
@@ -763,13 +768,13 @@ export default function DevModePage() {
                                   onClick={() => quickSwitch(selectedCard, subDir)}
                                   disabled={switching}
                                 >
-                                  {switching ? '⏳' : '⇄'} 切换
+                                  {switching ? '⏳' : '⇄'} {t('dev-mode.page.switch')}
                                 </button>
                                 <button
                                   className="btn-sm btn-start-sm"
                                   onClick={() => startDev(selectedCard, subDir)}
                                 >
-                                  启动
+                                  {t('dev-mode.page.start')}
                                 </button>
                               </>
                             )}
@@ -807,13 +812,13 @@ export default function DevModePage() {
                               href={`http://localhost:${srv.port}`}
                               target="_blank"
                               rel="noreferrer"
-                              title="点击打开"
+                              title={t('dev-mode.page.click-to-open')}
                             >
                               :{srv.port}
                             </a>
                           )}
                           <span className="run-time">{formatClockSec(srv.started_at)}</span>
-                          <button className="log-stop-btn" onClick={() => stopDev(srv.id)} title="停止">
+                          <button className="log-stop-btn" onClick={() => stopDev(srv.id)} title={t('dev-mode.page.stop')}>
                             <Square size={9} fill="currentColor" strokeWidth={0} />
                           </button>
                         </div>
@@ -827,10 +832,10 @@ export default function DevModePage() {
               {history.length > 0 && (
                 <div className="history-section">
                   <div className="history-header">
-                    <span className="history-title">🕘 最近启动</span>
-                    <span className="history-hint">{history.length} 条</span>
-                    <button className="btn-history-clear" onClick={clearHistory} title="清除历史">
-                      清除
+                    <span className="history-title">{t('dev-mode.page.recently-started')}</span>
+                    <span className="history-hint">{t('dev-mode.page.n-entries', { n: history.length })}</span>
+                    <button className="btn-history-clear" onClick={clearHistory} title={t('dev-mode.page.clear-history')}>
+                      {t('dev-mode.page.clear')}
                     </button>
                   </div>
                   <div className="history-list">
@@ -852,9 +857,9 @@ export default function DevModePage() {
                           <button
                             className="btn-sm btn-start-sm"
                             onClick={() => restartFromHistory(entry)}
-                            title="一键启动"
+                            title={t('dev-mode.page.start-2')}
                           >
-                            启动
+                            {t('dev-mode.page.start')}
                           </button>
                         )}
                       </div>
@@ -868,8 +873,8 @@ export default function DevModePage() {
           {cards.length === 0 && (
             <div className="empty-state">
               <Zap size={48} strokeWidth={1.5} />
-              <h3>未找到卡片目录</h3>
-              <p>此项目下没有包含前端项目的子目录</p>
+              <h3>{t('dev-mode.page.no-card-directories-found')}</h3>
+              <p>{t('dev-mode.page.this-project-has-no-subdirectories-with')}</p>
             </div>
           )}
         </>
@@ -879,13 +884,13 @@ export default function DevModePage() {
       <Modal
         open={showConfig}
         onClose={() => setShowConfig(false)}
-        title="开发配置"
+        title={t('dev-mode.page.dev-settings')}
         closeDisabled={configSaving}
       >
         {configLoading ? (
           <div className="config-body">
             <div className="spinner" />
-            <span>正在读取配置...</span>
+            <span>{t('dev-mode.page.loading-settings')}</span>
           </div>
         ) : configData ? (
           <>
@@ -902,7 +907,7 @@ export default function DevModePage() {
               {/* 后端代理地址 + 打开登录 */}
               <div className="config-section">
                 <label className="config-label" htmlFor="proxy-target">
-                  🌐 后端代理地址
+                  {t('dev-mode.page.backend-proxy-url')}
                   {configData.port && <span className="config-port">: {configData.port}</span>}
                 </label>
                 <div className="proxy-row">
@@ -916,9 +921,9 @@ export default function DevModePage() {
                     className="btn-open-login"
                     onClick={openLogin}
                     disabled={!configData.proxy_target}
-                    title="在浏览器中打开登录"
+                    title={t('dev-mode.page.open-sign-in-page-in-browser')}
                   >
-                    打开登录
+                    {t('dev-mode.page.open-sign-in')}
                   </button>
                 </div>
               </div>
@@ -926,28 +931,28 @@ export default function DevModePage() {
               {/* Cookie 配置 */}
               <div className="config-section">
                 <label className="config-label" htmlFor="cookie-input">
-                  🍪 登录 Cookie
+                  {t('dev-mode.page.sign-in-cookie')}
                 </label>
                 <p className="config-hint">
-                  点「打开登录」→ 登录后端 → F12 复制 Cookie → 粘贴到下方
+                  {t('dev-mode.page.click-open-sign-in-sign-in-to-the-backen')}
                 </p>
                 <textarea
                   id="cookie-input"
                   className="config-textarea"
                   value={cookieInput}
                   onChange={(e) => onCookieInput(e.target.value)}
-                  placeholder="粘贴完整 Cookie（会自动提取 WISCPSID）..."
+                  placeholder={t('dev-mode.page.paste-the-full-cookie-wiscpsid-is-extrac')}
                   rows={3}
                 />
 
                 {cookiePreview && cookiePreview !== cookieInput.trim() ? (
                   <div className="cookie-preview">
-                    <span className="cookie-preview-label">✅ 提取结果：</span>
+                    <span className="cookie-preview-label">✅ {t('dev-mode.page.extracted')}</span>
                     <code>{cookiePreview}</code>
                   </div>
                 ) : cookiePreview ? (
                   <div className="cookie-preview">
-                    <span className="cookie-preview-label">当前 Cookie：</span>
+                    <span className="cookie-preview-label">{t('dev-mode.page.current-cookie')}</span>
                     <code>{cookiePreview}</code>
                   </div>
                 ) : null}
@@ -960,7 +965,7 @@ export default function DevModePage() {
                 onClick={saveConfig}
                 disabled={configSaving || !cookiePreview}
               >
-                {configSaving ? '保存中...' : '保存 Cookie'}
+                {configSaving ? t('dev-mode.page.saving') : t('dev-mode.page.save-cookie')}
               </button>
             </div>
           </>

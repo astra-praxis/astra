@@ -4,8 +4,10 @@
 import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import { useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 
 export default function MemorySettings() {
+  const t = useT();
   const draft = useSettingsStore((s) => s.draft);
   const providers = useSettingsStore((s) => s.providers);
   const update = useSettingsStore((s) => s.update);
@@ -13,17 +15,17 @@ export default function MemorySettings() {
   if (!draft) return null;
 
   return (
-    <SettingsSection iconId="memory" title="记忆" desc="会话记忆的总结方式与模型来源">
+    <SettingsSection iconId="memory" title={t('settings.memory.memory')} desc={t('settings.memory.how-session-memory-is-summarized-and-whe')}>
       <SettingsRow
-        title="记忆 Agent 总结"
-        desc="开启后由模型做会话总结与决策提炼（更连贯，但每次压缩有一次额外调用）；关闭时走本地规则合并（零模型依赖）。总结失败自动降级回规则，不影响记忆可用性。重启应用后生效。"
+        title={t('settings.memory.memory-agent-summary')}
+        desc={t('settings.memory.when-on-the-model-summarizes-sessions-an')}
       >
         <button
           type="button"
           role="switch"
           aria-checked={draft.memoryAgentSummary}
           className={`agent-perm-switch${draft.memoryAgentSummary ? ' is-on' : ''}`}
-          title={draft.memoryAgentSummary ? '已开启：模型做会话总结' : '已关闭：规则合并'}
+          title={draft.memoryAgentSummary ? t('settings.memory.on-model-summarizes-sessions') : t('settings.memory.off-rule-based-merge')}
           onClick={() => update({ memoryAgentSummary: !draft.memoryAgentSummary })}
         >
           <span className="agent-perm-knob" />
@@ -32,15 +34,15 @@ export default function MemorySettings() {
 
       {draft.memoryAgentSummary && (
         <SettingsRow
-          title="总结用模型来源"
-          desc="做会话总结的供应商与活动模型（在 API 接口页配置）。默认自动选第一个配置齐全的。"
+          title={t('settings.memory.model-source-for-summaries')}
+          desc={t('settings.memory.the-provider-and-active-model-used-for-s')}
         >
           <select
             value={draft.memorySummaryProviderId ?? ''}
             className="agent-perm-input agent-perm-input--select"
             onChange={(e) => update({ memorySummaryProviderId: e.target.value || null })}
           >
-            <option value="">自动（第一个可用的）</option>
+            <option value="">{t('settings.memory.auto-first-available')}</option>
             {providers.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}

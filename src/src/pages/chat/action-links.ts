@@ -10,6 +10,7 @@
  * - run_command?cmd=xxx    执行 shell 命令
  */
 import { invoke } from '@tauri-apps/api/core';
+import { tx } from '@/lib/i18n';
 import { openWithEditor } from '@/lib/openService';
 import { useWorkspaceStore } from '@/stores/workspace';
 
@@ -47,13 +48,13 @@ export async function executeAction(info: ActionInfo): Promise<ActionResult> {
 
   if (info.actionType === 'open_project' && info.params.path) {
     if (!ws.editor.command) {
-      return { ok: false, label: '⚠ 请先在设置页配置编辑器' };
+      return { ok: false, label: tx('chat.action.editor-not-configured') };
     }
     try {
       // baseDir：相对路径以当前活跃工作空间为基准解析（与 run_command 的 cwd 同语义），
       // 缺基准时 Rust 侧报明确错误，不再静默落到编辑器自己的 cwd
       await openWithEditor(info.params.path, ws.editor.command, ws.activePath || undefined);
-      return { ok: true, label: `✓ 已用 ${ws.editor.name} 打开` };
+      return { ok: true, label: tx('chat.action.opened-with-editor', { editor: ws.editor.name }) };
     } catch (err) {
       return { ok: false, label: shortenError(err) };
     }
@@ -66,11 +67,11 @@ export async function executeAction(info: ActionInfo): Promise<ActionResult> {
         cwd: info.params.cwd || ws.activePath || undefined,
         timeoutSecs: 300,
       });
-      return { ok: true, label: '✓ 执行完成' };
+      return { ok: true, label: tx('chat.action.command-done') };
     } catch (err) {
       return { ok: false, label: shortenError(err) };
     }
   }
 
-  return { ok: false, label: `❌ 未知命令: ${info.actionType}` };
+  return { ok: false, label: tx('chat.action.unknown-command', { action: info.actionType }) };
 }

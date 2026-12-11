@@ -10,6 +10,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 import { ChevronLeft, FileText } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import 'highlight.js/styles/github-dark.css';
 import './SkillDetailPage.scss';
 
@@ -59,6 +60,7 @@ function stripFrontmatter(content: string): string {
 }
 
 export default function SkillDetailPage() {
+  const t = useT();
   const { name: skillName } = useParams<{ name: string }>();
 
   const [loading, setLoading] = useState(true);
@@ -71,7 +73,7 @@ export default function SkillDetailPage() {
 
     async function load() {
       if (!skillName) {
-        setError('缺少技能名称');
+        setError(t('skills.detail.missing-skill-name'));
         setLoading(false);
         return;
       }
@@ -90,7 +92,7 @@ export default function SkillDetailPage() {
         }
         if (!found) {
           if (!disposed) {
-            setError(`未找到技能「${skillName}」`);
+            setError(t('skills.detail.skill-name-not-found', { name: skillName }));
             setLoading(false);
           }
           return;
@@ -104,7 +106,7 @@ export default function SkillDetailPage() {
           setDocMarkdown(stripFrontmatter(content));
         }
       } catch (e) {
-        if (!disposed) setError(`加载失败: ${e}`);
+        if (!disposed) setError(t('skills.detail.failed-to-load-error', { error: String(e) }));
       } finally {
         if (!disposed) setLoading(false);
       }
@@ -120,9 +122,9 @@ export default function SkillDetailPage() {
     <div className="detail-page">
       <div className="page-header">
         <div className="header-left">
-          <Link to="/market/skills" className="btn-back" title="返回列表">
+          <Link to="/market/skills" className="btn-back" title={t('skills.detail.back-to-list')}>
             <ChevronLeft size={14} strokeWidth={2.5} />
-            返回列表
+            {t('skills.detail.back-to-list')}
           </Link>
         </div>
       </div>
@@ -130,7 +132,7 @@ export default function SkillDetailPage() {
       {loading && (
         <div className="loading">
           <div className="spinner" />
-          <span>加载中...</span>
+          <span>{t('skills.detail.loading')}</span>
         </div>
       )}
 
@@ -159,7 +161,7 @@ export default function SkillDetailPage() {
           <div className="doc-card">
             <div className="doc-header">
               <FileText size={16} strokeWidth={2} />
-              <span>文档内容</span>
+              <span>{t('skills.detail.document')}</span>
             </div>
             <div className="doc-content markdown-body">
               <ReactMarkdown

@@ -17,6 +17,7 @@ import SettingsRow from '../components/SettingsRow';
 import Modal from '@/components/ui/Modal';
 import ChangePasswordModal from '@/components/account/ChangePasswordModal';
 import { formatAccountName } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import './AccountSettings.scss';
 
 interface Account {
@@ -44,6 +45,7 @@ export default function AccountSettings() {
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [error, setError] = useState('');
+  const t = useT();
 
   const refresh = () =>
     invoke<AccountStatus>('account_status').then(setStatus).catch(() => {});
@@ -72,14 +74,14 @@ export default function AccountSettings() {
   }
 
   return (
-    <SettingsSection iconId="account" title="账户" desc="本地多账户：数据彼此独立，仅保存在本机">
+    <SettingsSection iconId="account" title={t('settings.account.account')} desc={t('settings.account.local-multi-account-data-is-isolated-per')}>
       {status && (
         <SettingsRow
-          title="当前模式"
+          title={t('settings.account.current-mode')}
           desc={
             status.mode === 'account'
-              ? '已绑定账户启动：会话、记忆与模型凭据归属该账户；应用设置（工作空间、编辑器、搜索等）为全局共享'
-              : 'legacy 单用户模式：沿用旧数据目录，登录选择器与创建入口见下方'
+              ? t('settings.account.started-with-a-bound-account-sessions-me')
+              : t('settings.account.legacy-single-user-mode-keeps-the-old-da')
           }
         >
           <span className={`acct-mode acct-mode--${status.mode}`}>
@@ -89,11 +91,11 @@ export default function AccountSettings() {
       )}
 
       <SettingsRow
-        title="已有账户"
+        title={t('settings.account.existing-accounts')}
         desc={
           status && status.accounts.length > 0
-            ? '30 天内登录过的账户免密直接进入；其余需输入登录密码'
-            : '还没有账户，创建后以独立身份使用'
+            ? t('settings.account.accounts-used-within-30-days-can-enter-w')
+            : t('settings.account.no-accounts-yet-create-one-to-use-an-ind')
         }
       >
         <button
@@ -103,12 +105,12 @@ export default function AccountSettings() {
           disabled={!!status && status.accounts.length >= 16}
         >
           <Plus size={14} strokeWidth={2} />
-          创建账户
+          {t('settings.account.create-account')}
         </button>
       </SettingsRow>
 
       {status && status.accounts.length > 0 && (
-        <SettingsRow stacked title="账户列表">
+        <SettingsRow stacked title={t('settings.account.account-list')}>
           <ul className="acct-list">
             {status.accounts.map((a) => (
               <li key={a.account_id} className="acct-list__item">
@@ -117,7 +119,7 @@ export default function AccountSettings() {
                   {formatAccountName(a.display_name)}
                   {status.account_id === a.account_id && (
                     <span className="acct-list__badge">
-                      <ShieldCheck size={12} strokeWidth={2} /> 当前
+                      <ShieldCheck size={12} strokeWidth={2} /> {t('settings.account.current')}
                     </span>
                   )}
                 </span>
@@ -137,7 +139,7 @@ export default function AccountSettings() {
                     }}
                   >
                     <UserRoundCog size={13} strokeWidth={2} />
-                    启动
+                    {t('settings.account.start')}
                   </button>
                 )}
               </li>
@@ -147,11 +149,11 @@ export default function AccountSettings() {
       )}
 
       <SettingsRow
-        title="登录密码"
+        title={t('settings.account.login-password')}
         desc={
           status?.password_protected
-            ? '保护本账户数据；仅本地验证，不同步到云端'
-            : '当前账户尚未设置登录密码：先启动一次完成设置，再在此更换'
+            ? t('settings.account.protects-this-account-s-data-verified-lo')
+            : t('settings.account.this-account-has-no-login-password-yet-s')
         }
       >
         <button
@@ -160,7 +162,7 @@ export default function AccountSettings() {
           onClick={() => setDialog('password')}
           disabled={!status || !!status.locked}
         >
-          更换密码
+          {t('settings.account.change-password')}
         </button>
       </SettingsRow>
 
@@ -216,6 +218,7 @@ function CreateAccountModal({
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const t = useT();
 
   const ready = name.trim() && password && password === confirm;
 
@@ -230,7 +233,7 @@ function CreateAccountModal({
     e.preventDefault();
     if (!ready || busy) return;
     if (password !== confirm) {
-      setError('两次输入的密码不一致');
+      setError(t('settings.account.the-two-passwords-do-not-match'));
       return;
     }
     setBusy(true);
@@ -259,7 +262,7 @@ function CreateAccountModal({
         reset();
         onClose();
       }}
-      title="创建账户"
+      title={t('settings.account.create-account')}
       closeOnOverlay={false}
       closeDisabled={busy}
       footer={
@@ -273,7 +276,7 @@ function CreateAccountModal({
             }}
             disabled={busy}
           >
-            取消
+            {t('settings.account.cancel')}
           </button>
           <button
             type="submit"
@@ -281,53 +284,53 @@ function CreateAccountModal({
             className="btn-save"
             disabled={busy || !ready}
           >
-            {busy ? '创建中…' : '创建并进入'}
+            {busy ? t('settings.account.creating') : t('settings.account.create-and-enter')}
           </button>
         </>
       }
     >
       <form id="create-account-form" className="acct-modal-form" onSubmit={submit}>
         <label className="acct-modal-form__field">
-          <span>账户名称</span>
+          <span>{t('settings.account.account-name')}</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="1-32 个字符"
+            placeholder={t('settings.account.1-32-characters')}
             maxLength={32}
             autoFocus
             disabled={busy}
           />
         </label>
         <label className="acct-modal-form__field">
-          <span>登录密码</span>
+          <span>{t('settings.account.login-password')}</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="6-128 位"
+            placeholder={t('settings.account.6-128-characters')}
             maxLength={128}
             disabled={busy}
           />
         </label>
         <label className="acct-modal-form__field">
-          <span>确认密码</span>
+          <span>{t('settings.account.confirm-password')}</span>
           <input
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            placeholder="再次输入密码"
+            placeholder={t('settings.account.enter-the-password-again')}
             maxLength={128}
             disabled={busy}
           />
         </label>
         {password && confirm && password !== confirm && (
-          <p className="acct-modal-form__error">两次输入的密码不一致</p>
+          <p className="acct-modal-form__error">{t('settings.account.the-two-passwords-do-not-match')}</p>
         )}
         {error && <p className="acct-modal-form__error">{error}</p>}
         <p className="acct-modal-form__hint">
           {isFirst
-            ? '首个账户会自动把当前（legacy）的会话、记忆与配置迁移过来'
-            : '新账户从空白开始：独立的会话、记忆、项目与凭据'}
+            ? t('settings.account.the-first-account-automatically-migrates')
+            : t('settings.account.a-new-account-starts-empty-its-own-sessi')}
         </p>
       </form>
     </Modal>
@@ -347,6 +350,7 @@ function LaunchAccountModal({
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const t = useT();
   const needInit = account.has_auth !== true;
 
   async function submit(e: FormEvent) {
@@ -368,13 +372,13 @@ function LaunchAccountModal({
     <Modal
       open
       onClose={onClose}
-      title={`启动「${formatAccountName(account.display_name)}」`}
+      title={t('settings.account.start-name', { name: formatAccountName(account.display_name) })}
       closeOnOverlay={false}
       closeDisabled={busy}
       footer={
         <>
           <button type="button" className="btn-discard" onClick={onClose} disabled={busy}>
-            取消
+            {t('settings.account.cancel')}
           </button>
           <button
             type="submit"
@@ -382,26 +386,26 @@ function LaunchAccountModal({
             className="btn-save"
             disabled={busy || !password}
           >
-            {busy ? '启动中…' : '启动'}
+            {busy ? t('settings.account.starting') : t('settings.account.start')}
           </button>
         </>
       }
     >
       <form id="launch-account-form" className="acct-modal-form" onSubmit={submit}>
         <label className="acct-modal-form__field">
-          <span>登录密码</span>
+          <span>{t('settings.account.login-password')}</span>
           <input
             type="password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="输入该账户的登录密码"
+            placeholder={t('settings.account.enter-this-account-s-login-password')}
             maxLength={128}
             autoFocus
             disabled={busy}
           />
         </label>
         {needInit && (
-          <p className="acct-modal-form__hint">该账户还没有登录密码，此次输入的密码将设为其登录密码</p>
+          <p className="acct-modal-form__hint">{t('settings.account.this-account-has-no-login-password-yet-t')}</p>
         )}
         {error && <p className="acct-modal-form__error">{error}</p>}
       </form>

@@ -7,6 +7,7 @@
  */
 import { useId } from 'react';
 import type { AgentThemeId } from '@/lib/agentTheme';
+import { useT } from '@/lib/i18n';
 
 interface Props {
   theme: AgentThemeId;
@@ -148,6 +149,7 @@ function Decor({ kind, accent, accentSoft }: { kind: ThemeArt['decor']; accent: 
 }
 
 export default function AgentThemePreview({ theme, className = '', width = 160 }: Props) {
+  const t = useT();
   const art = ARTS[theme];
   const uid = useId().replace(/[^a-zA-Z0-9_-]/g, '');
   const glowId = `denGlow-${uid}`;
@@ -159,7 +161,7 @@ export default function AgentThemePreview({ theme, className = '', width = 160 }
       height={height}
       viewBox="0 0 180 112"
       role="img"
-      aria-label={`${theme} 主题预览`}
+      aria-label={t('agent.theme-preview.theme-theme-preview', { theme })}
     >
       {/* 背景 + 装饰 */}
       <rect width="180" height="112" rx="8" fill={art.bg} />

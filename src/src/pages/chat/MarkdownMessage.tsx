@@ -25,6 +25,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { Copy, Play, Link2 } from 'lucide-react';
 import { openInBrowser } from '@/lib/openService';
+import { useT } from '@/lib/i18n';
 import { parseActionHref, executeAction } from './action-links';
 import MermaidBlock from './MermaidBlock';
 import { useStreamingText } from '@/hooks/useStreamingText';
@@ -244,6 +245,7 @@ interface ExecState {
 }
 
 function CodeBlock({ className, rawText, children }: { className: string; rawText: string; children?: ReactNode }) {
+  const t = useT();
   const { workspacePath, streaming } = useContext(MdContext);
   const lang = /language-([\w-]+)/.exec(className)?.[1] ?? '';
   const isShell = ['bash', 'sh', 'shell'].includes(lang);
@@ -320,8 +322,8 @@ function CodeBlock({ className, rawText, children }: { className: string; rawTex
     <>
       <pre>
         {isShell && (
-          <button type="button" className="code-x-btn code-exec-btn" title="执行该命令" onClick={handleExecClick}>
-            <Play size={12} strokeWidth={0} fill="currentColor" /> 执行
+          <button type="button" className="code-x-btn code-exec-btn" title={t('chat.markdown.run-this-command')} onClick={handleExecClick}>
+            <Play size={12} strokeWidth={0} fill="currentColor" /> {t('chat.markdown.run')}
           </button>
         )}
         <button
@@ -329,7 +331,7 @@ function CodeBlock({ className, rawText, children }: { className: string; rawTex
           className={`code-x-btn code-copy-btn${copied ? ' copied' : ''}`}
           onClick={() => void handleCopy()}
         >
-          <Copy size={12} strokeWidth={2.2} /> {copied ? '已复制' : '复制'}
+          <Copy size={12} strokeWidth={2.2} /> {copied ? t('chat.markdown.copied') : t('chat.markdown.copy')}
         </button>
         {children}
       </pre>
@@ -351,10 +353,11 @@ function CommandOutput({
   onCancel: () => void;
   onConfirm: () => void;
 }) {
+  const t = useT();
   return (
     <div className="command-output">
       <div className="output-header">
-        <span className="output-title">命令输出</span>
+        <span className="output-title">{t('chat.markdown.command-output')}</span>
         <button type="button" className="output-close" onClick={onCancel}>
           ×
         </button>
@@ -362,21 +365,21 @@ function CommandOutput({
       <div className="output-body">
         {exec.status === 'confirming' ? (
           <div className="confirm-dialog">
-            <div className="confirm-title">⚠️ 确认执行命令？</div>
+            <div className="confirm-title">{t('chat.markdown.run-this-command-2')}</div>
             <pre className="confirm-preview">{command}</pre>
             <div className="confirm-actions">
               <button type="button" className="btn-cancel" onClick={onCancel}>
-                取消
+                {t('chat.markdown.cancel')}
               </button>
               <button type="button" className="btn-confirm" onClick={onConfirm}>
-                允许执行
+                {t('chat.markdown.allow')}
               </button>
             </div>
           </div>
         ) : (
           <>
             <div className={`output-status ${exec.status}`}>
-              {exec.status === 'running' ? '正在执行...' : exec.status === 'done' ? '✓ 执行完成' : '✗ 执行失败'}
+              {exec.status === 'running' ? t('chat.markdown.running') : exec.status === 'done' ? t('chat.markdown.command-finished') : t('chat.markdown.command-failed')}
             </div>
             <div className="output-lines">
               {exec.lines.map((line, i) => (
@@ -397,6 +400,7 @@ function CommandOutput({
 // ============================================================
 
 function ActionLink({ href, isFresh, children }: { href: string; isFresh: boolean; children?: ReactNode }) {
+  const t = useT();
   const info = parseActionHref(href);
   const [status, setStatus] = useState<'idle' | 'running' | 'done' | 'error'>('idle');
   const [label, setLabel] = useState<string | null>(null);
@@ -422,7 +426,7 @@ function ActionLink({ href, isFresh, children }: { href: string; isFresh: boolea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const runningLabel = info?.actionType === 'open_project' ? '⏳ 正在打开...' : '⏳ 正在执行...';
+  const runningLabel = info?.actionType === 'open_project' ? t('chat.markdown.opening') : t('chat.markdown.running-2');
   const cls =
     status === 'running' ? 'action-executed' : status === 'done' ? 'action-done' : status === 'error' ? 'action-error' : '';
 

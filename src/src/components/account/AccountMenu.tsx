@@ -10,6 +10,7 @@ import { invoke } from '@tauri-apps/api/core';
 import * as DropdownMenu from '@radix-ui/react-dropdown-menu';
 import { KeyRound, LogOut, Settings2 } from 'lucide-react';
 import { formatAccountName } from '../../lib/format';
+import { useT } from '@/lib/i18n';
 import ChangePasswordModal from './ChangePasswordModal';
 import './AccountMenu.scss';
 
@@ -23,6 +24,7 @@ interface AccountStatus {
 }
 
 export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
+  const t = useT();
   const navigate = useNavigate();
   const [status, setStatus] = useState<AccountStatus | null>(null);
   const [pwOpen, setPwOpen] = useState(false);
@@ -75,7 +77,7 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
             </span>
             <div className="acct-menu__meta">
               <span className="acct-menu__meta-name">{name}</span>
-              <span className="acct-menu__meta-sub">本地账户</span>
+              <span className="acct-menu__meta-sub">{t('account.menu.local-account')}</span>
             </div>
           </div>
           <DropdownMenu.Item
@@ -83,11 +85,11 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
             onSelect={() => navigate('/settings')}
           >
             <Settings2 size={15} strokeWidth={1.8} />
-            设置
+            {t('account.menu.settings')}
           </DropdownMenu.Item>
           <DropdownMenu.Item className="acct-menu__item" onSelect={() => setPwOpen(true)}>
             <KeyRound size={15} strokeWidth={1.8} />
-            更换登录密码
+            {t('account.menu.change-password')}
           </DropdownMenu.Item>
           <DropdownMenu.Separator className="acct-menu__sep" />
           <DropdownMenu.Item
@@ -96,7 +98,7 @@ export default function AccountMenu({ collapsed }: { collapsed: boolean }) {
             onSelect={() => void switchUser()}
           >
             <LogOut size={15} strokeWidth={1.8} />
-            {switching ? '切换中…' : '切换用户'}
+            {switching ? t('account.menu.switching') : t('account.menu.switch-user')}
           </DropdownMenu.Item>
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

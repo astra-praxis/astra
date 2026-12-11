@@ -11,6 +11,10 @@ import { create } from 'zustand';
 
 export type AgentThemeId = 'default' | 'starfield' | 'paper' | 'holo' | 'den';
 
+/**
+ * 说明：下面的 label / desc 只是**非 UI 兜底**（数据自带的中文默认值）。
+ * 界面不读它们，而是按 id 取词：`settings.theme.<id>.label`（见 AgentThemeGrid）。
+ */
 export interface AgentThemeMeta {
   id: AgentThemeId;
   label: string;

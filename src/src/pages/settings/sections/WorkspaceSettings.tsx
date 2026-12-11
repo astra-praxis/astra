@@ -4,13 +4,15 @@
 import { Folder, X } from 'lucide-react';
 import SettingsSection from '../components/SettingsSection';
 import { useWorkspaceSettings } from '../hooks/useWorkspaceSettings';
+import { useT } from '@/lib/i18n';
 
 export default function WorkspaceSettings() {
+  const t = useT();
   const { workspaces, activeWorkspace, addWorkspace, removeWorkspace, setActiveWorkspace } =
     useWorkspaceSettings();
 
   return (
-    <SettingsSection iconId="workspace" title="工作空间" desc="添加多个工作空间目录，在主页可一键切换；操作立即生效">
+    <SettingsSection iconId="workspace" title={t('settings.workspace.workspaces')} desc={t('settings.workspace.add-multiple-workspace-directories-and-s')}>
       {workspaces.length > 0 ? (
         <div className="ws-list">
           {workspaces.map((ws) => (
@@ -30,17 +32,17 @@ export default function WorkspaceSettings() {
                   <button
                     className="ws-btn-activate"
                     onClick={() => void setActiveWorkspace(ws.path)}
-                    title="切换为此工作空间"
+                    title={t('settings.workspace.switch-to-this-workspace')}
                   >
-                    切换
+                    {t('settings.workspace.switch')}
                   </button>
                 ) : (
-                  <span className="ws-badge-active">当前</span>
+                  <span className="ws-badge-active">{t('settings.workspace.current')}</span>
                 )}
                 <button
                   className="ws-btn-remove"
                   onClick={() => void removeWorkspace(ws.path)}
-                  title="移除"
+                  title={t('settings.workspace.remove')}
                 >
                   <X size={14} strokeWidth={2.5} />
                 </button>
@@ -50,13 +52,13 @@ export default function WorkspaceSettings() {
         </div>
       ) : (
         <div className="ws-empty">
-          <span>还没有添加任何工作空间</span>
+          <span>{t('settings.workspace.no-workspaces-added-yet')}</span>
         </div>
       )}
 
       <button className="btn-select-folder" onClick={() => void addWorkspace()}>
         <Folder size={18} strokeWidth={2} />
-        添加工作空间
+        {t('settings.workspace.add-workspace')}
       </button>
     </SettingsSection>
   );

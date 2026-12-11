@@ -5,6 +5,7 @@
  */
 import { useState, type FormEvent } from 'react';
 import { invoke } from '@tauri-apps/api/core';
+import { useT } from '@/lib/i18n';
 import Modal from '../ui/Modal';
 
 export default function ChangePasswordModal({
@@ -19,6 +20,7 @@ export default function ChangePasswordModal({
   hasPassword: boolean;
   onChanged: () => void;
 }) {
+  const t = useT();
   const [oldPassword, setOldPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -31,7 +33,7 @@ export default function ChangePasswordModal({
     e.preventDefault();
     if (!ready || busy) return;
     if (newPassword !== confirm) {
-      setError('两次输入的新密码不一致');
+      setError(t('account.change-password.the-new-passwords-do-not-match'));
       return;
     }
     setBusy(true);
@@ -54,60 +56,60 @@ export default function ChangePasswordModal({
     <Modal
       open={open}
       onClose={onClose}
-      title="更换登录密码"
+      title={t('account.change-password.change-password')}
       closeOnOverlay={false}
       closeDisabled={busy}
       footer={
         <>
           <button type="button" className="btn-discard" onClick={onClose} disabled={busy}>
-            取消
+            {t('account.change-password.cancel')}
           </button>
           <button type="submit" form="change-password-form" className="btn-save" disabled={busy || !ready}>
-            {busy ? '提交中…' : '确认更换'}
+            {busy ? t('account.change-password.saving') : t('account.change-password.change-password-2')}
           </button>
         </>
       }
     >
       <form id="change-password-form" className="acct-modal-form" onSubmit={submit}>
         <label className="acct-modal-form__field">
-          <span>当前密码</span>
+          <span>{t('account.change-password.current-password')}</span>
           <input
             type="password"
             value={oldPassword}
             onChange={(e) => setOldPassword(e.target.value)}
-            placeholder={hasPassword ? '输入当前登录密码' : '未设过密码则填启动时设置的初始密码'}
+            placeholder={hasPassword ? t('account.change-password.enter-your-current-password') : t('account.change-password.if-you-have-no-password-enter-the-initia')}
             maxLength={128}
             autoFocus
             disabled={busy}
           />
         </label>
         <label className="acct-modal-form__field">
-          <span>新密码</span>
+          <span>{t('account.change-password.new-password')}</span>
           <input
             type="password"
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="6-128 位"
+            placeholder={t('account.change-password.6-128-characters')}
             maxLength={128}
             disabled={busy}
           />
         </label>
         <label className="acct-modal-form__field">
-          <span>确认新密码</span>
+          <span>{t('account.change-password.confirm-new-password')}</span>
           <input
             type="password"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}
-            placeholder="再次输入新密码"
+            placeholder={t('account.change-password.re-enter-the-new-password')}
             maxLength={128}
             disabled={busy}
           />
         </label>
         {newPassword && confirm && newPassword !== confirm && (
-          <p className="acct-modal-form__error">两次输入的新密码不一致</p>
+          <p className="acct-modal-form__error">{t('account.change-password.the-new-passwords-do-not-match')}</p>
         )}
         {error && <p className="acct-modal-form__error">{error}</p>}
-        <p className="acct-modal-form__hint">仅本地验证，不同步到云端；下次启动用新密码登录</p>
+        <p className="acct-modal-form__hint">{t('account.change-password.verified-locally-only-not-synced-to-the')}</p>
       </form>
     </Modal>
   );

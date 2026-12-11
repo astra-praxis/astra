@@ -13,9 +13,11 @@ import { open } from '@tauri-apps/plugin-dialog';
 import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import { useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 import type { ToolConfigDir, ToolConfigEntry } from '../settings.types';
 
 export default function ToolConfigSettings() {
+  const t = useT();
   const draft = useSettingsStore((s) => s.draft);
   const update = useSettingsStore((s) => s.update);
 
@@ -67,12 +69,12 @@ export default function ToolConfigSettings() {
       const selected = await open({
         directory: true,
         multiple: false,
-        title: `选择「${entry.label}」的配置目录`,
+        title: t('settings.tool-config.choose-the-config-directory-for-label', { label: entry.label }),
         defaultPath: overrideMap.get(entry.id) ?? entry.default_path,
       });
       if (typeof selected === 'string') setOverride(entry.id, selected);
     },
-    [overrideMap, setOverride],
+    [overrideMap, setOverride, t],
   );
 
   const openDir = useCallback((path: string) => {
@@ -86,18 +88,17 @@ export default function ToolConfigSettings() {
   return (
     <SettingsSection
       iconId="tool-config"
-      title="工具配置目录"
-      desc="统一查看并切换各个 Agent 工具使用的配置目录；Astra 自身目录始终保留，可随时回退。"
+      title={t('settings.tool-config.tool-config-directories')}
+      desc={t('settings.tool-config.view-and-switch-the-config-directory-use')}
     >
       <div className="tool-config-intro">
         <p>
-          为某个工具选择目录后，Astra 会记录该路径；点「恢复默认」即可切回 Astra
-          或该工具自己的默认目录。更改随底部保存栏一并生效。
+          {t('settings.tool-config.after-choosing-a-directory-for-a-tool-as')}
         </p>
         {overrideCount > 0 && (
           <button type="button" className="tool-config-reset-all" onClick={resetAll}>
             <RotateCcw size={13} strokeWidth={2.4} />
-            全部恢复默认
+            {t('settings.tool-config.restore-all-defaults')}
           </button>
         )}
       </div>
@@ -108,14 +109,14 @@ export default function ToolConfigSettings() {
         </div>
       )}
 
-      {loading && <div className="tool-config-loading">正在探测本机目录…</div>}
+      {loading && <div className="tool-config-loading">{t('settings.tool-config.detecting-local-directories')}</div>}
 
       {catalog.map((entry) => {
         const override = overrideMap.get(entry.id) ?? null;
         const current = override ?? entry.default_path;
-        let desc = entry.exists ? '已检测到默认目录' : '未检测到默认目录，可自定义';
-        if (entry.is_astra) desc = 'Astra 自有配置目录（只读，始终保留）';
-        else if (override) desc = '已切换到自定义目录';
+        let desc = entry.exists ? t('settings.tool-config.default-directory-detected') : t('settings.tool-config.default-directory-not-found-you-can-cust');
+        if (entry.is_astra) desc = t('settings.tool-config.astra-s-own-config-directory-read-only-a');
+        else if (override) desc = t('settings.tool-config.switched-to-a-custom-directory');
 
         return (
           <SettingsRow key={entry.id} title={entry.label} desc={desc} stacked>
@@ -128,12 +129,12 @@ export default function ToolConfigSettings() {
                   {entry.is_astra && (
                     <span className="tool-config-tag tool-config-tag--own">
                       <ShieldCheck size={11} strokeWidth={2.4} />
-                      自有
+                      {t('settings.tool-config.own')}
                     </span>
                   )}
-                  {override && <span className="tool-config-tag tool-config-tag--custom">自定义</span>}
+                  {override && <span className="tool-config-tag tool-config-tag--custom">{t('settings.tool-config.custom')}</span>}
                   {!entry.is_astra && !override && !entry.exists && (
-                    <span className="tool-config-tag tool-config-tag--missing">未创建</span>
+                    <span className="tool-config-tag tool-config-tag--missing">{t('settings.tool-config.not-created')}</span>
                   )}
                 </span>
               </div>
@@ -145,7 +146,7 @@ export default function ToolConfigSettings() {
                     onClick={() => void pickDir(entry)}
                   >
                     <FolderOpen size={13} strokeWidth={2.2} />
-                    选择目录
+                    {t('settings.tool-config.choose-directory')}
                   </button>
                 )}
                 {!entry.is_astra && override && (
@@ -155,7 +156,7 @@ export default function ToolConfigSettings() {
                     onClick={() => setOverride(entry.id, null)}
                   >
                     <RotateCcw size={13} strokeWidth={2.2} />
-                    恢复默认
+                    {t('settings.tool-config.restore-default')}
                   </button>
                 )}
                 <button
@@ -164,11 +165,11 @@ export default function ToolConfigSettings() {
                   onClick={() => openDir(current)}
                 >
                   <FolderCog size={13} strokeWidth={2.2} />
-                  打开
+                  {t('settings.tool-config.open')}
                 </button>
               </div>
             </div>
-            {override && <div className="tool-config-default">默认目录：{entry.default_path}</div>}
+            {override && <div className="tool-config-default">{t('settings.tool-config.default-directory-path', { path: entry.default_path })}</div>}
           </SettingsRow>
         );
       })}

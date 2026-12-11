@@ -1,6 +1,7 @@
 import { folderColor, folderName, highlight } from './folder-utils';
 import type { ProjectCard as ProjectCardData } from './types';
 import { Bot, Folder, Play } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import './ProjectCard.scss';
 
 interface Props {
@@ -23,6 +24,7 @@ export default function ProjectCardView({
   onOpenProject,
   onOpenAgent,
 }: Props) {
+  const t = useT();
   const accent = folderColor(project.name);
 
   return (
@@ -33,7 +35,7 @@ export default function ProjectCardView({
       onKeyDown={(e) => e.key === 'Enter' && onOpen(project)}
       role="button"
       tabIndex={0}
-      title="查看项目详情"
+      title={t('home.card.view-project-details')}
     >
       <div className="project-card__accent-bar" />
       <div className="project-card__content">
@@ -63,7 +65,7 @@ export default function ProjectCardView({
           <div className="project-card__sub-projects">
             <div className="project-card__sub-label">
               <Folder size={12} strokeWidth={2} />
-              <span>子项目 ({project.sub_projects.length})</span>
+              <span>{t('home.card.sub-projects-n', { n: project.sub_projects.length })}</span>
             </div>
             <div className="project-card__sub-list">
               {project.sub_projects.map((sub) => (
@@ -74,7 +76,7 @@ export default function ProjectCardView({
                     e.stopPropagation();
                     onOpenProject(sub.path);
                   }}
-                  title={`在 ${editorName || '编辑器'} 中打开 ${sub.name}`}
+                  title={t('home.card.open-name-in-editor', { editor: editorName || t('home.card.editor'), name: sub.name })}
                 >
                   <span className="project-card__sub-item-name">{sub.name}</span>
                 </button>
@@ -90,7 +92,7 @@ export default function ProjectCardView({
                 e.stopPropagation();
                 onOpenAgent(project.path);
               }}
-              title="在 Agent 页打开该项目"
+              title={t('home.card.open-this-project-on-the-agent-page')}
             >
               <Bot size={13} strokeWidth={2} />
               Agent
@@ -101,10 +103,10 @@ export default function ProjectCardView({
                 e.stopPropagation();
                 onOpenProject(project.path);
               }}
-              title={`在 ${editorName || '编辑器'} 中打开`}
+              title={t('home.card.open-in-editor', { editor: editorName || t('home.card.editor') })}
             >
               <Play size={13} strokeWidth={2} />
-              打开
+              {t('home.card.open')}
             </button>
           </div>
         </div>

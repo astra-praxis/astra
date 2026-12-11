@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef } from 'react';
 import { FileText } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import './MentionPopup.scss';
 
 interface Props {
@@ -14,6 +15,7 @@ interface Props {
 }
 
 export default function FileMentionPopup({ query, files, selectedIndex, onSelect }: Props) {
+  const t = useT();
   const listRef = useRef<HTMLDivElement | null>(null);
 
   // 选中项变化时滚动跟随（键盘导航/初始打开）
@@ -28,12 +30,12 @@ export default function FileMentionPopup({ query, files, selectedIndex, onSelect
     <div className="mention-popup">
       <div className="mention-header">
         <FileText size={12} strokeWidth={2.5} />
-        <span>引用项目文件</span>
-        {query && <span className="mention-query">搜索: {query}</span>}
+        <span>{t('chat.file-mention.reference-project-files')}</span>
+        {query && <span className="mention-query">{t('chat.file-mention.search-query', { query })}</span>}
       </div>
       <div className="mention-list" ref={listRef}>
         {files.length === 0 ? (
-          <div className="mention-empty">没有匹配的文件</div>
+          <div className="mention-empty">{t('chat.file-mention.no-matching-files')}</div>
         ) : (
           files.map((file, i) => {
             const slashIdx = file.lastIndexOf('/');
@@ -64,7 +66,7 @@ export default function FileMentionPopup({ query, files, selectedIndex, onSelect
         )}
       </div>
       <div className="mention-hint">
-        <kbd>↑↓</kbd> 选择 · <kbd>Enter</kbd> 确认 · <kbd>Esc</kbd> 关闭
+        <kbd>↑↓</kbd> {t('chat.file-mention.select')} · <kbd>Enter</kbd> {t('chat.file-mention.confirm')} · <kbd>Esc</kbd> {t('chat.file-mention.close')}
       </div>
     </div>
   );

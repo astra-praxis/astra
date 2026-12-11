@@ -6,12 +6,18 @@ import { useEffect, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Brain, Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { THINKING_EFFORTS, useAgentStore, type AgentUsage, type ThinkingEffort } from '@/stores/agent';
+import { useT } from '@/lib/i18n';
+
+/** 力度中文名（同时作为翻译键） */
+function effortLabel(t: (k: string) => string, e: ThinkingEffort): string {
+  return t(EFFORT_LABEL[e]);
+}
 
 const EFFORT_LABEL: Record<ThinkingEffort, string> = {
-  minimal: '最省',
-  low: '低',
-  medium: '中',
-  high: '高',
+  minimal: 'agent.effort.minimal',
+  low: 'agent.effort.low',
+  medium: 'agent.effort.medium',
+  high: 'agent.effort.high',
 };
 
 /**
@@ -25,6 +31,7 @@ export function ThinkingButton(props: {
   onEffortChange: (e: ThinkingEffort) => void;
 }) {
   const { enabled, effort, onToggle, onEffortChange } = props;
+  const t = useT();
   const [menuOpen, setMenuOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
@@ -45,7 +52,10 @@ export function ThinkingButton(props: {
         className="agent-dock__thinking-main"
         onClick={onToggle}
         aria-pressed={enabled}
-        title={`思考模式：${enabled ? '开' : '关'} · 力度 ${EFFORT_LABEL[effort]}（模型/网关需支持思考，不支持时请求报错）`}
+        title={t('agent.status.thinking-state-effort-effort-the-model-g', {
+          state: enabled ? t('agent.thinking.on') : t('agent.thinking.off'),
+          effort: effortLabel(t, effort),
+        })}
       >
         <Brain size={14} strokeWidth={1.8} />
       </button>
@@ -55,8 +65,8 @@ export function ThinkingButton(props: {
         onClick={() => setMenuOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={menuOpen}
-        aria-label="选择思考力度"
-        title={`思考力度：${EFFORT_LABEL[effort]}`}
+        aria-label={t('agent.status.choose-thinking-effort')}
+        title={t('agent.status.thinking-effort-effort', { effort: effortLabel(t, effort) })}
       >
         <ChevronDown size={11} strokeWidth={2.4} className={menuOpen ? 'agent-dock__thinking-chev-up' : ''} />
       </button>
@@ -73,7 +83,7 @@ export function ThinkingButton(props: {
                 setMenuOpen(false);
               }}
             >
-              <span>{EFFORT_LABEL[e]}</span>
+              <span>{effortLabel(t, e)}</span>
               {effort === e && <Check size={13} strokeWidth={2.5} />}
             </button>
           ))}
@@ -101,12 +111,18 @@ function humanizeTokens(n: number): string {
  * 无 max 有 total 显示缩写；usage 为 null 不渲染。tooltip 给 input/output/total 明细。
  */
 export function ContextUsage({ usage }: { usage: AgentUsage | null }) {
+  const t = useT();
   if (!usage) return null;
   const { input, output, total, max } = usage;
   const used = total ?? (input != null && output != null ? input + output : undefined);
   const pct = max != null && max > 0 && used != null ? Math.min(used / max, 1) : null;
   if (pct == null && total == null) return null;
-  const detail = `输入 ${input ?? '—'} · 输出 ${output ?? '—'} · 合计 ${total ?? '—'}${max != null ? ` · 上限 ${max}` : ''}`;
+  const detail = t('agent.status.input-input-output-output-total-total-ma', {
+    input: input ?? '—',
+    output: output ?? '—',
+    total: total ?? '—',
+    maxPart: max != null ? t('agent.status.limit-max', { max }) : '',
+  });
   const hot = pct != null && pct >= 0.85;
   const radius = 6;
   const circumference = 2 * Math.PI * radius;
@@ -155,9 +171,9 @@ interface RunningTask {
 }
 
 const KIND_LABEL: Record<string, string> = {
-  process: '进程',
-  subagent: '子 Agent',
-  generation: '生成',
+  process: 'agent.task.process',
+  subagent: 'agent.task.subagent',
+  generation: 'agent.task.generation',
   mcp: 'MCP',
 };
 
@@ -178,6 +194,8 @@ function rootBadge(root: string): string {
  * 类型 + 标识（进程：端口/目录；子 Agent：模型）+ 取消。无任务不渲染。
  */
 export function RunningSubtasks() {
+  // 注意：本组件内 `t` 已被任务参数占用，翻译函数用 tr
+  const tr = useT();
   const [tasks, setTasks] = useState<RunningTask[]>([]);
 
   useEffect(() => {
@@ -206,16 +224,16 @@ export function RunningSubtasks() {
     try {
       await invoke('agent_task_cancel', { kind: t.kind, id: t.id });
     } catch (e) {
-      useAgentStore.getState().setError(`取消失败：${String(e)}`);
+      useAgentStore.getState().setError(tr('agent.status.failed-to-cancel-error', { error: String(e) }));
       void invoke<RunningTask[]>('agent_tasks_running').then((l) => setTasks(l)).catch(() => {});
     }
   };
 
   return (
     <div className="agent-subtasks">
-      <span className="agent-subtasks__label">运行中</span>
+      <span className="agent-subtasks__label">{tr('agent.status.running-2')}</span>
       {tasks.map((t) => {
-        const kind = KIND_LABEL[t.kind] ?? t.kind;
+        const kind = tr(KIND_LABEL[t.kind] ?? t.kind);
         // 进程标识优先级：端口 > 目录名；tooltip 给全量信息
         const badge =
           t.kind === 'process'
@@ -240,8 +258,8 @@ export function RunningSubtasks() {
             <button
               type="button"
               className="agent-subtasks__stop"
-              aria-label={`取消 ${kind}任务`}
-              title="取消该任务"
+              aria-label={tr('agent.status.cancel-kind-task', { kind })}
+              title={tr('agent.status.cancel-this-task')}
               onClick={() => void cancel(t)}
             >
               <X size={11} strokeWidth={2} />

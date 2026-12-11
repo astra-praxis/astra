@@ -25,6 +25,7 @@ import { MENTION_DETECT_RE } from '@/hooks/useMention';
 import { SLASH_DETECT_RE, type UserSkillLite } from '@/hooks/useSlash';
 import FileMentionPopup from './FileMentionPopup';
 import SlashPopup from './SlashPopup';
+import { useT } from '@/lib/i18n';
 import './MentionInput.scss';
 
 export interface MentionInputHandle {
@@ -273,12 +274,12 @@ function placeCaret(root: HTMLElement, target: number): void {
 }
 
 /** 由值字符串重建 DOM（chip-ify 已命中的 token），外部值同步的唯一入口 */
-function rebuildDOM(root: HTMLElement, value: string, skills: UserSkillLite[], fileSet: Set<string>): void {
+function rebuildDOM(root: HTMLElement, value: string, skills: UserSkillLite[], fileSet: Set<string>, removeLabel: string): void {
   root.replaceChildren();
   const segs = tokenize(value, skills, fileSet);
   segs.forEach((seg, i) => {
     if (seg.chip) {
-      root.appendChild(buildChip(seg.chip, seg.text));
+      root.appendChild(buildChip(seg.chip, seg.text, removeLabel));
       // chip 后没有真实文本段时补零宽锚点，保证光标有可落的文本节点
       const next = segs[i + 1];
       if (!next || next.chip) root.appendChild(document.createTextNode(ZWSP));
@@ -299,13 +300,13 @@ const CHIP_ICONS: Record<'skill' | 'file', string> = {
 const CHIP_X_SVG =
   '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>';
 
-function buildChip(kind: 'skill' | 'file', token: string): HTMLElement {
+function buildChip(kind: 'skill' | 'file', token: string, removeLabel: string): HTMLElement {
   const chip = document.createElement('span');
   chip.className = `${CHIP_CLASS} ${CHIP_CLASS}--${kind}`;
   chip.contentEditable = 'false';
   chip.dataset.token = token;
   const label = token.replace(/^[@/]/, '');
-  chip.innerHTML = `${CHIP_ICONS[kind]}<span class="${CHIP_CLASS}-label">${label}</span><span class="${CHIP_CLASS}-x" role="button" aria-label="移除">${CHIP_X_SVG}</span>`;
+  chip.innerHTML = `${CHIP_ICONS[kind]}<span class="${CHIP_CLASS}-label">${label}</span><span class="${CHIP_CLASS}-x" role="button" aria-label="${removeLabel}">${CHIP_X_SVG}</span>`;
   return chip;
 }
 
@@ -315,6 +316,7 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
   { value, onChange, files, skills, placeholder, onKeyDown, onSpillPaste, onPasteFiles },
   ref,
 ) {
+  const t = useT();
   const editorRef = useRef<HTMLDivElement | null>(null);
   // 最近一次编辑器内光标的纯文本偏移量（弹层点击会使 window.getSelection 移出编辑器，
   // pick 必须用缓存值而不是实时读取）
@@ -395,7 +397,7 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
     const el = editorRef.current;
     if (!el || composingRef.current) return;
     if (serializeEl(el) === value) return;
-    rebuildDOM(el, value, skillsRef.current, fileSetRef.current);
+    rebuildDOM(el, value, skillsRef.current, fileSetRef.current, t('chat.mention.remove'));
     const pending = pendingCaretRef.current;
     pendingCaretRef.current = null;
     if (pending !== null) {
@@ -537,22 +539,22 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
           if (startContainer === el) {
             node = el.childNodes[startOffset + (back ? -1 : 0)] ?? null;
           } else if (startContainer.nodeType === Node.TEXT_NODE) {
-            const t = startContainer as Text;
-            const raw = t.textContent ?? '';
+            const textNode = startContainer as Text;
+            const raw = textNode.textContent ?? '';
             const nearRaw = back ? raw.slice(0, startOffset) : raw.slice(startOffset);
             const near = nearRaw.replace(ZWSP_RE, '');
             if (back && startOffset === 0) {
-              node = t.previousSibling;
+              node = textNode.previousSibling;
             } else if (!back && startOffset === raw.length) {
-              node = t.nextSibling;
+              node = textNode.nextSibling;
             } else if (near.length === 0 && nearRaw.length > 0) {
-              // 光标紧贴零宽锚点：跨过它找 chip，删除时顺带清掉这段 ZWSP
-              anchor = t;
-              node = back ? t.previousSibling : t.nextSibling;
+              // 光标紧贴零宽锥点：跨过它找 chip，删除时顺带清掉这段 ZWSP
+              anchor = textNode;
+              node = back ? textNode.previousSibling : textNode.nextSibling;
             } else if (near.length > 0 && !/\S/.test(near)) {
               // 光标与 chip 之间只有空白（pickToken 的分隔空格）：原子删除
-              anchor = t;
-              node = back ? t.previousSibling : t.nextSibling;
+              anchor = textNode;
+              node = back ? textNode.previousSibling : textNode.nextSibling;
             }
           }
           if (node && isZwspText(node)) {

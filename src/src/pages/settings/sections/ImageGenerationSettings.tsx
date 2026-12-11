@@ -8,8 +8,10 @@ import { Eye, EyeOff } from 'lucide-react';
 import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import { useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 
 export default function ImageGenerationSettings() {
+  const t = useT();
   const draft = useSettingsStore((s) => s.draft);
   const update = useSettingsStore((s) => s.update);
   const [showKey, setShowKey] = useState(false);
@@ -23,19 +25,19 @@ export default function ImageGenerationSettings() {
   return (
     <SettingsSection
       iconId="image-gen"
-      title="图片生成"
-      desc="generate_image 工具的网关与模型配置；填写后通过底部保存栏统一保存，新会话生效"
+      title={t('settings.image-gen.image-generation')}
+      desc={t('settings.image-gen.gateway-and-model-config-for-the-generat')}
     >
       <SettingsRow
-        title="启用图片生成"
-        desc="开启后 Agent 获得 generate_image 工具，可提交图片生成任务（付费外部调用，每次提交都会弹出确认卡）。API Key 仅保存在本机，不上传。"
+        title={t('settings.image-gen.enable-image-generation')}
+        desc={t('settings.image-gen.when-on-the-agent-gets-the-generate-imag')}
       >
         <button
           type="button"
           role="switch"
           aria-checked={gen.enabled}
           className={`agent-perm-switch${gen.enabled ? ' is-on' : ''}`}
-          title={gen.enabled ? '已开启：新会话注册 generate_image 工具' : '已关闭：点击开启'}
+          title={gen.enabled ? t('settings.image-gen.on-new-sessions-register-the-generate-im') : t('settings.image-gen.off-click-to-enable')}
           onClick={() => setGen({ enabled: !gen.enabled })}
         >
           <span className="agent-perm-knob" />
@@ -45,8 +47,8 @@ export default function ImageGenerationSettings() {
       {gen.enabled && (
         <>
           <SettingsRow
-            title="生成网关与模型"
-            desc="地址以 /v1 结尾（如 https://api.openai.com/v1）；模型为供应商的图片生成型号。未经真实网关验证前请先用小图试跑。"
+            title={t('settings.image-gen.generation-gateway-and-model')}
+            desc={t('settings.image-gen.the-url-ends-with-v1-e-g-https-api-opena')}
             stacked
           >
             <div className="gen-field-group">
@@ -55,7 +57,7 @@ export default function ImageGenerationSettings() {
                 value={gen.base_url}
                 placeholder="https://api.openai.com/v1"
                 className="gen-field-input"
-                aria-label="生成网关地址"
+                aria-label={t('settings.image-gen.generation-gateway-url')}
                 onChange={(e) => setGen({ base_url: e.target.value })}
               />
               <input
@@ -63,14 +65,14 @@ export default function ImageGenerationSettings() {
                 value={gen.model_id}
                 placeholder="gpt-image-1"
                 className="gen-field-input"
-                aria-label="生成模型"
+                aria-label={t('settings.image-gen.generation-model')}
                 onChange={(e) => setGen({ model_id: e.target.value })}
               />
               <div className="gen-key-row">
                 <input
                   type={showKey ? 'text' : 'password'}
                   value={gen.api_key}
-                  placeholder="API Key（仅存本机）"
+                  placeholder={t('settings.image-gen.api-key-stored-locally-only')}
                   className="gen-field-input"
                   aria-label="API Key"
                   autoComplete="off"
@@ -80,7 +82,7 @@ export default function ImageGenerationSettings() {
                   type="button"
                   className="gen-key-toggle"
                   onClick={() => setShowKey((v) => !v)}
-                  title={showKey ? '隐藏 API Key' : '显示 API Key'}
+                  title={showKey ? t('settings.image-gen.hide-api-key') : t('settings.image-gen.show-api-key')}
                 >
                   {showKey ? <EyeOff size={15} strokeWidth={2} /> : <Eye size={15} strokeWidth={2} />}
                 </button>

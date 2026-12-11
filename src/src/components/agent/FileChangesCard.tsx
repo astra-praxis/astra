@@ -29,6 +29,7 @@ import { useAgentStore } from '@/stores/agent';
 import type { FileChangeItem } from '@/stores/agent';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { openWithEditor } from '@/lib/openService';
+import { useT } from '@/lib/i18n';
 import { DIFF_LANGUAGE } from './monacoLanguages';
 import './FileChangesCard.scss';
 
@@ -36,10 +37,10 @@ import './FileChangesCard.scss';
 const MonacoView = lazy(() => import('./MonacoView'));
 
 const KIND_META: Record<FileChangeItem['kind'], { label: string; icon: typeof FileEdit }> = {
-  created: { label: '新增', icon: FilePlus },
-  modified: { label: '修改', icon: FileEdit },
-  deleted: { label: '删除', icon: FileMinus },
-  moved: { label: '移动', icon: FileEdit },
+  created: { label: 'agent.file-changes.created', icon: FilePlus },
+  modified: { label: 'agent.file-changes.modified', icon: FileEdit },
+  deleted: { label: 'agent.file-changes.deleted', icon: FileMinus },
+  moved: { label: 'agent.file-changes.moved', icon: FileEdit },
 };
 
 interface DiffState {
@@ -55,6 +56,7 @@ interface FileChangesCardProps {
 }
 
 export function FileChangesCard({ runId, files }: FileChangesCardProps) {
+  const t = useT();
   const sessionId = useAgentStore((s) => s.sessionId);
   const running = useAgentStore((s) => s.running || s.sessionBusy);
   const editor = useWorkspaceStore((s) => s.editor);
@@ -108,7 +110,7 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
       );
       setDiff({
         path,
-        diff: res.diff || '（内容与修改前一致，无差异）',
+        diff: res.diff || t('agent.file-changes.content-is-unchanged-no-differences'),
         loading: false,
       });
     } catch (e) {
@@ -131,12 +133,12 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
       });
       const parts: string[] = [];
       if (res.restored.length > 0) {
-        parts.push(`已恢复 ${res.restored.length} 个文件`);
+        parts.push(t('agent.file-changes.restored-n-files', { n: res.restored.length }));
       }
       if (res.conflicts.length > 0) {
-        parts.push(`${res.conflicts.length} 个被拒绝：${res.conflicts[0].path} ${res.conflicts[0].reason}`);
+        parts.push(t('agent.file-changes.n-rejected-path-reason', { n: res.conflicts.length, path: res.conflicts[0].path, reason: res.conflicts[0].reason }));
       }
-      setFeedback({ ok: res.conflicts.length === 0, text: parts.join('；') || '没有需要恢复的文件' });
+      setFeedback({ ok: res.conflicts.length === 0, text: parts.join('；') || t('agent.file-changes.no-files-to-restore') });
       setConfirm(null);
     } catch (e) {
       setFeedback({ ok: false, text: String(e) });
@@ -149,14 +151,14 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
   /** 「使用编辑器打开」：调用配置的外部编辑器（open_in_editor 宿主命令） */
   async function openInEditor(f: FileChangeItem) {
     if (!editor.command) {
-      setFeedback({ ok: false, text: '请先在「设置」页面配置默认编辑器' });
+      setFeedback({ ok: false, text: t('agent.file-changes.configure-a-default-editor-in-settings-f') });
       return;
     }
     try {
       await openWithEditor(f.path, editor.command, activePath || undefined);
-      setFeedback({ ok: true, text: `已在 ${editor.name || editor.command} 中打开` });
+      setFeedback({ ok: true, text: t('agent.file-changes.opened-in-editor', { editor: editor.name || editor.command }) });
     } catch (e) {
-      setFeedback({ ok: false, text: `打开编辑器失败：${String(e)}` });
+      setFeedback({ ok: false, text: t('agent.file-changes.failed-to-open-editor-error', { error: String(e) }) });
     }
   }
 
@@ -170,10 +172,10 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
       >
         {expanded ? <ChevronDown size={14} strokeWidth={1.8} /> : <ChevronRight size={14} strokeWidth={1.8} />}
         <FileEdit size={14} strokeWidth={1.8} />
-        <span className="fcard__title">本次修改了 {files.length} 个文件</span>
+        <span className="fcard__title">{t('agent.file-changes.changed-n-files', { n: files.length })}</span>
         <span className="fcard__state">
           <CircleCheck size={12} strokeWidth={2} />
-          已完成
+          {t('agent.file-changes.completed')}
         </span>
         <span className="fcard__stats">
           <span className="fcard__add">+{totals.add}</span>
@@ -191,7 +193,7 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
                 <code className="fcard__path" title={f.from ? `${f.from} → ${f.path}` : f.path}>
                   {f.path}
                 </code>
-                <span className={`fcard__badge is-${f.kind}`}>{meta.label}</span>
+                <span className={`fcard__badge is-${f.kind}`}>{t(meta.label)}</span>
                 {f.insertions > 0 && <span className="fcard__add">+{f.insertions}</span>}
                 {f.deletions > 0 && <span className="fcard__del">−{f.deletions}</span>}
                 <span className="fcard__actions">
@@ -202,31 +204,31 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
                     onClick={() => void openDiff(f.path)}
                   >
                     <Diff size={12} strokeWidth={1.8} />
-                    查看差异
+                    {t('agent.file-changes.view-diff')}
                   </button>
                   <button
                     type="button"
                     className="fcard__act"
                     title={
                       editor.command
-                        ? `在 ${editor.name || editor.command} 中打开`
-                        : '未配置编辑器，请先在「设置」页面配置'
+                        ? t('agent.file-changes.open-in-editor', { editor: editor.name || editor.command })
+                        : t('agent.file-changes.no-editor-configured-set-one-in-settings')
                     }
                     onClick={() => void openInEditor(f)}
                   >
                     <ExternalLink size={12} strokeWidth={1.8} />
-                    使用编辑器打开
+                    {t('agent.file-changes.open-in-editor-2')}
                   </button>
                   {restorableSet?.has(f.path) && (
                     <button
                       type="button"
                       className="fcard__act"
                       disabled={running || restoreBusy}
-                      title={running ? '会话运行中，暂不能恢复' : undefined}
+                      title={running ? t('agent.file-changes.the-session-is-running-restore-is-unavai') : undefined}
                       onClick={() => setConfirm([f])}
                     >
                       <Undo2 size={12} strokeWidth={1.8} />
-                      恢复修改
+                      {t('agent.file-changes.restore-changes')}
                     </button>
                   )}
                 </span>
@@ -251,7 +253,7 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
             ) : (
               <CheckCheck size={12} strokeWidth={1.8} />
             )}
-            恢复全部修改
+            {t('agent.file-changes.restore-all-changes')}
           </button>
         </div>
       )}
@@ -264,13 +266,13 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
       <Modal
         open={diff !== null}
         onClose={() => setDiff(null)}
-        title={diff ? `差异 · ${diff.path}` : '查看差异'}
+        title={diff ? t('agent.file-changes.diff-path', { path: diff.path }) : t('agent.file-changes.view-diff')}
         variant="wide"
       >
         {diff?.loading && (
           <div className="fcard__diff-loading">
             <LoaderCircle size={16} strokeWidth={2} className="is-spin" />
-            正在读取差异…
+            {t('agent.file-changes.loading-diff')}
           </div>
         )}
         {diff && !diff.loading && diff.error && <div className="fcard__diff-error">{diff.error}</div>}
@@ -280,7 +282,7 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
               fallback={
                 <div className="fcard__diff-loading">
                   <LoaderCircle size={16} strokeWidth={2} className="is-spin" />
-                  正在加载编辑器…
+                  {t('agent.file-changes.loading-editor')}
                 </div>
               }
             >
@@ -294,12 +296,12 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
       <Modal
         open={confirm !== null}
         onClose={() => setConfirm(null)}
-        title="恢复修改"
+        title={t('agent.file-changes.restore-changes')}
         variant="confirm"
         footer={
           <>
             <button type="button" className="fcard__btn" onClick={() => setConfirm(null)}>
-              取消
+              {t('agent.file-changes.cancel')}
             </button>
             <button
               type="button"
@@ -307,13 +309,13 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
               disabled={restoreBusy}
               onClick={() => confirm && void doRestore(confirm)}
             >
-              确认恢复
+              {t('agent.file-changes.restore')}
             </button>
           </>
         }
       >
         <div className="fcard__confirm">
-          将把以下 {confirm?.length ?? 0} 个文件恢复到本次修改前的状态：
+          {t('agent.file-changes.restore-the-following-n-files-to-their-s', { n: confirm?.length ?? 0 })}
           <ul>
             {confirm?.map((f) => (
               <li key={f.path}>
@@ -321,7 +323,7 @@ export function FileChangesCard({ runId, files }: FileChangesCardProps) {
               </li>
             ))}
           </ul>
-          若文件在此之后又被修改过，恢复会被拒绝（不会静默覆盖）。
+          {t('agent.file-changes.files-changed-since-then-will-be-rejecte')}
         </div>
       </Modal>
     </div>

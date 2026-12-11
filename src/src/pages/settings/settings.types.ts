@@ -47,6 +47,8 @@ export interface AppSettings {
   memory_agent_summary?: boolean;
   memory_summary_provider_id?: string | null;
   tool_config_dirs?: ToolConfigDir[];
+  /** 界面与运行时文案语言：auto | zh | en（缺省 / null = auto） */
+  language?: string | null;
 }
 
 /** 供应商配置（list_providers 返回，与后端 ProviderConfig 对齐） */
@@ -73,4 +75,6 @@ export interface SettingsValues {
   memorySummaryProviderId: string | null;
   toolConfigDirs: ToolConfigDir[];
   genConfig: GenerationConfigState;
+  /** 语言偏好：auto（跟随系统）| zh | en */
+  language: 'auto' | 'zh' | 'en';
 }

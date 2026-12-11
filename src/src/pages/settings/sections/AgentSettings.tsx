@@ -7,27 +7,28 @@
 import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import { useAgentStore, type AutoMode } from '@/stores/agent';
+import { useT } from '@/lib/i18n';
 
 const AUTO_MODE_OPTIONS: { value: AutoMode; label: string; desc: string }[] = [
   {
     value: 'off',
-    label: '关闭',
-    desc: '所有确认类操作都会弹确认卡，等待你逐个批准。',
+    label: 'settings.agent.mode-off',
+    desc: 'settings.agent.mode-off.desc',
   },
   {
     value: 'project',
-    label: '当前目录',
-    desc: '当前项目目录内的文件读写、编辑等路径操作自动批准；其他操作仍弹卡。',
+    label: 'settings.agent.mode-project',
+    desc: 'settings.agent.mode-project.desc',
   },
   {
     value: 'workspace',
-    label: '工作空间',
-    desc: '已添加工作空间内的路径操作自动批准；其他操作仍弹卡。',
+    label: 'settings.agent.mode-workspace',
+    desc: 'settings.agent.mode-workspace.desc',
   },
   {
     value: 'all',
-    label: '全部放行',
-    desc: '所有确认类操作（含 Shell 命令）自动批准，不再弹窗。',
+    label: 'settings.agent.mode-all',
+    desc: 'settings.agent.mode-all.desc',
   },
 ];
 
@@ -47,6 +48,7 @@ function Switch({ on, onToggle, title }: { on: boolean; onToggle: () => void; ti
 }
 
 export default function AgentSettings() {
+  const t = useT();
   const autoMode = useAgentStore((s) => s.autoMode);
   const setAutoMode = useAgentStore((s) => s.setAutoMode);
   const autoCompactTokens = useAgentStore((s) => s.autoCompactTokens);
@@ -54,15 +56,17 @@ export default function AgentSettings() {
   const imageRecognition = useAgentStore((s) => s.imageRecognition);
   const setImageRecognition = useAgentStore((s) => s.setImageRecognition);
 
+  const activeOption = AUTO_MODE_OPTIONS.find((o) => o.value === autoMode);
+
   return (
-    <SettingsSection iconId="agent" title="Agent 行为" desc="控制 Agent 执行任务时的确认策略与能力边界，修改立即生效">
+    <SettingsSection iconId="agent" title={t('settings.agent.agent-behavior')} desc={t('settings.agent.control-the-agent-s-confirmation-policy')}>
       <SettingsRow
-        title="放权模式"
-        desc="控制哪些确认类操作自动批准。路径级放权只覆盖文件读写、编辑等明确落在边界内的操作；Shell 命令仅在「全部放行」时自动批准。未注册工具、提权命令、项目外路径逃逸始终被硬规则拦截。"
+        title={t('settings.agent.autonomy-mode')}
+        desc={t('settings.agent.controls-which-confirmation-requiring-ac')}
         stacked
       >
         <div className="agent-perm-stack">
-          <div className="agent-perm-segments" role="radiogroup" aria-label="放权模式">
+          <div className="agent-perm-segments" role="radiogroup" aria-label={t('settings.agent.autonomy-mode')}>
             {AUTO_MODE_OPTIONS.map((opt) => (
               <button
                 key={opt.value}
@@ -72,19 +76,19 @@ export default function AgentSettings() {
                 className={`agent-perm-segment${autoMode === opt.value ? ' is-active' : ''}`}
                 onClick={() => setAutoMode(opt.value)}
               >
-                {opt.label}
+                {t(opt.label)}
               </button>
             ))}
           </div>
           <p className="agent-perm-hint">
-            {AUTO_MODE_OPTIONS.find((o) => o.value === autoMode)?.desc}
+            {activeOption && t(activeOption.desc)}
           </p>
         </div>
       </SettingsRow>
 
       <SettingsRow
-        title="上下文自动压缩"
-        desc="长对话超过该估算 token 阈值时，Agent 自动把历史压缩成结构化摘要后继续任务（对齐 Zed 的 /compact），避免超出模型上下文上限。设为 0 关闭；修改后新会话生效。"
+        title={t('settings.agent.automatic-context-compaction')}
+        desc={t('settings.agent.when-a-long-conversation-exceeds-this-es')}
       >
         <input
           type="number"
@@ -101,13 +105,13 @@ export default function AgentSettings() {
       </SettingsRow>
 
       <SettingsRow
-        title="图片识别"
-        desc="开启表示你已确认所选模型及网关支持 vision / image_url，并同意将 read_file 读取的项目图片上传至所选模型。图片内容会写入本机 SQLite 会话历史（含 WAL、备份），删除源图片不会删除历史；不支持时会报错，不会静默降级。仅新会话生效；旧会话保持原设置，配置或模型来源不一致时拒绝续聊。支持 PNG、JPEG、WebP。"
+        title={t('settings.agent.image-recognition')}
+        desc={t('settings.agent.enabling-confirms-that-the-selected-mode')}
       >
         <Switch
           on={imageRecognition}
           onToggle={() => setImageRecognition(!imageRecognition)}
-          title={imageRecognition ? '已开启：新会话允许读取图片（需模型支持）' : '已关闭：点击开启'}
+          title={imageRecognition ? t('settings.agent.on-new-sessions-can-read-images-model-su') : t('settings.agent.off-click-to-enable')}
         />
       </SettingsRow>
     </SettingsSection>

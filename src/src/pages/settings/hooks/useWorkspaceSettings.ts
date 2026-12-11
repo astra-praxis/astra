@@ -7,6 +7,7 @@ import { useCallback } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { open } from '@tauri-apps/plugin-dialog';
 import { useSettingsStore } from './useSettings';
+import { tx } from '@/lib/i18n';
 import type { AppSettings } from '../settings.types';
 
 export function useWorkspaceSettings() {
@@ -18,7 +19,7 @@ export function useWorkspaceSettings() {
     const selected = await open({
       directory: true,
       multiple: false,
-      title: '选择工作空间目录',
+      title: tx('settings.workspace.pick-directory'),
     });
     if (!selected) return;
 

@@ -36,6 +36,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useAgentStore } from '@/stores/agent';
 import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { ensureMobileBridge } from '@/stores/mobile';
+import { useT } from '@/lib/i18n';
 import AccountMenu from '@/components/account/AccountMenu';
 import Modal from '@/components/ui/Modal';
 import AgentPage from '@/pages/agent/AgentPage';
@@ -52,15 +53,15 @@ interface HubItem {
 }
 
 const HUB_ITEMS: HubItem[] = [
-  { label: 'Agent 服务', desc: '把 Agent 以本地服务方式暴露给其他客户端', path: '/serve', icon: Server },
-  { label: '手机遥控', desc: '扫码绑定手机，远程操作当前 Agent', path: '/remote', icon: Smartphone },
-  { label: '扩展管理', desc: 'MCP 服务器与运行状态', path: '/market/mcp', icon: Blocks },
-  { label: '技能管理', desc: '用户技能库与技能文档', path: '/market/skills', icon: GraduationCap },
-  { label: '工作空间', desc: '管理项目根目录与项目卡片', path: '/workspace', icon: FolderOpen },
-  { label: '设置', desc: '外观、Agent 行为、记忆与中继', path: '/settings/general', icon: Settings },
-  { label: '模型管理', desc: '本地模型与推理服务', path: '/models', icon: Cpu },
-  { label: 'AI 服务商', desc: 'OpenAI / Anthropic 兼容服务商', path: '/providers', icon: Plug },
-  { label: '工具箱', desc: '下载、网络等辅助工具', path: '/tools', icon: Wrench },
+  { label: 'layout.hub.serve', desc: 'layout.hub.serve.desc', path: '/serve', icon: Server },
+  { label: 'layout.hub.remote', desc: 'layout.hub.remote.desc', path: '/remote', icon: Smartphone },
+  { label: 'layout.hub.extensions', desc: 'layout.hub.extensions.desc', path: '/market/mcp', icon: Blocks },
+  { label: 'layout.hub.skills', desc: 'layout.hub.skills.desc', path: '/market/skills', icon: GraduationCap },
+  { label: 'layout.hub.workspaces', desc: 'layout.hub.workspaces.desc', path: '/workspace', icon: FolderOpen },
+  { label: 'layout.hub.settings', desc: 'layout.hub.settings.desc', path: '/settings/general', icon: Settings },
+  { label: 'layout.hub.models', desc: 'layout.hub.models.desc', path: '/models', icon: Cpu },
+  { label: 'layout.hub.providers', desc: 'layout.hub.providers.desc', path: '/providers', icon: Plug },
+  { label: 'layout.hub.tools', desc: 'layout.hub.tools.desc', path: '/tools', icon: Wrench },
 ];
 
 /** 这些路由从设置侧栏跳转过来，保留设置左栏，只替换右侧内容 */
@@ -78,6 +79,7 @@ const SETTINGS_PANEL_PATHS = [
 export default function AppLayout() {
   const navigate = useNavigate();
   const location = useLocation();
+  const t = useT();
 
   const favorite = useFavoriteStore((s) => s.favorite);
   const loadFavorite = useFavoriteStore((s) => s.load);
@@ -179,8 +181,8 @@ export default function AppLayout() {
               type="button"
               className="titlebar-sidebar-toggle"
               onClick={toggleSidebarCollapsed}
-              title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-              aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+              title={sidebarCollapsed ? t('layout.app.expand-sidebar') : t('layout.app.collapse-sidebar')}
+              aria-label={sidebarCollapsed ? t('layout.app.expand-sidebar') : t('layout.app.collapse-sidebar')}
               aria-expanded={!sidebarCollapsed}
             >
               {sidebarCollapsed ? (
@@ -201,8 +203,8 @@ export default function AppLayout() {
                   if (!explorerOpen) navigate('/agent');
                   toggleExplorer(projectPath);
                 }}
-                title={`${explorerOpen ? '收起' : '展开'}项目文件`}
-                aria-label={explorerOpen ? '收起项目文件' : '展开项目文件'}
+                title={explorerOpen ? t('layout.app.collapse-project-files') : t('layout.app.expand-project-files')}
+                aria-label={explorerOpen ? t('layout.app.collapse-project-files') : t('layout.app.expand-project-files')}
                 aria-pressed={explorerOpen}
               >
                 <FolderTree size={14} strokeWidth={1.9} />
@@ -212,7 +214,7 @@ export default function AppLayout() {
               <button
                 className="titlebar-dev-entry"
                 onClick={() => navigate(`/dev-mode/${encodeURIComponent(favorite.path)}?quick=1`)}
-                title={`开发模式: ${favorite.name}`}
+                title={t('layout.app.dev-mode-name', { name: favorite.name })}
               >
                 <Activity size={14} strokeWidth={1.8} />
                 <span className="dev-entry-name">{favorite.name}</span>
@@ -227,22 +229,22 @@ export default function AppLayout() {
         {sidebarOpen && <div className="mobile-overlay" onClick={() => setSidebarOpen(false)} />}
 
         {/* 汉堡按钮（移动端） */}
-        <button className="hamburger" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label="切换菜单">
+        <button className="hamburger" onClick={() => setSidebarOpen(!sidebarOpen)} aria-label={t('layout.app.toggle-menu')}>
           {sidebarOpen ? <X size={22} strokeWidth={2.5} /> : <MenuIcon />}
         </button>
 
         {/* 全局侧栏：新建对话 + 全部功能 + 搜索 + 会话历史 + 账户 */}
         <aside className={`sidebar${sidebarOpen ? ' open' : ''}${sidebarCollapsed ? ' is-collapsed' : ''}`}>
           <div className="sidebar-head">
-            <button className="sidebar-new" onClick={newChat} title="新建对话">
+            <button className="sidebar-new" onClick={newChat} title={t('layout.app.new-chat')}>
               <Plus size={16} strokeWidth={2.2} />
-              <span className="sidebar-new-label">新建对话</span>
+              <span className="sidebar-new-label">{t('layout.app.new-chat')}</span>
             </button>
             <button
               className="sidebar-hub"
               onClick={() => setHubOpen(true)}
-              title="全部功能"
-              aria-label="全部功能"
+              title={t('layout.app.all-features')}
+              aria-label={t('layout.app.all-features')}
             >
               <LayoutGrid size={16} strokeWidth={1.9} />
             </button>
@@ -250,8 +252,8 @@ export default function AppLayout() {
               <button
                 className="sidebar-toggle"
                 onClick={toggleSidebarCollapsed}
-                title={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
-                aria-label={sidebarCollapsed ? '展开侧栏' : '收起侧栏'}
+                title={sidebarCollapsed ? t('layout.app.expand-sidebar') : t('layout.app.collapse-sidebar')}
+                aria-label={sidebarCollapsed ? t('layout.app.expand-sidebar') : t('layout.app.collapse-sidebar')}
                 aria-expanded={!sidebarCollapsed}
               >
                 {sidebarCollapsed ? (
@@ -272,8 +274,8 @@ export default function AppLayout() {
             <button
               className="sidebar-settings"
               onClick={() => navigate('/settings/general')}
-              title="设置"
-              aria-label="设置"
+              title={t('layout.app.settings')}
+              aria-label={t('layout.app.settings')}
             >
               <Settings size={16} strokeWidth={1.9} />
             </button>
@@ -302,7 +304,7 @@ export default function AppLayout() {
                         onClick={() => navigate('/agent')}
                       >
                         <ArrowLeft size={15} strokeWidth={2} />
-                        返回
+                        {t('layout.app.back')}
                       </button>
                     </div>
                     <div className="page-modal-body">
@@ -310,8 +312,8 @@ export default function AppLayout() {
                         <div className="settings-page">
                           <aside className="settings-sidebar">
                             <div className="sidebar-brand">
-                              <h1>设置</h1>
-                              <p>配置 Astra 的工作方式、模型行为与本地环境</p>
+                              <h1>{t('layout.app.settings')}</h1>
+                              <p>{t('layout.app.configure-how-astra-works-its-model-beha')}</p>
                             </div>
                             <SettingsSidebar active="" />
                           </aside>
@@ -334,7 +336,7 @@ export default function AppLayout() {
       </div>
 
       {/* 全部功能：单页 + 弹框的信息架构入口 */}
-      <Modal open={hubOpen} onClose={() => setHubOpen(false)} title="全部功能" variant="wide">
+      <Modal open={hubOpen} onClose={() => setHubOpen(false)} title={t('layout.app.all-features')} variant="wide">
         <div className="hub-grid">
           {HUB_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -352,8 +354,8 @@ export default function AppLayout() {
                   <Icon size={18} strokeWidth={1.8} />
                 </span>
                 <span className="hub-item__text">
-                  <span className="hub-item__label">{item.label}</span>
-                  <span className="hub-item__desc">{item.desc}</span>
+                  <span className="hub-item__label">{t(item.label)}</span>
+                  <span className="hub-item__desc">{t(item.desc)}</span>
                 </span>
               </button>
             );
@@ -368,10 +370,11 @@ export default function AppLayout() {
 
 /** 顶栏搜索入口：图标 + 文案 + ⌘K（默认收起为图标） */
 function SearchButton({ onClick }: { onClick: () => void }) {
+  const t = useT();
   return (
-    <button type="button" className="titlebar-search" onClick={onClick} title="搜索（⌘K）">
+    <button type="button" className="titlebar-search" onClick={onClick} title={t('layout.app.search-k')}>
       <Search size={14} strokeWidth={2} />
-      <span className="titlebar-search__label">搜索</span>
+      <span className="titlebar-search__label">{t('layout.app.search')}</span>
       <kbd className="titlebar-search__kbd">⌘K</kbd>
     </button>
   );

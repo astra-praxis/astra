@@ -6,6 +6,15 @@ import vm from 'node:vm';
 import ts from 'typescript';
 
 const require = createRequire(import.meta.url);
+// 双语层：直接读语言包，保证测试断言看到的是真实中文文案
+const zhDict = JSON.parse(await readFile(new URL('../locales/zh.json', import.meta.url), 'utf8'));
+const translateZh = (key, vars) => {
+  const tpl = zhDict[key] ?? key;
+  if (!vars) return tpl;
+  return tpl.replace(/\{(\w+)\}/g, (whole, name) =>
+    vars[name] != null ? String(vars[name]) : whole,
+  );
+};
 const source = await readFile(new URL('./agent.ts', import.meta.url), 'utf8');
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
@@ -21,6 +30,12 @@ function load(listen = async () => () => {}, invoke = async () => {}, localStora
       if (id === '@tauri-apps/api/core') return { invoke };
       if (id === '@tauri-apps/api/event') return { listen };
       if (id === '@/stores/workspace') return { useWorkspaceStore: { getState: () => ({ projects: [] }) } };
+      // 双语层：非组件环境取当前语言；测试里回退中文原文
+      if (id === '@/lib/i18n')
+        return {
+          translate: (_lang, key, vars) => translateZh(key, vars),
+          useLangStore: { getState: () => ({ lang: 'zh' }) },
+        };
       throw new Error(id);
     },
   });

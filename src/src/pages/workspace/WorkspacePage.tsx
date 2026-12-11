@@ -9,6 +9,7 @@ import ProjectDetailView from '@/features/home/ProjectDetail';
 import CreateProjectModal from '@/features/home/CreateProjectModal';
 import type { ProjectCard, ProjectDetail as ProjectDetailData } from '@/features/home/types';
 import { reportError, reportInfo } from '@/lib/log';
+import { useT } from '@/lib/i18n';
 import { Folder, Plus, Search } from 'lucide-react';
 import './WorkspacePage.scss';
 
@@ -21,6 +22,7 @@ const EMPTY_DETAIL: ProjectDetailData = {
 };
 
 export default function WorkspacePage() {
+  const t = useT();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -91,31 +93,31 @@ export default function WorkspacePage() {
       setSearchQuery('');
     } catch (e) {
       reportError('workspace', `switch workspace failed: ${path} (${e})`);
-      setError(`切换工作空间失败: ${e}`);
+      setError(t('workspace.page.failed-to-switch-workspace-error', { error: String(e) }));
     }
   }
 
   // ===== 点击卡片打开编辑器 =====
   async function openProject(path: string) {
     if (!editor.command) {
-      setError('请先在「设置」页面配置默认编辑器');
+      setError(t('workspace.page.configure-a-default-editor-in-settings-f'));
       return;
     }
     try {
       await invoke('open_in_editor', { path, editorCommand: editor.command });
     } catch (e) {
-      setError(`打开编辑器失败: ${e}`);
+      setError(t('workspace.page.failed-to-open-editor-error', { error: String(e) }));
     }
   }
 
   function openEditorForPath(path: string) {
     if (!editor.command) {
-      setError('请先在「设置」页面配置默认编辑器');
+      setError(t('workspace.page.configure-a-default-editor-in-settings-f'));
       return;
     }
     invoke('open_in_editor', { path, editorCommand: editor.command }).catch((e) => {
       reportError('workspace', `open_in_editor failed: ${path} via ${editor.command} (${e})`);
-      setError(`打开编辑器失败: ${e}`);
+      setError(t('workspace.page.failed-to-open-editor-error', { error: String(e) }));
     });
   }
 
@@ -137,7 +139,7 @@ export default function WorkspacePage() {
     } catch (e) {
       // 工作空间详情报错排查：横幅报错落盘（含路径与后端错误原文）
       reportError('workspace', `get_project_detail failed: ${projectPath} (${e})`);
-      setError(`加载详情失败: ${e}`);
+      setError(t('workspace.page.failed-to-load-details-error', { error: String(e) }));
     } finally {
       setDetailLoading(false);
     }
@@ -166,11 +168,11 @@ export default function WorkspacePage() {
       {!activePath && !loading && (
         <div className="workspace-page__no-workspace">
           <div className="workspace-page__no-workspace-icon">📂</div>
-          <h3>尚未设置工作空间</h3>
-          <p>前往设置页面选择一个目录作为工作空间</p>
+          <h3>{t('workspace.page.no-workspace-configured')}</h3>
+          <p>{t('workspace.page.go-to-settings-and-choose-a-folder-as-yo')}</p>
           <Link to="/settings" className="workspace-page__settings-btn">
             <Folder size={16} strokeWidth={2.5} />
-            前往设置
+            {t('workspace.page.open-settings')}
           </Link>
         </div>
       )}
@@ -192,8 +194,8 @@ export default function WorkspacePage() {
           <div className="workspace-page__loading-card">
             <div className="workspace-page__spinner-ring" />
             <div className="workspace-page__loading-text">
-              <span className="workspace-page__loading-title">正在扫描工作空间</span>
-              <span className="workspace-page__loading-desc">遍历目录并检查 README.md...</span>
+              <span className="workspace-page__loading-title">{t('workspace.page.scanning-workspace')}</span>
+              <span className="workspace-page__loading-desc">{t('workspace.page.walking-directories-and-checking-readme')}</span>
             </div>
           </div>
         </div>
@@ -222,7 +224,7 @@ export default function WorkspacePage() {
                 <input
                   type="text"
                   className="workspace-page__hero-search-input"
-                  placeholder="搜索项目名称..."
+                  placeholder={t('workspace.page.search-project-names')}
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   autoFocus
@@ -253,10 +255,10 @@ export default function WorkspacePage() {
                   </select>
                 </div>
                 <span className="workspace-page__hero-dot">·</span>
-                <span className="workspace-page__hero-count">{projects.length} 个项目</span>
+                <span className="workspace-page__hero-count">{t('workspace.page.n-projects', { n: projects.length })}</span>
                 <span className="workspace-page__hero-dot">·</span>
                 <Link to="/settings" className="workspace-page__hero-link">
-                  管理工作空间
+                  {t('workspace.page.manage-workspaces')}
                 </Link>
                 <span className="workspace-page__hero-dot">·</span>
                 <button
@@ -264,7 +266,7 @@ export default function WorkspacePage() {
                   onClick={() => setShowCreateModal(true)}
                 >
                   <Plus size={14} strokeWidth={2.5} />
-                  新建项目
+                  {t('workspace.page.new-project')}
                 </button>
               </div>
             </div>
@@ -273,11 +275,11 @@ export default function WorkspacePage() {
             {filteredProjects.length === 0 && projects.length > 0 && (
               <div className="workspace-page__no-results">
                 <span className="workspace-page__no-results-icon">🔍</span>
-                <h3>未找到匹配的项目</h3>
+                <h3>{t('workspace.page.no-matching-projects')}</h3>
                 <p>
-                  尝试使用不同的关键词搜索，或{' '}
+                  {t('workspace.page.try-a-different-keyword-or')}{' '}
                   <button className="workspace-page__link-btn" onClick={() => setSearchQuery('')}>
-                    清除搜索
+                    {t('workspace.page.clear-search')}
                   </button>
                 </p>
               </div>
@@ -306,8 +308,8 @@ export default function WorkspacePage() {
                 <div className="workspace-page__empty-illustration">
                   <span className="workspace-page__empty-icon">📭</span>
                 </div>
-                <h3>这里还没有项目</h3>
-                <p>该目录下没有找到任何子文件夹</p>
+                <h3>{t('workspace.page.no-projects-yet')}</h3>
+                <p>{t('workspace.page.no-subfolders-found-in-this-directory')}</p>
               </div>
             )}
           </>

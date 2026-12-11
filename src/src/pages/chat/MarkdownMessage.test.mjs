@@ -11,6 +11,15 @@ import remarkGfm from 'remark-gfm';
 import rehypeHighlight from 'rehype-highlight';
 
 const require = createRequire(import.meta.url);
+// 双语层：读真实语言包（默认中文），保证断言看到真实文案
+const zhDict = JSON.parse(await readFile(new URL('../../locales/zh.json', import.meta.url), 'utf8'));
+const translateZh = (key, vars) => {
+  const tpl = zhDict[key] ?? key;
+  if (!vars) return tpl;
+  return tpl.replace(/\{(\w+)\}/g, (whole, name) =>
+    vars[name] != null ? String(vars[name]) : whole,
+  );
+};
 async function load(path, overrides = {}) {
   const source = await readFile(new URL(path, import.meta.url), 'utf8');
   const { outputText } = ts.transpileModule(source, {
@@ -38,6 +47,8 @@ const { default: MarkdownMessage } = await load('./MarkdownMessage.tsx', {
   '@tauri-apps/api/event': { listen: () => { throw Error('unexpected subscription in SSR'); } },
   '@tauri-apps/plugin-opener': { openUrl: () => { throw Error('unexpected openUrl'); } },
   '@/lib/openService': { openInBrowser: () => { throw Error('unexpected openUrl'); } },
+  // 双语层：SSR 下取中文文案即可（不依赖 zustand / IPC）
+  '@/lib/i18n': { useT: () => (key, vars) => translateZh(key, vars) },
   '@/stores/linkPreview': { useLinkPreviewStore: { getState: () => { throw Error('unexpected link preview'); } } },
 '@/components/agent/FilePathText': { isAbsoluteFilePath: () => false, openFilePath: () => { throw Error('unexpected file path open'); } },
 });

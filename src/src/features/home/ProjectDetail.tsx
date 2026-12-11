@@ -5,6 +5,7 @@ import { folderColor } from './folder-utils';
 import type { EditorSetting } from '@/stores/workspace';
 import type { ProjectDetail as ProjectDetailData, SubDetail } from './types';
 import NodeModulesPanel from './NodeModulesPanel';
+import { useT } from '@/lib/i18n';
 import {
   Activity,
   Bot,
@@ -35,6 +36,7 @@ export default function ProjectDetailView({
   onOpenAgent,
 }: Props) {
   const navigate = useNavigate();
+  const t = useT();
 
   // 检查项目是否有 casp-portal 子目录（用于显示「开发模式」按钮）
   // 通过 Tauri 命令扫描项目目录，不依赖 sub_items（git 仓库时 sub_items 为空）
@@ -99,7 +101,7 @@ export default function ProjectDetailView({
             onClick={() => onOpenEditor(item.path)}
           >
             <Play size={12} strokeWidth={2.5} />
-            打开
+            {t('home.detail.open')}
           </button>
         </div>
         {item.readme_preview && (
@@ -137,13 +139,13 @@ export default function ProjectDetailView({
       <div className="project-detail__nav">
         <button className="project-detail__back-btn" onClick={onBack}>
           <ChevronLeft size={18} strokeWidth={2.5} />
-          返回
+          {t('home.detail.back')}
         </button>
       </div>
       {loading ? (
         <div className="project-detail__loading">
           <div className="spinner" />
-          <span>加载详情中...</span>
+          <span>{t('home.detail.loading-details')}</span>
         </div>
       ) : (
         <>
@@ -168,20 +170,20 @@ export default function ProjectDetailView({
               onClick={() => onOpenEditor(project.path)}
             >
               <Play size={16} strokeWidth={2.5} />
-              在 {editor.name || '编辑器'} 中打开
+              {t('home.detail.open-in-editor', { editor: editor.name || t('home.detail.editor') })}
             </button>
             <button
               className="project-detail__agent-btn"
               onClick={() => onOpenAgent(project.path)}
-              title="在 Agent 页打开该项目"
+              title={t('home.detail.open-this-project-on-the-agent-page')}
             >
               <Bot size={16} strokeWidth={2} />
-              Agent 打开
+              {t('home.detail.open-in-agent')}
             </button>
             {hasCaspPortal && (
               <button className="project-detail__dev-btn" onClick={gotoDevMode}>
                 <Activity size={16} strokeWidth={2} />
-                开发模式
+                {t('home.detail.dev-mode')}
               </button>
             )}
           </div>
@@ -209,7 +211,7 @@ export default function ProjectDetailView({
             <div className="project-detail__subs">
               <div className="project-detail__section-title">
                 <Folder size={16} strokeWidth={2} />
-                <span>子项目 ({project.sub_items.length})</span>
+                <span>{t('home.detail.sub-projects-n', { n: project.sub_items.length })}</span>
               </div>
               <div className="project-detail__sub-list">
                 {project.sub_items.map((item) => renderSubItem(item))}
@@ -218,7 +220,7 @@ export default function ProjectDetailView({
           ) : (
             <div className="project-detail__no-subs">
               <span className="project-detail__no-subs-icon">📭</span>
-              <p>该项目下没有子目录</p>
+              <p>{t('home.detail.this-project-has-no-subdirectories')}</p>
             </div>
           )}
         </>

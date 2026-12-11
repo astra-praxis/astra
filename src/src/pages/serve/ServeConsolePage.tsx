@@ -11,6 +11,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { Copy, Check, ExternalLink, Play, RefreshCw, Server } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 import './ServeConsolePage.scss';
 
 interface ServeStatus {
@@ -27,6 +28,7 @@ interface ServeStartInfo {
 }
 
 export default function ServeConsolePage({ webMode = false }: { webMode?: boolean }) {
+  const t = useT();
   if (webMode) return <WebConsole />;
   const [status, setStatus] = useState<ServeStatus | null>(null);
   const [info, setInfo] = useState<ServeStartInfo | null>(null);
@@ -95,11 +97,11 @@ export default function ServeConsolePage({ webMode = false }: { webMode?: boolea
     <div className="serve-console">
       <header className="serve-console__head">
         <h2>
-          <Server size={18} /> Agent 服务
+          <Server size={18} /> {t('serve.page.agent-service')}
         </h2>
         <p>
-          Astra Serve 在本机后台托管多个 Entity（Agent），每个 Entity 有独立的对话、任务和记忆。
-          服务独立运行：关闭本窗口或退出 Astra，已在执行的 Entity 不会中断。
+          {t('serve.page.astra-serve-hosts-multiple-entities-agen'
+          )}
         </p>
       </header>
 
@@ -113,9 +115,9 @@ export default function ServeConsolePage({ webMode = false }: { webMode?: boolea
         <div className="serve-console__row">
           <span className={`serve-console__dot${running ? ' is-on' : ''}`} />
           <span className="serve-console__state">
-            {running ? `运行中 · 端口 ${status?.port}` : '未运行'}
+            {running ? t('serve.page.running-port-port', { port: status?.port ?? '—' }) : t('serve.page.not-running')}
           </span>
-          <button type="button" className="serve-console__icon-btn" onClick={() => void refresh()} title="刷新">
+          <button type="button" className="serve-console__icon-btn" onClick={() => void refresh()} title={t('serve.page.refresh')}>
             <RefreshCw size={14} />
           </button>
         </div>
@@ -123,25 +125,27 @@ export default function ServeConsolePage({ webMode = false }: { webMode?: boolea
         <div className="serve-console__actions">
           {!running && (
             <button type="button" className="serve-console__btn primary" disabled={busy} onClick={() => void start()}>
-              <Play size={14} /> {busy ? '启动中…' : '启动服务'}
+              <Play size={14} /> {busy ? t('serve.page.starting') : t('serve.page.start-server')}
             </button>
           )}
           <button type="button" className="serve-console__btn" disabled={!running} onClick={() => void open()}>
-            <ExternalLink size={14} /> 打开控制台
+            <ExternalLink size={14} /> {t('serve.page.open-console')}
           </button>
         </div>
 
         {!running && (
           <div className="serve-console__field">
-            <label htmlFor="serve-bin-path">Serve 程序路径（可选，留空自动查找）</label>
+            <label htmlFor="serve-bin-path">{t('serve.page.serve-binary-path-optional-leave-empty-t')}</label>
             <input
               id="serve-bin-path"
               value={binPath}
-              placeholder="如 /Users/you/workplace/astra-serve/target/debug/astra-serve-host"
+              placeholder={t('serve.page.e-g-path', {
+                path: '/Users/you/workplace/astra-serve/target/debug/astra-serve-host',
+              })}
               onChange={(e) => setBinPath(e.target.value)}
             />
             <p className="serve-console__hint">
-              自动查找顺序：~/.astra/bin/astra-serve-host → 应用数据目录/bin → PATH
+              {t('serve.page.lookup-order-astra-bin-astra-serve-host')}
             </p>
           </div>
         )}
@@ -149,28 +153,29 @@ export default function ServeConsolePage({ webMode = false }: { webMode?: boolea
 
       {info && (
         <section className="serve-console__card">
-          <h3>本次启动信息</h3>
+          <h3>{t('serve.page.startup-details')}</h3>
           <dl className="serve-console__meta">
             <div>
-              <dt>端口</dt>
+              <dt>{t('serve.page.port')}</dt>
               <dd>{info.port}</dd>
             </div>
             <div>
-              <dt>数据目录</dt>
+              <dt>{t('serve.page.data-directory')}</dt>
               <dd>{info.dataDir}</dd>
             </div>
             <div>
-              <dt>访问 token</dt>
+              <dt>{t('serve.page.access-token')}</dt>
               <dd>
                 <code>{info.token}</code>
-                <button type="button" className="serve-console__icon-btn" onClick={() => void copyToken()} title="复制 token">
+                <button type="button" className="serve-console__icon-btn" onClick={() => void copyToken()} title={t('serve.page.copy-token')}>
                   {tokenCopied ? <Check size={13} /> : <Copy size={13} />}
                 </button>
               </dd>
             </div>
           </dl>
           <p className="serve-console__hint">
-            打开控制台后首次会要求输入 token（只需输一次，窗口会记住）。之后 Entity 创建、对话、审批都在控制台窗口里完成。
+            {t('serve.page.the-console-asks-for-the-token-on-first'
+            )}
           </p>
         </section>
       )}
@@ -190,6 +195,7 @@ const WEB_TOKEN_KEY = 'astra-serve-console-token';
 
 /** 宿主控制台：token 解锁（一次，localStorage 记住）+ Entity 列表轮询 */
 function WebConsole() {
+  const tr = useT();
   const port = Number(window.location.port) || 8800;
   const base = `http://127.0.0.1:${port}`;
   const [token, setToken] = useState(() => localStorage.getItem(WEB_TOKEN_KEY) ?? '');
@@ -206,18 +212,23 @@ function WebConsole() {
         if (resp.status === 401) {
           localStorage.removeItem(WEB_TOKEN_KEY);
           setToken('');
-          setError('token 无效，请重新输入');
+          setError(tr('serve.page.invalid-token-please-re-enter'));
           return;
         }
         if (!resp.ok) {
-          setError(`宿主返回 ${resp.status}`);
+          setError(tr('serve.page.host-returned-status', { status: resp.status }));
           return;
         }
         const data = (await resp.json()) as { entities?: WebEntity[] };
         setEntities(Array.isArray(data.entities) ? data.entities : []);
         setError('');
       } catch (e) {
-        setError(`连不上宿主（${base}）：${e instanceof Error ? e.message : String(e)}`);
+        setError(
+          tr('serve.page.cannot-reach-host-base-error', {
+            base,
+            error: e instanceof Error ? e.message : String(e),
+          })
+        );
       }
     },
     [base],
@@ -238,9 +249,9 @@ function WebConsole() {
       <div className="serve-console">
         <header className="serve-console__head">
           <h2>
-            <Server size={18} /> Agent 服务控制台
+            <Server size={18} /> {tr('serve.page.agent-service-console')}
           </h2>
-          <p>首次访问需要输入访问 token（在桌面端「Agent 服务」页可查看/复制）。</p>
+          <p>{tr('serve.page.the-access-token-is-required-on-first-vi')}</p>
         </header>
         {error && (
           <div className="serve-console__error" role="alert">
@@ -249,12 +260,12 @@ function WebConsole() {
         )}
         <section className="serve-console__card">
           <div className="serve-console__field">
-            <label htmlFor="web-console-token">访问 token</label>
+            <label htmlFor="web-console-token">{tr('serve.page.access-token')}</label>
             <input
               id="web-console-token"
               value={tokenInput}
               onChange={(e) => setTokenInput(e.target.value)}
-              placeholder="32 位 hex"
+              placeholder={tr('serve.page.32-character-hex')}
               autoFocus
             />
           </div>
@@ -270,7 +281,7 @@ function WebConsole() {
                 setError('');
               }}
             >
-              <Play size={14} /> 进入控制台
+              <Play size={14} /> {tr('serve.page.open-console-2')}
             </button>
           </div>
         </section>
@@ -282,11 +293,12 @@ function WebConsole() {
     <div className="serve-console">
       <header className="serve-console__head">
         <h2>
-          <Server size={18} /> Agent 服务控制台
+          <Server size={18} /> {tr('serve.page.agent-service-console')}
         </h2>
         <p>
-          宿主运行于端口 {port}。Entity 的对话与任务在桌面端 Agent 页进行
-          （bot 的提问/审批会主动推送过去）；这里展示宿主托管的 Entity 概览。
+          {tr('serve.page.the-host-runs-on-port-port-entity-conver',
+            { port }
+          )}
         </p>
       </header>
       {error && (
@@ -297,18 +309,21 @@ function WebConsole() {
       <section className="serve-console__card">
         <div className="serve-console__row">
           <span className="serve-console__dot is-on" />
-          <span className="serve-console__state">已连接 · 端口 {port}</span>
+          <span className="serve-console__state">{tr('serve.page.connected-port-port', { port })}</span>
           <button
             type="button"
             className="serve-console__icon-btn"
             onClick={() => void load(token)}
-            title="刷新"
+            title={tr('serve.page.refresh')}
           >
             <RefreshCw size={14} />
           </button>
         </div>
         {entities.length === 0 ? (
-          <p className="serve-console__hint">宿主还没有托管任何 Entity。在桌面端对话里让 AI 创建 bot，或用 serve_bot 工具创建。</p>
+          <p className="serve-console__hint">
+            {tr('serve.page.the-host-is-not-hosting-any-entity-yet-a'
+            )}
+          </p>
         ) : (
           <ul className="serve-console__entities">
             {entities.map((e) => (

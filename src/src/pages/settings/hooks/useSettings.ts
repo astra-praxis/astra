@@ -10,6 +10,7 @@
  */
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
+import { useLangStore, tx } from '@/lib/i18n';
 import type {
   AppSettings,
   EditorSetting,
@@ -68,7 +69,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       // 当前编辑器是否为预设（否则视为自定义命令）
       const matched = presetEditors.find((e) => e.command === settings.editor.command);
       const values: SettingsValues = {
-        editorName: matched ? matched.name : settings.editor.name || '自定义',
+        editorName: matched ? matched.name : settings.editor.name || tx('settings.general.custom-editor'),
         editorCommand: settings.editor.command,
         useCustomEditor: !matched,
         scanDepth: settings.scan_depth || 3,
@@ -79,6 +80,8 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         memorySummaryProviderId: settings.memory_summary_provider_id ?? null,
         toolConfigDirs: settings.tool_config_dirs ?? [],
         genConfig: gen,
+        language:
+          settings.language === 'zh' || settings.language === 'en' ? settings.language : 'auto',
       };
 
       set({
@@ -114,16 +117,20 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
     const command = draft.editorCommand.trim();
     if (!command) {
-      set({ saveError: '默认编辑器命令不能为空，请先在「默认编辑器」中选择或填写。' });
+      set({ saveError: tx('settings.save-bar.editor-command-required') });
       return;
     }
 
     set({ saving: true, saveError: '' });
     try {
+      // 先读全量再改字段：settings.json 里还有 models / favorite_dev_mode 等
+      // 不经本页编辑的字段，显式构造载荷会把它们清掉
+      const current = await invoke<AppSettings>('get_settings');
       await invoke('save_settings', {
         settings: {
+          ...current,
           editor: {
-            name: draft.useCustomEditor ? '自定义' : draft.editorName,
+            name: draft.useCustomEditor ? tx('settings.general.custom-editor') : draft.editorName,
             command,
           },
           workspaces,
@@ -134,6 +141,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
           memory_agent_summary: draft.memoryAgentSummary,
           memory_summary_provider_id: draft.memorySummaryProviderId,
           tool_config_dirs: normalizeToolConfigDirs(draft.toolConfigDirs),
+          language: draft.language === 'auto' ? null : draft.language,
         },
       });
       await invoke('generation_set_config', { config: draft.genConfig });
@@ -148,13 +156,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
         saving: false,
         savedFlash: true,
       });
+      // 语言可能变了：同步全局语言 store（Agent 页立即换文案）
+      void useLangStore.getState().reload();
       window.setTimeout(() => {
         if (get().savedFlash) set({ savedFlash: false });
       }, 2000);
     } catch (e) {
       console.error('保存设置失败:', e);
       // 保留草稿，用户可重试或放弃
-      set({ saving: false, saveError: `保存失败：${e}` });
+      set({ saving: false, saveError: tx('settings.save-bar.save-failed', { error: String(e) }) });
     }
   },
 
@@ -185,6 +195,7 @@ export function settingsEqual(a: SettingsValues, b: SettingsValues): boolean {
     a.searchEndpoint.trim() === b.searchEndpoint.trim() &&
     a.memoryAgentSummary === b.memoryAgentSummary &&
     a.memorySummaryProviderId === b.memorySummaryProviderId &&
+    a.language === b.language &&
     a.toolConfigDirs.length === b.toolConfigDirs.length &&
     JSON.stringify(normalizeToolConfigDirs(a.toolConfigDirs)) ===
       JSON.stringify(normalizeToolConfigDirs(b.toolConfigDirs)) &&

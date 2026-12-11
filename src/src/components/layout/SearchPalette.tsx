@@ -10,14 +10,15 @@ import { useNavigate } from 'react-router';
 import { Bot, FolderOpen, MessageSquare, Search, X } from 'lucide-react';
 import { useAgentStore } from '@/stores/agent';
 import { useWorkspaceStore, type ProjectItem, type WorkspaceConfig } from '@/stores/workspace';
+import { useT } from '@/lib/i18n';
 import type { AgentSessionMeta } from '@/pages/agent/AgentHistoryPanel';
 
 type Mode = 'all' | 'history' | 'workspace';
 
 const MODES: { id: Mode; label: string; hint: string }[] = [
-  { id: 'all', label: '全部', hint: '对话 + 空间' },
-  { id: 'history', label: '历史', hint: '对话记录' },
-  { id: 'workspace', label: '工作空间', hint: '当前空间项目' },
+  { id: 'all', label: 'layout.search.mode-all', hint: 'layout.search.mode-all.hint' },
+  { id: 'history', label: 'layout.search.mode-history', hint: 'layout.search.mode-history.hint' },
+  { id: 'workspace', label: 'layout.search.mode-workspace', hint: 'layout.search.mode-workspace.hint' },
 ];
 
 type Result =
@@ -39,6 +40,7 @@ function shortTime(ts: number): string {
 
 export default function SearchPalette({ open, onClose }: { open: boolean; onClose: () => void }) {
   const navigate = useNavigate();
+  const tr = useT();
 
   const sessions = useAgentStore((s) => s.sessions);
   const refreshSessions = useAgentStore((s) => s.refreshSessions);
@@ -157,7 +159,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
         className="sp"
         role="dialog"
         aria-modal="true"
-        aria-label="搜索"
+        aria-label={tr('layout.search.search')}
         onMouseDown={(e) => e.stopPropagation()}
       >
         {/* 大号搜索框 */}
@@ -167,7 +169,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
             ref={inputRef}
             autoFocus
             value={query}
-            placeholder="搜索对话、项目或工作空间…"
+            placeholder={tr('layout.search.search-conversations-projects-or-workspa')}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'ArrowDown') {
@@ -184,7 +186,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
             }}
           />
           {query ? (
-            <button type="button" className="sp__clear" onClick={() => setQuery('')} aria-label="清空">
+            <button type="button" className="sp__clear" onClick={() => setQuery('')} aria-label={tr('layout.search.clear')}>
               <X size={14} strokeWidth={2.2} />
             </button>
           ) : (
@@ -196,7 +198,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
         <div className="sp__results">
           {showHistory && historyHits.length > 0 && (
             <div className="sp__group">
-              <div className="sp__group-name">对话历史</div>
+              <div className="sp__group-name">{tr('layout.search.conversation-history')}</div>
               {historyHits.map((s) => {
                 const i = nextIdx();
                 return (
@@ -210,9 +212,9 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
                   >
                     <span className="sp__row-icon"><MessageSquare size={14} strokeWidth={1.8} /></span>
                     <span className="sp__row-main">
-                      <span className="sp__row-title">{s.title || 'Agent 会话'}</span>
+                      <span className="sp__row-title">{s.title || tr('layout.search.agent-session')}</span>
                       <span className="sp__row-meta">
-                        {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || '纯聊天'}
+                        {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || tr('layout.search.plain-chat')}
                         <span className="sp__dot">·</span>
                         {shortTime(s.updated_at)}
                       </span>
@@ -225,7 +227,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
 
           {showWorkspace && workspaceHits.length > 0 && (
             <div className="sp__group">
-              <div className="sp__group-name">工作空间</div>
+              <div className="sp__group-name">{tr('layout.search.workspaces')}</div>
               {workspaceHits.map((w) => {
                 const i = nextIdx();
                 return (
@@ -242,7 +244,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
                     <span className="sp__row-main">
                       <span className="sp__row-title">
                         {w.name || w.path.split('/').pop()}
-                        {w.path === activePath && <span className="sp__badge">当前</span>}
+                        {w.path === activePath && <span className="sp__badge">{tr('layout.search.current')}</span>}
                       </span>
                       <span className="sp__row-meta">{w.path}</span>
                     </span>
@@ -255,7 +257,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
           {showWorkspace && projectHits.length > 0 && (
             <div className="sp__group">
               <div className="sp__group-name">
-                项目{activeName ? ` · ${activeName}` : ''}
+                {tr('layout.search.projects')}{activeName ? ` · ${activeName}` : ''}
               </div>
               {projectHits.map((p) => {
                 const i = nextIdx();
@@ -283,7 +285,7 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
           {flat.length === 0 && (
             <div className="sp__empty">
               <Search size={20} strokeWidth={1.5} />
-              <p>{q ? '没有匹配结果' : mode === 'workspace' ? '当前工作空间没有项目' : '还没有会话记录'}</p>
+              <p>{q ? tr('layout.search.no-matches') : mode === 'workspace' ? tr('layout.search.no-projects-in-the-current-workspace') : tr('layout.search.no-sessions-yet')}</p>
             </div>
           )}
         </div>
@@ -297,8 +299,8 @@ export default function SearchPalette({ open, onClose }: { open: boolean; onClos
               className={`sp__mode${mode === m.id ? ' is-active' : ''}`}
               onClick={() => setMode(m.id)}
             >
-              <span className="sp__mode-label">{m.label}</span>
-              <span className="sp__mode-hint">{m.hint}</span>
+              <span className="sp__mode-label">{tr(m.label)}</span>
+              <span className="sp__mode-hint">{tr(m.hint)}</span>
             </button>
           ))}
         </div>

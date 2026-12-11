@@ -7,14 +7,16 @@ import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import AgentThemeGrid from '../components/AgentThemeGrid';
 import { useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 
 const themeOptions: { value: 'light' | 'dark' | 'system'; label: string }[] = [
-  { value: 'light', label: '浅色' },
-  { value: 'dark', label: '深色' },
-  { value: 'system', label: '跟随系统' },
+  { value: 'light', label: 'settings.general.theme-light' },
+  { value: 'dark', label: 'settings.general.theme-dark' },
+  { value: 'system', label: 'settings.general.theme-system' },
 ];
 
 export default function GeneralSettings() {
+  const t = useT();
   const currentTheme = useThemeStore((s) => s.mode);
   const setThemeMode = useThemeStore((s) => s.setMode);
 
@@ -22,9 +24,9 @@ export default function GeneralSettings() {
   const update = useSettingsStore((s) => s.update);
 
   return (
-    <SettingsSection iconId="general" title="常规" desc="调整外观和项目扫描的默认行为">
-      <SettingsRow stacked title="外观主题" desc="选择应用的显示模式，切换立即生效">
-        <div className="theme-grid" role="radiogroup" aria-label="外观主题">
+    <SettingsSection iconId="general" title={t('settings.general.general')} desc={t('settings.general.adjust-appearance-and-default-project-sc')}>
+      <SettingsRow stacked title={t('settings.general.appearance-theme')} desc={t('settings.general.choose-the-app-s-display-mode-switches-t')}>
+        <div className="theme-grid" role="radiogroup" aria-label={t('settings.general.appearance-theme')}>
           {themeOptions.map((opt) => (
             <button
               key={opt.value}
@@ -45,7 +47,7 @@ export default function GeneralSettings() {
                 </span>
               </span>
               <span className="theme-meta">
-                <span className="theme-name">{opt.label}</span>
+                <span className="theme-name">{t(opt.label)}</span>
                 {currentTheme === opt.value && <Check size={15} strokeWidth={2.5} className="theme-check" />}
               </span>
             </button>
@@ -54,16 +56,33 @@ export default function GeneralSettings() {
       </SettingsRow>
 
       <SettingsRow
+        title={t('settings.general.language')}
+        desc={t('settings.general.language-for-the-ui-and-runtime-text-aut')}
+      >
+        <select
+          value={draft?.language ?? 'auto'}
+          className="agent-perm-input agent-perm-input--select"
+          onChange={(e) =>
+            update({ language: e.target.value as 'auto' | 'zh' | 'en' })
+          }
+        >
+          <option value="auto">{t('settings.general.auto-follow-system')}</option>
+          <option value="zh">{t('settings.general.chinese')}</option>
+          <option value="en">English</option>
+        </select>
+      </SettingsRow>
+
+      <SettingsRow
         stacked
-        title="Agent 对话主题"
-        desc="仅作用于 Agent 对话页（不影响其他页面），切换立即生效"
+        title={t('settings.general.agent-chat-theme')}
+        desc={t('settings.general.applies-to-the-agent-chat-page-only-othe')}
       >
         <AgentThemeGrid />
       </SettingsRow>
 
       <SettingsRow
-        title="项目扫描深度"
-        desc="点击项目卡片查看详情时，递归遍历子目录的最大层级（1–5，默认 3）"
+        title={t('settings.general.project-scan-depth')}
+        desc={t('settings.general.maximum-recursion-depth-when-scanning-su')}
       >
         <input
           type="number"

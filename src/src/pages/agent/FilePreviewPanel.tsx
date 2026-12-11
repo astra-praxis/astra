@@ -14,6 +14,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { openWithDefaultApp } from '@/lib/openService';
+import { useT } from '@/lib/i18n';
 import {
   AppWindow,
   FileCode,
@@ -65,6 +66,7 @@ function kindIcon(kind: PreviewPayload['kind']) {
 }
 
 export default function FilePreviewPanel() {
+  const t = useT();
   const path = useFilePreviewStore((s) => s.path);
   const version = useFilePreviewStore((s) => s.version);
   const width = useFilePreviewStore((s) => s.width);
@@ -84,8 +86,8 @@ export default function FilePreviewPanel() {
   const [openError, setOpenError] = useState<string | null>(null);
   const handleOpenWithDefaultApp = useCallback(() => {
     setOpenError(null);
-    openWithDefaultApp(path).catch((e) => setOpenError(`默认应用打开失败：${String(e)}`));
-  }, [path]);
+    openWithDefaultApp(path).catch((e) => setOpenError(t('agent.file-preview.failed-to-open-with-the-default-app-erro', { error: String(e) })));
+  }, [path, t]);
 
   // 路径 / 刷新变化时重读文件（cancelled 守卫防乱序覆盖）
   useEffect(() => {
@@ -136,8 +138,8 @@ export default function FilePreviewPanel() {
         className="file-preview__resizer"
         role="separator"
         aria-orientation="vertical"
-        aria-label="拖动调整预览面板宽度"
-        title="拖动调整宽度 · 双击重置"
+        aria-label={t('agent.file-preview.drag-to-resize-the-preview-panel')}
+        title={t('agent.file-preview.drag-to-resize-double-click-to-reset')}
         onPointerDown={resizeRef.onDown}
         onPointerMove={resizeRef.onMove}
         onPointerUp={resizeRef.onUp}
@@ -154,18 +156,18 @@ export default function FilePreviewPanel() {
           ) : null}
         </div>
         <div className="file-preview__btns">
-          <button type="button" onClick={reload} title="刷新" aria-label="刷新">
+          <button type="button" onClick={reload} title={t('agent.file-preview.refresh')} aria-label={t('agent.file-preview.refresh')}>
             <RotateCw size={13} strokeWidth={2} />
           </button>
           <button
             type="button"
             onClick={handleOpenWithDefaultApp}
-            title="使用默认应用打开"
-            aria-label="使用默认应用打开"
+            title={t('agent.file-preview.open-with-default-app')}
+            aria-label={t('agent.file-preview.open-with-default-app')}
           >
             <AppWindow size={13} strokeWidth={2} />
           </button>
-          <button type="button" onClick={close} title="关闭预览" aria-label="关闭预览">
+          <button type="button" onClick={close} title={t('agent.file-preview.close-preview')} aria-label={t('agent.file-preview.close-preview')}>
             <X size={14} strokeWidth={2} />
           </button>
         </div>
@@ -174,23 +176,23 @@ export default function FilePreviewPanel() {
       {openError ? (
         <div className="file-preview__hint" role="alert">
           <span>{openError}</span>
-          <button type="button" onClick={() => setOpenError(null)} aria-label="关闭提示">
+          <button type="button" onClick={() => setOpenError(null)} aria-label={t('agent.file-preview.dismiss')}>
             <X size={11} strokeWidth={2} />
           </button>
         </div>
       ) : null}
 
       <div className="file-preview__body">
-        {state.loading ? <div className="file-preview__loading">加载中…</div> : null}
+        {state.loading ? <div className="file-preview__loading">{t('agent.file-preview.loading')}</div> : null}
 
         {!state.loading && state.error ? (
           <div className="file-preview__fallback">
             <TriangleAlert size={22} strokeWidth={1.8} />
-            <b>无法内嵌预览</b>
+            <b>{t('agent.file-preview.cannot-preview-inline')}</b>
             <span>{state.error}</span>
             <button type="button" onClick={handleOpenWithDefaultApp}>
               <AppWindow size={13} strokeWidth={2} />
-              使用默认应用打开
+              {t('agent.file-preview.open-with-default-app')}
             </button>
           </div>
         ) : null}
@@ -229,20 +231,20 @@ export default function FilePreviewPanel() {
               pdfUrl ? (
                 <iframe className="file-preview__frame" src={pdfUrl} title={name} />
               ) : (
-                <div className="file-preview__loading">加载中…</div>
+                <div className="file-preview__loading">{t('agent.file-preview.loading')}</div>
               )
             ) : null}
 
             {payload.kind === 'unsupported' ? (
               <div className="file-preview__fallback">
                 <TriangleAlert size={22} strokeWidth={1.8} />
-                <b>暂不支持内嵌预览</b>
+                <b>{t('agent.file-preview.inline-preview-not-supported')}</b>
                 <span>
-                  该文件类型（{payload.mime}）无法在应用内直接展示
+                  {t('agent.file-preview.this-file-type-mime-cannot-be-displayed', { mime: payload.mime })}
                 </span>
                 <button type="button" onClick={handleOpenWithDefaultApp}>
                   <AppWindow size={13} strokeWidth={2} />
-                  使用默认应用打开
+                  {t('agent.file-preview.open-with-default-app')}
                 </button>
               </div>
             ) : null}
@@ -253,10 +255,10 @@ export default function FilePreviewPanel() {
       {/* PDF 内嵌失败兜底：iframe 被拦截时给用户明确出路 */}
       {payload?.kind === 'pdf' && pdfUrl ? (
         <div className="file-preview__hint">
-          <span>PDF 显示异常？</span>
+          <span>{t('agent.file-preview.pdf-not-displaying-correctly')}</span>
           <button type="button" onClick={handleOpenWithDefaultApp}>
             <AppWindow size={11} strokeWidth={2} />
-            使用默认应用打开
+            {t('agent.file-preview.open-with-default-app')}
           </button>
         </div>
       ) : null}

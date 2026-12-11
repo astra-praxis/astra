@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNmStore, nmCache, type NodeModulesInfo } from '@/stores/nm';
 import { formatBytes } from '@/lib/format';
 import Modal from '@/components/ui/Modal';
+import { useT } from '@/lib/i18n';
 import { Activity, Play, RefreshCw, Trash2 } from 'lucide-react';
 import './NodeModulesPanel.scss';
 
@@ -17,6 +18,7 @@ export default function NodeModulesPanel({
   editorName,
   onOpenEditor,
 }: Props) {
+  const t = useT();
   const scanning = useNmStore((s) => s.scanning);
   const cleaning = useNmStore((s) => s.cleaning);
   const progress = useNmStore((s) => s.progress);
@@ -93,7 +95,7 @@ export default function NodeModulesPanel({
         <div className="nm-panel__section-header">
           <div className="nm-panel__section-title">
             <Activity size={16} strokeWidth={2} />
-            <span>node_modules 清理</span>
+            <span>{t('home.node-modules.node-modules-cleanup')}</span>
           </div>
           <button
             className="nm-panel__scan-btn"
@@ -103,12 +105,12 @@ export default function NodeModulesPanel({
             {scanning ? (
               <>
                 <span className="nm-panel__btn-spinner" />
-                扫描中...
+                {t('home.node-modules.scanning')}
               </>
             ) : (
               <>
                 <RefreshCw size={14} strokeWidth={2} />
-                {nodeModulesScannedPath === projectPath ? '重新扫描' : '扫描 node_modules'}
+                {nodeModulesScannedPath === projectPath ? t('home.node-modules.rescan') : t('home.node-modules.scan-node-modules')}
               </>
             )}
           </button>
@@ -130,17 +132,17 @@ export default function NodeModulesPanel({
             {nodeModulesList.length === 0 ? (
               <div className="nm-panel__empty">
                 <span>📦</span>
-                <span>此项目中未找到 node_modules 文件夹</span>
+                <span>{t('home.node-modules.no-node-modules-folders-found-in-this-pr')}</span>
               </div>
             ) : (
               <>
                 <div className="nm-panel__summary">
                   <span className="nm-panel__stat">
-                    <strong>{nmProjectCount}</strong> 个项目下共{' '}
-                    <strong>{nodeModulesList.length}</strong> 个 node_modules
+                    <strong>{nmProjectCount}</strong> {t('home.node-modules.projects')}{' '}
+                    <strong>{nodeModulesList.length}</strong> {t('home.node-modules.node-modules')}
                   </span>
                   <span className="nm-panel__stat">
-                    总计 <strong>{formatBytes(totalNodeModulesSize)}</strong>
+                    {t('home.node-modules.total')} <strong>{formatBytes(totalNodeModulesSize)}</strong>
                   </span>
                   <button
                     className="nm-panel__clean-btn"
@@ -150,12 +152,12 @@ export default function NodeModulesPanel({
                     {cleaning ? (
                       <>
                         <span className="nm-panel__btn-spinner" />
-                        清理中...
+                        {t('home.node-modules.cleaning')}
                       </>
                     ) : (
                       <>
                         <Trash2 size={13} strokeWidth={2} />
-                        一键清理全部
+                        {t('home.node-modules.clean-all')}
                       </>
                     )}
                   </button>
@@ -172,8 +174,8 @@ export default function NodeModulesPanel({
                           <button
                             className="nm-panel__item-open-btn"
                             onClick={() => onOpenEditor(nmItem.project_path)}
-                            title={`在 ${editorName || '编辑器'} 中打开`}
-                            aria-label="在编辑器中打开"
+                            title={t('home.node-modules.open-in-editor', { editor: editorName || t('home.node-modules.editor') })}
+                            aria-label={t('home.node-modules.open-in-editor-2')}
                           >
                             <Play size={13} strokeWidth={2} />
                           </button>
@@ -183,7 +185,7 @@ export default function NodeModulesPanel({
                       <button
                         className="nm-panel__item-delete-btn"
                         onClick={() => setDeletingPath(nmItem.path)}
-                        title="删除此 node_modules"
+                        title={t('home.node-modules.delete-this-node-modules')}
                       >
                         <Trash2 size={12} strokeWidth={2} />
                       </button>
@@ -199,7 +201,7 @@ export default function NodeModulesPanel({
       {deletingPath && (
         <Modal
           open
-          title="确认删除"
+          title={t('home.node-modules.delete')}
           variant="confirm"
           onClose={() => setDeletingPath(null)}
           closeOnOverlay={false}
@@ -212,16 +214,16 @@ export default function NodeModulesPanel({
               {cleaning ? (
                 <>
                   <span className="nm-panel__btn-spinner" />
-                  删除中...
+                  {t('home.node-modules.deleting')}
                 </>
               ) : (
-                '确认删除'
+                t('home.node-modules.delete')
               )}
             </button>
           }
         >
           <div className="nm-panel__confirm-body">
-            <p>确定要删除以下 node_modules 吗？</p>
+            <p>{t('home.node-modules.delete-the-following-node-modules')}</p>
             <p className="nm-panel__confirm-path">{deletingPath.replace(projectPath, '.')}</p>
           </div>
         </Modal>

@@ -16,8 +16,16 @@ import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { useWorkspaceStore } from '@/stores/workspace';
+import { translate, useLangStore } from '@/lib/i18n';
 import type { AgentSessionMeta } from '@/pages/agent/AgentHistoryPanel';
 import type { Artifact } from '@/components/agent/ArtifactList';
+
+/**
+ * store 不在组件里，拿不到 useT hook；直接读当前语言做翻译。
+ * 只用于会展示到界面上的错误前缀（会话 / 运行状态类）。
+ */
+const tr = (key: string, vars?: Record<string, string | number>) =>
+  translate(useLangStore.getState().lang, key, vars);
 
 // ===== 事件模型（与 agent-core Envelope 对齐，type 标签 snake_case） =====
 
@@ -465,7 +473,7 @@ function applyEnvelopeInner(prev: Entry[], env: AgentEnvelope): Entry[] {
     case 'tool_call_failed':
       return prev.map((e) => {
         if (e.kind !== 'tool' || e.callId !== env.tool_call_id) return e;
-        const denied = env.error?.includes('拒绝') ?? false;
+        const denied = /拒绝|denied/i.test(env.error ?? '');
         return { ...e, status: denied ? ('denied' as const) : ('failed' as const), result: env.error };
       });
     case 'permission_requested': {
@@ -536,7 +544,7 @@ function applyEnvelopeInner(prev: Entry[], env: AgentEnvelope): Entry[] {
       return withCard;
     }
     case 'compaction_completed':
-      return [...prev, withId({ kind: 'notice' as const, text: '上下文已压缩' })];
+      return [...prev, withId({ kind: 'notice' as const, text: tr('agent.store.context-compacted') })];
     default:
       return prev;
   }
@@ -572,20 +580,40 @@ export interface ServeBotEventPayload {
 
 /** 把 Serve bot 事件格式化成会话里的通知文本 */
 export function formatBotEvent(ev: ServeBotEventPayload): string {
-  const bot = `「${ev.entity_name}」`;
+  const bot = ev.entity_name;
   switch (ev.kind) {
     case 'question': {
-      const opts = ev.options && ev.options.length > 0 ? `\n选项：${ev.options.join(' / ')}` : '';
-      return `${bot} 在等你回答：${ev.question ?? ''}${opts}\n（在对话框里说「回答 XX bot：…」，我会用 serve_bot_chat 转达）`;
+      const opts =
+        ev.options && ev.options.length > 0
+          ? tr('agent.store.bot-options', { list: ev.options.join(' / ') })
+          : '';
+      return tr('agent.store.bot-question', {
+        bot,
+        question: ev.question ?? '',
+        opts,
+      });
     }
     case 'permission':
-      return `${bot} 在等权限审批：${ev.tool_name ?? ''}（${ev.summary ?? ''}）\n（可以说「同意 XX bot 的审批」或「拒绝」，我会用 serve_bot_chat 处理）`;
+      return tr('agent.store.bot-permission', {
+        bot,
+        tool: ev.tool_name ?? '',
+        summary: ev.summary ?? '',
+      });
     case 'task_finished':
-      return `${bot} 的任务${ev.ok ? '已完成' : `已结束（${ev.status ?? ''}）`}：${ev.goal ?? ''}\n（说「看看 XX bot 的任务报告」可查看详情）`;
+      return tr('agent.store.bot-task-finished', {
+        bot,
+        state: ev.ok
+          ? tr('agent.store.bot-task-done')
+          : tr('agent.store.bot-task-ended', { status: ev.status ?? '' }),
+        goal: ev.goal ?? '',
+      });
     case 'runtime_failed':
-      return `${bot} 的 Runtime 异常退出${ev.detail ? `：${ev.detail}` : ''}\n（说「启动 XX bot」可重新拉起）`;
+      return tr('agent.store.bot-runtime-failed', {
+        bot,
+        detail: ev.detail ? tr('agent.store.bot-runtime-detail', { detail: ev.detail }) : '',
+      });
     default:
-      return `${bot} 有新动态`;
+      return tr('agent.store.bot-update', { bot });
   }
 }
 
@@ -901,7 +929,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       // 提交失败必须可见：否则工具挂起等回答，用户看到的是「永远在分析」
       console.error('回答提交失败', e);
       set((s) => s.sessionId !== sessionId || s.activeRunId !== runId || !s.running || s.settling ? s : ({
-        error: `回答提交失败：${String(e)}`,
+        error: tr('agent.store.answer-submit-failed', { error: String(e) }),
         entries: s.entries.map((en) =>
           en.kind === 'question' && en.questionId === questionId
             ? { ...en, answer: undefined, declined: undefined }
@@ -939,7 +967,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       set({ sessionBusy: false });
       get().startNewChat();
     } catch (error) {
-      get().setError(`新对话失败：${String(error)}`);
+      get().setError(tr('agent.store.failed-to-start-a-new-chat-error', { error: String(error) }));
     } finally {
       set({ sessionBusy: false });
     }
@@ -966,7 +994,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       set({ sessionBusy: false });
       if (get().sessionId === id) get().startNewChat();
     } catch (error) {
-      get().setError(`删除会话失败：${String(error)}`);
+      get().setError(tr('agent.store.failed-to-delete-session-error', { error: String(error) }));
     } finally {
       set({ sessionBusy: false });
     }
@@ -977,7 +1005,11 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       await invoke('agent_archive_session', { id, archived });
       await get().refreshSessions();
     } catch (error) {
-      get().setError(archived ? `归档失败：${String(error)}` : `取消归档失败：${String(error)}`);
+      get().setError(
+        archived
+          ? tr('agent.store.failed-to-archive-error', { error: String(error) })
+          : tr('agent.store.failed-to-unarchive-error', { error: String(error) }),
+      );
     }
   },
   loadSession: (s) =>
@@ -1004,7 +1036,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     const projectPath = snapshot ? snapshot.projectPath : get().projectPath;
     if (entries.length === 0) return;
     const firstUser = entries.find((e): e is Extract<Entry, { kind: 'user' }> => e.kind === 'user');
-    const title = firstUser ? firstUser.text.slice(0, 30) : 'Agent 会话';
+    const title = firstUser ? firstUser.text.slice(0, 30) : tr('agent.store.session-title');
     const projectName =
       useWorkspaceStore.getState().projects.find((p) => p.path === projectPath)?.name ?? '';
     try {
@@ -1017,7 +1049,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
       });
       await get().refreshSessions();
     } catch (e) {
-      get().setError(`保存页面历史失败：${String(e)}`);
+      get().setError(tr('agent.store.failed-to-save-page-history-error', { error: String(e) }));
       throw e;
     }
   },
@@ -1063,7 +1095,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     }
     const swap = swapToSession(st, id);
     if (swap) set(swap);
-    else set({ error: '会话不存在' });
+    else set({ error: tr('agent.store.session-not-found') });
   },
 
   activateSession: (meta) => {
@@ -1075,7 +1107,7 @@ export const useAgentStore = create<AgentState>((set, get) => ({
     }
     const swap = swapToSession(st, meta.id, meta);
     if (swap) set(swap);
-    else set({ error: '会话不存在' });
+    else set({ error: tr('agent.store.session-not-found') });
   },
 
   closeTab: (id) => {
@@ -1181,7 +1213,7 @@ function recordRecentProject(v: string): void {
 }
 
 function persistenceMessage(error?: string | null): string {
-  return error ? `模型上下文保存失败：${error}。未保存的上下文仍在内存中，请勿退出应用；后续运行可重试保存。` : '';
+  return error ? tr('agent.store.context-save-failed', { error }) : '';
 }
 
 // ===== 多会话模块级 helpers（函数声明提升，供 store 动作与事件层调用）=====
@@ -1301,7 +1333,7 @@ async function saveSessionSnapshot(id: string, snap: { entries: Entry[]; project
   if (snap.entries.length === 0) return;
   try {
     const firstUser = snap.entries.find((e): e is Extract<Entry, { kind: 'user' }> => e.kind === 'user');
-    const title = firstUser ? firstUser.text.slice(0, 30) : 'Agent 会话';
+    const title = firstUser ? firstUser.text.slice(0, 30) : tr('agent.store.session-title');
     const projectName =
       useWorkspaceStore.getState().projects.find((p) => p.path === snap.projectPath)?.name ?? '';
     await invoke('save_agent_session', {
@@ -1313,7 +1345,7 @@ async function saveSessionSnapshot(id: string, snap: { entries: Entry[]; project
     });
     await useAgentStore.getState().refreshSessions();
   } catch (e) {
-    useAgentStore.getState().setError(`保存会话失败：${String(e)}`);
+    useAgentStore.getState().setError(tr('agent.store.failed-to-save-session-error', { error: String(e) }));
   }
 }
 
@@ -1472,7 +1504,7 @@ export async function refreshAgentStatus(): Promise<void> {
     }
   } catch (error) {
     if (request === statusRequest && revision === lifecycleRevision) {
-      useAgentStore.getState().setError(`恢复运行状态失败：${String(error)}`);
+      useAgentStore.getState().setError(tr('agent.store.failed-to-restore-run-state-error', { error: String(error) }));
     }
   }
 }
@@ -1502,7 +1534,7 @@ export function ensureAgentListeners(): Promise<void> {
             armSettleWatchdog(e.payload.session_id);
             useAgentStore.setState({
               ...next,
-              runError: e.payload.type === 'run_failed' ? (e.payload.error ?? '运行失败') : null,
+              runError: e.payload.type === 'run_failed' ? (e.payload.error ?? tr('agent.store.run-failed')) : null,
               runRetryable: e.payload.type === 'run_failed' ? e.payload.retryable : undefined,
               running: true,
               settling: true,
@@ -1526,7 +1558,7 @@ export function ensureAgentListeners(): Promise<void> {
               ? {
                   ...p,
                   ...next,
-                  runError: e.payload.type === 'run_failed' ? (e.payload.error ?? '运行失败') : null,
+                  runError: e.payload.type === 'run_failed' ? (e.payload.error ?? tr('agent.store.run-failed')) : null,
                   runRetryable: e.payload.type === 'run_failed' ? e.payload.retryable : undefined,
                   running: true,
                   settling: true,
@@ -1555,7 +1587,7 @@ export function ensureAgentListeners(): Promise<void> {
           try { result.value(); } catch (error) { errors.push(error); }
         }
       }
-      throw new AggregateError(errors, 'Agent 事件监听注册失败');
+      throw new AggregateError(errors, tr('agent.store.agent-listen-failed'));
     }
     ready = true;
   })().catch((error: unknown) => {

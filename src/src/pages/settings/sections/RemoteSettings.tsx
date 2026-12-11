@@ -11,12 +11,13 @@ import {
 import { invoke } from '@tauri-apps/api/core';
 import { useMobileBridgeStore, type BridgeKeyView, type CreatedKey } from '@/stores/mobile';
 import type { AgentSessionMeta } from '@/pages/agent/AgentHistoryPanel';
+import { useT } from '@/lib/i18n';
 import '../../remote/RemotePage.scss';
 
 const EXPIRY_OPTIONS = [
-  { days: null, label: '永久有效' },
-  { days: 7, label: '7 天' },
-  { days: 30, label: '30 天' },
+  { days: null, label: 'settings.remote.expiry-never' },
+  { days: 7, label: 'settings.remote.expiry-7d' },
+  { days: 30, label: 'settings.remote.expiry-30d' },
 ] as const;
 
 function formatTime(ms: number | null): string {
@@ -27,6 +28,7 @@ function formatTime(ms: number | null): string {
 }
 
 export default function RemoteSettings() {
+  const t = useT();
   const info = useMobileBridgeStore((s) => s.info);
   const keys = useMobileBridgeStore((s) => s.keys);
   const keysLoading = useMobileBridgeStore((s) => s.keysLoading);
@@ -107,7 +109,7 @@ export default function RemoteSettings() {
   const submitCreate = useCallback(async () => {
     setFormError('');
     if (!keyName.trim()) {
-      setFormError('请填写设备名称，例如「我的 iPhone」');
+      setFormError(t('settings.remote.please-enter-a-device-name-e-g-my-iphone'));
       return;
     }
     setCreating(true);
@@ -126,10 +128,10 @@ export default function RemoteSettings() {
     } finally {
       setCreating(false);
     }
-  }, [keyName, scopeSessionId, expiresDays, createKey]);
+  }, [keyName, scopeSessionId, expiresDays, createKey, t]);
 
   const submitRevoke = useCallback(async (k: BridgeKeyView) => {
-    if (!window.confirm(`撤销「${k.name}」？该设备的绑定会立即失效并断开连接。`)) return;
+    if (!window.confirm(t('settings.remote.revoke-name-this-device-s-binding-is-inv', { name: k.name }))) return;
     setRevokingId(k.id);
     try {
       await revokeKey(k.id);
@@ -138,10 +140,10 @@ export default function RemoteSettings() {
     } finally {
       setRevokingId('');
     }
-  }, [revokeKey]);
+  }, [revokeKey, t]);
 
   const submitDelete = useCallback(async (k: BridgeKeyView) => {
-    if (!window.confirm(`删除已撤销的「${k.name}」？仅清理记录，不影响任何在用设备。`)) return;
+    if (!window.confirm(t('settings.remote.delete-revoked-name-this-only-removes-th', { name: k.name }))) return;
     setDeletingId(k.id);
     try {
       await deleteKey(k.id);
@@ -150,7 +152,7 @@ export default function RemoteSettings() {
     } finally {
       setDeletingId('');
     }
-  }, [deleteKey]);
+  }, [deleteKey, t]);
 
   const activeKeys = useMemo(() => keys.filter((k) => !k.revoked_at), [keys]);
   const revokedKeys = useMemo(() => keys.filter((k) => k.revoked_at), [keys]);
@@ -166,8 +168,8 @@ export default function RemoteSettings() {
       <section className="remote-page__card remote-page__relay">
         <div className="remote-page__keys-head">
           <h3>
-            <Globe size={15} /> 公网中继
-            {info?.relay && <span className="remote-page__relay-badge">已开启</span>}
+            <Globe size={15} /> {t('settings.remote.public-relay')}
+            {info?.relay && <span className="remote-page__relay-badge">{t('settings.remote.on')}</span>}
           </h3>
           {info?.relay && (
             <button
@@ -177,33 +179,31 @@ export default function RemoteSettings() {
               onClick={() => void relayStop()}
             >
               <Square size={12} strokeWidth={3} />
-              {relayStopping ? '停止中…' : '停止中继'}
+              {relayStopping ? t('settings.remote.stopping') : t('settings.remote.stop-relay')}
             </button>
           )}
         </div>
         <p className="remote-page__hint remote-page__keys-intro">
-          局域网直连不可用（手机不在同一网络）时，可在一台公网/可达服务器上部署
-          astra-relay（见仓库 relay/README.md），桌面端会主动连出，手机从任何网络
-          经中继接入。开启后遥控页的二维码与设备密钥自动切换为中继入口。
+          {t('settings.remote.when-a-direct-lan-connection-is-unavaila')}
         </p>
         {info?.relay ? (
           <p className="remote-page__hint">
-            中继入口：{info.relay.tls ? 'https' : 'http'}://{info.relay.host}:{info.relay.data_port}
-            （数据端口随令牌固定，重连不变）。手机照常扫码即可，流量经服务器转发但端到端凭证验证不变。
+            {t('settings.remote.relay-endpoint')}{info.relay.tls ? 'https' : 'http'}://{info.relay.host}:{info.relay.data_port}
+            {t('settings.remote.the-data-port-is-fixed-per-token-and-unc')}
           </p>
         ) : (
           <div className="remote-page__key-form remote-page__relay-form">
             <input
               type="text"
               className="remote-page__key-input remote-page__relay-host"
-              placeholder="服务器地址，如 relay.example.com"
+              placeholder={t('settings.remote.server-address-e-g-relay-example-com')}
               value={relayHost}
               onChange={(e) => setRelayHost(e.target.value)}
             />
             <input
               type="number"
               className="remote-page__key-input remote-page__relay-port"
-              placeholder="控制端口"
+              placeholder={t('settings.remote.control-port')}
               value={relayPort}
               min={1}
               max={65535}
@@ -212,7 +212,7 @@ export default function RemoteSettings() {
             <input
               type="password"
               className="remote-page__key-input remote-page__relay-token"
-              placeholder="接入令牌（≥32 字符，openssl rand -hex 24）"
+              placeholder={t('settings.remote.access-token-32-chars-openssl-rand-hex-2')}
               value={relayToken}
               autoComplete="off"
               onChange={(e) => setRelayToken(e.target.value)}
@@ -223,7 +223,7 @@ export default function RemoteSettings() {
                 checked={relayTls}
                 onChange={(e) => setRelayTls(e.target.checked)}
               />
-              TLS（服务器已前置 TLS 终止，入口用 https://）
+              {t('settings.remote.tls-server-already-has-tls-termination-e')}
             </label>
             <button
               type="button"
@@ -232,7 +232,7 @@ export default function RemoteSettings() {
               onClick={submitRelayStart}
             >
               <Play size={14} />
-              {relayStarting ? '连接中…' : '开启中继'}
+              {relayStarting ? t('settings.remote.connecting') : t('settings.remote.start-relay')}
             </button>
           </div>
         )}
@@ -244,26 +244,25 @@ export default function RemoteSettings() {
       {/* ===== 持久设备 key ===== */}
       <section className="remote-page__card remote-page__keys">
         <div className="remote-page__keys-head">
-          <h3><KeyRound size={15} /> 设备密钥</h3>
+          <h3><KeyRound size={15} /> {t('settings.remote.device-keys')}</h3>
           <button
             type="button"
             className="remote-page__icon-btn"
             onClick={() => void refreshKeys()}
-            title="刷新列表"
+            title={t('settings.remote.refresh-list')}
           >
             <RefreshCw size={14} />
           </button>
         </div>
         <p className="remote-page__hint remote-page__keys-intro">
-          类似 API key：secret 只在创建时的二维码里出现一次，桌面端只存指纹；
-          丢失即撤销重建。可限定只授权一个会话，也可随时手动撤销。
+          {t('settings.remote.like-an-api-key-the-secret-appears-only')}
         </p>
 
         <div className="remote-page__key-form">
           <input
             type="text"
             className="remote-page__key-input"
-            placeholder="设备名称，如「我的 iPhone」"
+            placeholder={t('settings.remote.device-name-e-g-my-iphone')}
             value={keyName}
             maxLength={30}
             onChange={(e) => setKeyName(e.target.value)}
@@ -272,12 +271,12 @@ export default function RemoteSettings() {
             className="remote-page__key-select"
             value={scopeSessionId}
             onChange={(e) => setScopeSessionId(e.target.value)}
-            title="授权范围"
+            title={t('settings.remote.authorization-scope')}
           >
-            <option value="">全部会话</option>
+            <option value="">{t('settings.remote.all-sessions')}</option>
             {sessions.map((s) => (
               <option key={s.id} value={s.id}>
-                仅「{s.title || '未命名会话'}」
+                {t('settings.remote.only-title', { title: s.title || t('settings.remote.untitled-session') })}
               </option>
             ))}
           </select>
@@ -285,11 +284,11 @@ export default function RemoteSettings() {
             className="remote-page__key-select remote-page__key-select--expiry"
             value={expiresDays === null ? 'never' : String(expiresDays)}
             onChange={(e) => setExpiresDays(e.target.value === 'never' ? null : Number(e.target.value))}
-            title="有效期"
+            title={t('settings.remote.expiry')}
           >
             {EXPIRY_OPTIONS.map((o) => (
               <option key={o.label} value={o.days === null ? 'never' : String(o.days)}>
-                {o.label}
+                {t(o.label)}
               </option>
             ))}
           </select>
@@ -300,7 +299,7 @@ export default function RemoteSettings() {
             onClick={() => void submitCreate()}
           >
             <Plus size={14} />
-            {creating ? '创建中…' : '创建'}
+            {creating ? t('settings.remote.creating') : t('settings.remote.create')}
           </button>
         </div>
         {formError && <div className="remote-page__form-error" role="alert">{formError}</div>}
@@ -308,16 +307,16 @@ export default function RemoteSettings() {
         {created && (
           <div className="remote-page__key-created">
             <div className="remote-page__key-created-body">
-              <strong>「{created.name}」的绑定二维码（只显示这一次）</strong>
+              <strong>{t('settings.remote.binding-qr-code-for-name-shown-only-once', { name: created.name })}</strong>
               <span className="remote-page__hint">
                 {created.scope.kind === 'session'
-                  ? '仅授权单个会话。'
-                  : '授权全部会话。'}
-                {' '}secret 不落盘，关闭后无法找回；保存或直接扫码。
+                  ? t('settings.remote.authorizes-a-single-session')
+                  : t('settings.remote.authorizes-all-sessions')}
+                {' '}{t('settings.remote.the-secret-is-not-stored-and-cannot-be-r')}
               </span>
               <div className="remote-page__url">
                 <code className="remote-page__url-text">{created.url}</code>
-                <button type="button" className="remote-page__icon-btn" onClick={() => void copyCreatedUrl()} title="复制地址">
+                <button type="button" className="remote-page__icon-btn" onClick={() => void copyCreatedUrl()} title={t('settings.remote.copy-url')}>
                   {createdCopied ? <Check size={14} /> : <Copy size={14} />}
                 </button>
               </div>
@@ -325,9 +324,9 @@ export default function RemoteSettings() {
             <div
               className="remote-page__qr-box remote-page__qr-box--sm"
               dangerouslySetInnerHTML={{ __html: created.qr_svg }}
-              aria-label="设备密钥绑定二维码"
+              aria-label={t('settings.remote.device-key-binding-qr-code')}
             />
-            <button type="button" className="remote-page__icon-btn remote-page__key-created-close" onClick={() => setCreated(null)} title="关闭">
+            <button type="button" className="remote-page__icon-btn remote-page__key-created-close" onClick={() => setCreated(null)} title={t('settings.remote.close')}>
               <Check size={16} />
             </button>
           </div>
@@ -335,7 +334,7 @@ export default function RemoteSettings() {
 
         <div className="remote-page__key-list">
           {activeKeys.length === 0 && !keysLoading && (
-            <p className="remote-page__hint">还没有设备密钥。遥控页的临时扫码每次重启都要重扫；密钥不会。</p>
+            <p className="remote-page__hint">{t('settings.remote.no-device-keys-yet-temporary-qr-scans-on')}</p>
           )}
           {activeKeys.map((k) => (
             <div key={k.id} className="remote-page__key-row">
@@ -343,11 +342,11 @@ export default function RemoteSettings() {
                 <span className="remote-page__key-name">{k.name}</span>
                 <span className="remote-page__key-meta">
                   {k.scope_tag === 'one'
-                    ? `单会话 · ${sessions.find((s) => s.id === k.scope.session_id)?.title || (k.scope.session_id || '').slice(0, 8)}`
-                    : '全部会话'}
+                    ? t('settings.remote.single-session-title', { title: sessions.find((s) => s.id === k.scope.session_id)?.title || (k.scope.session_id || '').slice(0, 8) })
+                    : t('settings.remote.all-sessions')}
                   {' · '}
-                  {k.expires_at ? `有效期至 ${formatTime(k.expires_at)}` : '永久'}
-                  {k.last_used_at ? ` · 最近使用 ${formatTime(k.last_used_at)}` : ' · 从未使用'}
+                  {k.expires_at ? t('settings.remote.expires-time', { time: formatTime(k.expires_at) }) : t('settings.remote.permanent')}
+                  {k.last_used_at ? t('settings.remote.last-used-time', { time: formatTime(k.last_used_at) }) : t('settings.remote.never-used')}
                 </span>
               </div>
               <button
@@ -357,7 +356,7 @@ export default function RemoteSettings() {
                 onClick={() => void submitRevoke(k)}
               >
                 <Trash2 size={12} />
-                {revokingId === k.id ? '撤销中…' : '撤销'}
+                {revokingId === k.id ? t('settings.remote.revoking') : t('settings.remote.revoke')}
               </button>
             </div>
           ))}
@@ -365,7 +364,7 @@ export default function RemoteSettings() {
             <div key={k.id} className="remote-page__key-row remote-page__key-row--revoked">
               <div className="remote-page__key-info">
                 <span className="remote-page__key-name">{k.name}</span>
-                <span className="remote-page__key-meta">已撤销 · {formatTime(k.revoked_at)}</span>
+                <span className="remote-page__key-meta">{t('settings.remote.revoked-time', { time: formatTime(k.revoked_at) })}</span>
               </div>
               <button
                 type="button"
@@ -374,7 +373,7 @@ export default function RemoteSettings() {
                 onClick={() => void submitDelete(k)}
               >
                 <Trash2 size={12} />
-                {deletingId === k.id ? '删除中…' : '删除'}
+                {deletingId === k.id ? t('settings.remote.deleting') : t('settings.remote.delete')}
               </button>
             </div>
           ))}

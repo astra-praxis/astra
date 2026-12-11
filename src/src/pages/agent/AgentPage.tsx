@@ -32,6 +32,7 @@ import ModelPicker from '@/components/agent/ModelPicker';
 import SeasonCanvas from '@/components/agent/SeasonCanvas';
 import ProjectExplorer from '@/components/layout/ProjectExplorer';
 import { useAgentThemeStore } from '@/lib/agentTheme';
+import { useLangStore, useT } from '@/lib/i18n';
 
 import MentionInput, { type MentionInputHandle } from '../chat/MentionInput';
 import SettingsSheet from '../chat/SettingsSheet';
@@ -81,6 +82,12 @@ function chatMessageToEntries(messages: Array<Record<string, unknown>>): Entry[]
 }
 
 export default function AgentPage() {
+  const t = useT();
+  // 语言在会话加载后只拉一次（auto 时由后端给出与 TextPack 一致的有效语言）
+  const langLoaded = useLangStore((s) => s.loaded);
+  useEffect(() => {
+    if (!langLoaded) void useLangStore.getState().reload();
+  }, [langLoaded]);
   // ===== 全局会话状态（zustand；切页不丢，事件由模块级单例监听持续写入） =====
   const sessionId = useAgentStore((s) => s.sessionId);
   const entries = useAgentStore((s) => s.entries);
@@ -117,8 +124,8 @@ export default function AgentPage() {
 
   // 事件监听为模块级单例：首次进入本页时挂载，卸载后不拆除（切页对话继续）
   useEffect(() => {
-    void ensureAgentListeners().then(() => refreshAgentStatus()).catch((error) => setError(`事件监听失败：${String(error)}`));
-  }, [setError]);
+    void ensureAgentListeners().then(() => refreshAgentStatus()).catch((error) => setError(t('agent.page.failed-to-attach-event-listener-error', { error: String(error) })));
+  }, [setError, t]);
 
   // 应用重启后同步放权级别到后端（切换时 setAutoMode 已实时同步）
   useEffect(() => {
@@ -192,11 +199,11 @@ export default function AgentPage() {
         setSpill({ path: res.path, size: res.size });
         return true;
       } catch (e) {
-        setError(`粘贴内容落盘失败：${String(e)}`);
+        setError(t('agent.page.failed-to-save-pasted-content-error', { error: String(e) }));
         return false;
       }
     },
-    [projectPath, setError],
+    [projectPath, setError, t],
   );
 
   /** 系统文件粘贴导入：把剪贴板里的文件复制到粘贴目录，返回导入结果。
@@ -212,10 +219,10 @@ export default function AgentPage() {
       }
       return res;
     } catch (e) {
-      setError(`导入粘贴文件失败：${String(e)}`);
+      setError(t('agent.page.failed-to-import-pasted-files-error', { error: String(e) }));
       return [];
     }
-  }, [projectPath, setError]);
+  }, [projectPath, setError, t]);
 
   /** 发送前组装粘贴文件：正文换为「先读文件再处理指令」，并取走暂存列表。
    *  displaySuffix 追加到会话气泡展示文本，保留粘贴的可见痕迹 */
@@ -226,11 +233,13 @@ export default function AgentPage() {
       const names = pastedFiles.map((f) => f.name).join('、');
       setPastedFiles([]);
       return {
-        text: `【用户粘贴的 ${pastedFiles.length} 个文件已复制到：\n${list}\n请先用 read_file 工具读取这些文件，再处理下方指令】\n\n${text}`,
-        displaySuffix: `\n📎 粘贴文件：${names}，已让 Agent 先读取`,
+        text: t('agent.page.the-user-pasted-count-file-s-copied-to-l',
+          { count: pastedFiles.length, list, text },
+        ),
+        displaySuffix: t('agent.page.attached-files-names-the-agent-will-read', { names }),
       };
     },
-    [pastedFiles],
+    [pastedFiles, t],
   );
 
   /** 发送前组装：有暂存粘贴时把正文换成「先读文件再处理指令」，并取走暂存。
@@ -242,11 +251,16 @@ export default function AgentPage() {
       const name = spill.path.split(/[\\/]/).pop() ?? spill.path;
       setSpill(null);
       return {
-        text: `【用户粘贴的超长内容（${kb} KB）已保存为文件：${spill.path}\n请先用 read_file 工具读取该文件全文，再处理下方指令】\n\n${text}`,
-        displaySuffix: `\n📎 超长粘贴已存为 ${name}（${kb} KB），已让 Agent 先读取全文再处理`,
+        text: t('agent.page.the-user-pasted-a-very-long-text-kb-kb-s',
+          { kb, path: spill.path, text },
+        ),
+        displaySuffix: t('agent.page.long-paste-saved-as-name-kb-kb-the-agent', {
+          name,
+          kb,
+        }),
       };
     },
-    [spill],
+    [spill, t],
   );
 
   const agentTheme = useAgentThemeStore((s) => s.id);
@@ -416,13 +430,13 @@ export default function AgentPage() {
       const parsed = parseSlashCommand(raw, skills);
       if (parsed) {
         if (!parsed.rest) {
-          setError('请输入任务内容，例如 /demo 把需求整理成方案');
+          setError(t('agent.page.enter-a-task-e-g-demo-turn-the-requireme'));
           return null;
         }
         return { text: parsed.rest, skill: parsed.skill };
       }
       const name = raw.match(/^\/([\w\u4e00-\u9fff.-]+)/)?.[1] ?? '';
-      setError(`未知技能 /${name}（可在 设置 → 我的 Skills 页面创建或导入）`);
+      setError(t('agent.page.unknown-skill-name-create-or-import-it-u', { name }));
       return null;
     },
     [skills, setError],
@@ -539,18 +553,18 @@ export default function AgentPage() {
     ): Promise<boolean> => {
       const st = useChatToolbarStore.getState();
       if (st.sourceType === 'model' && !st.selectedModelPort) {
-        setError('请先在标题栏选择一个运行中的本地模型');
+        setError(t('agent.page.pick-a-running-local-model-in-the-title'));
         return false;
       }
       if (st.sourceType === 'provider') {
         const provider = st.providers.find((p) => p.id === st.selectedProviderId) ?? null;
         const name = st.overrideModelName ?? provider?.active_model ?? null;
         if (!provider) {
-          setError('请先在输入框下方选择一个 API 提供者');
+          setError(t('agent.page.pick-an-api-provider-below-the-input-fir'));
           return false;
         }
         if (!name) {
-          setError('请先在输入框下方选择模型');
+          setError(t('agent.page.pick-a-model-below-the-input-first'));
           return false;
         }
       }
@@ -558,7 +572,7 @@ export default function AgentPage() {
       try {
         await ensureAgentListeners();
       } catch (error) {
-        setError(`事件监听失败：${String(error)}`);
+        setError(t('agent.page.failed-to-attach-event-listener-error', { error: String(error) }));
         return false;
       }
       if (useAgentStore.getState().running || useAgentStore.getState().sessionBusy || useAgentStore.getState().sessionId !== sessionId) return false;
@@ -568,7 +582,7 @@ export default function AgentPage() {
         try {
           await rewindToUserTurn(editing.turnsBack, false);
         } catch (e) {
-          setError(`回退失败，消息未发送：${String(e)}`);
+          setError(t('agent.page.rollback-failed-message-not-sent-error', { error: String(e) }));
           return false;
         }
         setEditing(null);
@@ -784,7 +798,7 @@ export default function AgentPage() {
       // 死 Run = 后端根本没接上，继续自动重试只会每次再挂 30s；
       // 直接打满配额，把控制权交回用户（横幅常驻 + 手动重试）
       retryBudgetRef.current = MAX_AUTO_RETRIES;
-      setRunError('运行未能启动（30 秒内没有任何事件）');
+      setRunError(t('agent.page.run-did-not-start-no-events-within-30s'));
     }, 30_000);
     return () => clearTimeout(timer);
   }, [autoRetry, running, settling, runError, setRunState, setRunError]);
@@ -809,8 +823,8 @@ export default function AgentPage() {
         const turns = turnsBack - 1;
         const ok = window.confirm(
           turns > 0
-            ? `编辑此消息将丢弃其后 ${turns} 轮对话（项目文件不会还原）。继续？`
-            : '将回退本轮对话后重新发送（项目文件不会还原）。继续？',
+            ? t('agent.page.editing-this-message-drops-the-turns-tur', { turns })
+            : t('agent.page.this-will-roll-back-the-current-turn-and'),
         );
         if (!ok) return;
       }
@@ -858,7 +872,7 @@ export default function AgentPage() {
       try {
         await invoke('agent_cancel', { sessionId });
       } catch (error) {
-        setError(`停止失败：${String(error)}`);
+        setError(t('agent.page.failed-to-stop-error', { error: String(error) }));
       }
     }
   }, [input, parseSendInput, enqueueMessage, setInput, setError, sessionId, takeSpill, takePastedFiles]);
@@ -919,7 +933,7 @@ export default function AgentPage() {
       try {
         await invoke('agent_cancel', { sessionId: q.sessionId });
       } catch (error) {
-        setError(`停止失败：${String(error)}`);
+        setError(t('agent.page.failed-to-stop-error', { error: String(error) }));
       }
     } else if (!st.running && !st.settling && !st.sessionBusy) {
       // 立即发送的是一条排队消息，输入框里可能是用户正在打的新草稿 → 不清空
@@ -958,9 +972,9 @@ export default function AgentPage() {
       // 启动准备阶段（checkpoint / 存储写入）尚未登记 active 时取消是空操作：
       // 明确告知而不是静默失败，让用户知道为什么没有反应。
       const cancelled = await invoke<boolean>('agent_cancel', { sessionId });
-      if (!cancelled) setError('没有可停止的运行中任务（若刚发送，仍在准备阶段，请稍候）');
+      if (!cancelled) setError(t('agent.page.nothing-running-to-stop-if-you-just-sent'));
     } catch (error) {
-      setError(`停止失败：${String(error)}`);
+      setError(t('agent.page.failed-to-stop-error', { error: String(error) }));
     }
     // Keep admission occupied until agent-run-settled, including cancellation drain.
   }, [setError, sessionId]);
@@ -992,18 +1006,18 @@ export default function AgentPage() {
     try {
       await openWithDefaultApp(projectPath);
     } catch (e) {
-      setError(`打开文件夹失败: ${e}`);
+      setError(t('agent.page.failed-to-open-folder-error', { error: String(e) }));
     }
   }, [projectPath]);
 
   const openProjectInEditor = useCallback(() => {
     if (!projectPath) return;
     if (!editor.command) {
-      setError('请先在「设置」页面配置默认编辑器');
+      setError(t('agent.page.configure-a-default-editor-in-settings-f'));
       return;
     }
     openWithEditor(projectPath, editor.command).catch((e) => {
-      setError(`打开编辑器失败: ${e}`);
+      setError(t('agent.page.failed-to-open-editor-error', { error: e }));
     });
   }, [projectPath, editor]);
 
@@ -1024,7 +1038,7 @@ export default function AgentPage() {
       const picked = await openDialog({
         directory: true,
         multiple: false,
-        title: '选择项目文件夹',
+        title: t('agent.page.choose-project-folder'),
       });
       if (picked) {
         recordRecentProject(picked);
@@ -1032,7 +1046,7 @@ export default function AgentPage() {
         setError('');
       }
     } catch (e) {
-      setError(`选择文件夹失败: ${e}`);
+      setError(t('agent.page.failed-to-choose-folder-error', { error: String(e) }));
     }
   }, [openDraftForProject, recordRecentProject, setError]);
 
@@ -1086,11 +1100,11 @@ export default function AgentPage() {
                   <div className="agent-empty__art">
                     <OrbArt size={128} />
                   </div>
-                  <h2>Agent 模式</h2>
+                  <h2>{t('agent.page.agent-mode')}</h2>
                   <p>
-                    选择项目文件夹后，输入 @ 引用项目内文件，Agent 可以读取并按你的指令执行任务。
+                    {t('agent.page.pick-a-project-folder-then-use-to-refere')}
                     <br />
-                    写文件操作会先请求确认；不选项目则为纯聊天。
+                    {t('agent.page.file-writes-ask-for-confirmation-first-w')}
                   </p>
                 </div>
               </div>
@@ -1138,15 +1152,15 @@ export default function AgentPage() {
 
           {/* 右侧圆点导轨：每个用户消息一颗，点击快速定位（悬停预览原文） */}
           {userMsgIdx.length > 0 && (
-            <div className="agent-rail" role="navigation" aria-label="用户消息导航">
+            <div className="agent-rail" role="navigation" aria-label={t('agent.page.user-message-navigation')}>
               {userMsgIdx.map((idx, n) => (
                 <div key={idx} className="agent-rail__slot">
                   <span className="agent-rail__tip">{userMsgPreview(entries[idx]?.kind === 'user' ? entries[idx].text : undefined)}</span>
                   <button
                     type="button"
                     className={`agent-rail__dot${activeDot === n ? ' is-active' : ''}`}
-                    title={`第 ${n + 1} 条提问`}
-                    aria-label={`定位到第 ${n + 1} 条提问`}
+                    title={t('agent.page.question-n', { n: n + 1 })}
+                    aria-label={t('agent.page.jump-to-question-n', { n: n + 1 })}
                     onClick={() => jumpToEntry(idx)}
                   />
                 </div>
@@ -1190,24 +1204,28 @@ export default function AgentPage() {
                   )}
                   <span className="agent-run-error__msg">
                     {runBanner.kind === 'retrying'
-                      ? `自动重试中（${runBanner.attempt}/${MAX_AUTO_RETRIES}）：${runBanner.message}`
+                      ? t('agent.page.auto-retrying-attempt-max-message', {
+                          attempt: runBanner.attempt,
+                          max: MAX_AUTO_RETRIES,
+                          message: runBanner.message,
+                        })
                       : runBanner.message}
                   </span>
                   {runBanner.kind === 'failed' && (
                     <div className="agent-run-error__actions">
                       <button
                         type="button"
-                        onClick={() => startManualRetry('继续', null)}
-                        title="继续（不修改当前对话，不显示在对话框内）"
+                        onClick={() => startManualRetry(t('agent.page.continue'), null)}
+                        title={t('agent.page.continue-keeps-the-conversation-not-show')}
                       >
-                        <Play size={12} strokeWidth={2} /> 继续
+                        <Play size={12} strokeWidth={2} /> {t('agent.page.continue')}
                       </button>
                       <button
                         type="button"
                         onClick={handleRetryBanner}
-                        title="重新执行失败的任务"
+                        title={t('agent.page.run-the-failed-task-again')}
                       >
-                        <RotateCcw size={12} strokeWidth={2} /> 重试
+                        <RotateCcw size={12} strokeWidth={2} /> {t('agent.page.retry')}
                       </button>
                       <button
                         type="button"
@@ -1221,8 +1239,8 @@ export default function AgentPage() {
                           setAutoRetry(null);
                           rememberRetryError(null);
                         }}
-                        aria-label="关闭"
-                        title="关闭"
+                        aria-label={t('agent.page.close')}
+                        title={t('agent.page.close')}
                       >
                         <X size={12} strokeWidth={2} />
                       </button>
@@ -1235,21 +1253,23 @@ export default function AgentPage() {
                   <Pencil size={12} strokeWidth={1.8} />
                   <span>
                     {editing.turnsBack > 1
-                      ? `正在编辑历史消息，发送后将丢弃其后 ${editing.turnsBack - 1} 轮对话`
-                      : '正在编辑最后一条消息，发送后将替换本轮对话'}
+                      ? t('agent.page.editing-an-earlier-message-sending-will', {
+                          turns: editing.turnsBack - 1,
+                        })
+                      : t('agent.page.editing-the-last-message-sending-will-re')}
                   </span>
                   <button
                     type="button"
                     onClick={cancelEditing}
-                    aria-label="取消编辑"
-                    title="取消编辑（不做任何回退）"
+                    aria-label={t('agent.page.cancel-editing')}
+                    title={t('agent.page.cancel-editing-no-rollback')}
                   >
                     <X size={12} strokeWidth={2} />
                   </button>
                 </div>
               )}
               {queuedHere.length > 0 && (
-                <div className="agent-dock__queue" role="list" aria-label="排队消息">
+                <div className="agent-dock__queue" role="list" aria-label={t('agent.page.queued-messages')}>
                   {queuedHere.map((q, i) => (
                     <div
                       key={q.id}
@@ -1261,18 +1281,18 @@ export default function AgentPage() {
                       onDragOver={(e) => queueDragOver(e, q.id)}
                       onDrop={(e) => queueDropOn(e, q.id)}
                     >
-                      <span className="agent-dock__queue-handle" title="拖拽调整顺序">
+                      <span className="agent-dock__queue-handle" title={t('agent.page.drag-to-reorder')}>
                         <GripVertical size={14} strokeWidth={1.8} />
                       </span>
-                      <span className="agent-dock__queue-badge">{i === 0 ? '下一条' : `#${i + 1}`}</span>
+                      <span className="agent-dock__queue-badge">{i === 0 ? t('agent.page.next') : `#${i + 1}`}</span>
                       <span className="agent-dock__queue-text" title={q.raw}>{q.text || q.raw}</span>
                       <div className="agent-dock__queue-actions">
                         <button
                           type="button"
                           className="agent-dock__queue-btn"
                           onClick={() => editQueued(q)}
-                          aria-label="编辑排队消息"
-                          title="编辑（放回输入框）"
+                          aria-label={t('agent.page.edit-queued-message')}
+                          title={t('agent.page.edit-back-to-the-input')}
                         >
                           <Pencil size={14} strokeWidth={1.8} />
                         </button>
@@ -1280,8 +1300,8 @@ export default function AgentPage() {
                           type="button"
                           className="agent-dock__queue-btn is-danger"
                           onClick={() => removeQueued(q.id)}
-                          aria-label="移除排队消息"
-                          title="移除"
+                          aria-label={t('agent.page.remove-queued-message')}
+                          title={t('agent.page.remove')}
                         >
                           <Trash size={14} strokeWidth={1.8} />
                         </button>
@@ -1290,14 +1310,14 @@ export default function AgentPage() {
                           className={`agent-dock__queue-send${i === 0 ? ' is-next' : ''}`}
                           disabled={settling}
                           onClick={() => void sendQueuedNow(q)}
-                          aria-label="立即发送"
+                          aria-label={t('agent.page.send-now')}
                           title={
                             running
-                              ? '打断当前回答并立即发送'
-                              : '立即发送'
+                              ? t('agent.page.interrupt-the-current-answer-and-send-no')
+                              : t('agent.page.send-now')
                           }
                         >
-                          立即发送
+                          {t('agent.page.send-now')}
                         </button>
                       </div>
                     </div>
@@ -1313,13 +1333,16 @@ export default function AgentPage() {
                     className="agent-dock__spill-path"
                     onClick={() => openFilePath(spill.path)}
                   >
-                    粘贴内容已存为 {spill.path.split(/[\\/]/).pop()}（{Math.max(1, Math.round(spill.size / 1024))} KB）· 发送时 Agent 将先读取全文
+                    {t('agent.page.pasted-content-saved-as-name-kb-kb-the-a', {
+                      name: spill.path.split(/[\\/]/).pop() ?? spill.path,
+                      kb: Math.max(1, Math.round(spill.size / 1024)),
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setSpill(null)}
-                    aria-label="移除粘贴文件"
-                    title="移除（文件保留在 .astra/pastes/，不随消息发送）"
+                    aria-label={t('agent.page.remove-pasted-file')}
+                    title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
                   >
                     <X size={12} strokeWidth={1.8} />
                   </button>
@@ -1334,13 +1357,16 @@ export default function AgentPage() {
                     className="agent-dock__spill-path"
                     onClick={() => openFilePath(f.path)}
                   >
-                    粘贴文件 {f.name}（{Math.max(1, Math.round(f.size / 1024))} KB）· 发送时 Agent 将先读取
+                    {t('agent.page.pasted-file-name-kb-kb-the-agent-reads-i', {
+                      name: f.name,
+                      kb: Math.max(1, Math.round(f.size / 1024)),
+                    })}
                   </span>
                   <button
                     type="button"
                     onClick={() => setPastedFiles((prev) => prev.filter((p) => p.path !== f.path))}
-                    aria-label="移除粘贴文件"
-                    title="移除（文件保留在 .astra/pastes/，不随消息发送）"
+                    aria-label={t('agent.page.remove-pasted-file')}
+                    title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
                   >
                     <X size={12} strokeWidth={1.8} />
                   </button>
@@ -1356,10 +1382,10 @@ export default function AgentPage() {
                 onSpillPaste={handleSpillPaste}
                 placeholder={
                   running
-                    ? 'Agent 正在回答…Enter 排队发送 · Ctrl/⌘+Enter 打断并优先发送'
+                    ? t('agent.page.agent-is-replying-enter-to-queue-ctrl-en')
                     : projectPath
-                      ? '描述任务，例如：读取 @需求.md 并生成方案保存为 txt…'
-                      : '纯聊天模式，底栏选择文件夹后可用 @ 引用文件 · / 调用技能…'
+                      ? t('agent.page.describe-the-task-e-g-read-spec-md-and-s')
+                      : t('agent.page.plain-chat-mode-pick-a-folder-below-to-u')
                 }
                 onKeyDown={(e) => {
                   // Zed 式：输入框为空时按 ↑ 把队尾消息拉回编辑器（等价 move_to_main_editor）
@@ -1390,7 +1416,7 @@ export default function AgentPage() {
                       type="button"
                       className={`agent-dock__folder-btn${projectPath ? ' is-bound' : ''}${folderMenuOpen ? ' is-open' : ''}`}
                       onClick={openFolderMenu}
-                      title={projectPath ?? '添加上下文（文件夹 / 文件）'}
+                      title={projectPath ?? t('agent.page.add-context-folder-file')}
                       aria-haspopup="menu"
                       aria-expanded={folderMenuOpen}
                     >
@@ -1447,7 +1473,7 @@ export default function AgentPage() {
                           }}
                         >
                           <FolderOpen size={13} strokeWidth={1.8} />
-                          选择其他文件夹…
+                          {t('agent.page.choose-another-folder')}
                         </button>
                         {projectPath && (
                           <button
@@ -1460,7 +1486,7 @@ export default function AgentPage() {
                             }}
                           >
                             <FolderTree size={13} strokeWidth={1.8} />
-                            浏览项目文件…
+                            {t('agent.page.browse-project-files')}
                           </button>
                         )}
                         {projectPath && (
@@ -1474,7 +1500,7 @@ export default function AgentPage() {
                             }}
                           >
                             <FolderOpen size={13} strokeWidth={1.8} />
-                            在 Finder 中打开
+                            {t('agent.page.reveal-in-finder')}
                           </button>
                         )}
                         {projectPath && (
@@ -1488,7 +1514,7 @@ export default function AgentPage() {
                             }}
                           >
                             <FolderOpen size={13} strokeWidth={1.8} />
-                            在编辑器中打开
+                            {t('agent.page.open-in-editor')}
                           </button>
                         )}
                         {projectPath && (
@@ -1502,7 +1528,7 @@ export default function AgentPage() {
                               openDraftForProject('');
                             }}
                           >
-                            移除当前文件夹（转为纯聊天）
+                            {t('agent.page.remove-current-folder-switch-to-plain-ch')}
                           </button>
                         )}
                       </div>
@@ -1520,15 +1546,15 @@ export default function AgentPage() {
                           className="agent-dock__send"
                           disabled={settling}
                           onClick={handleQueueSend}
-                          aria-label="排队发送"
-                          title="排队发送，回答结束后自动发出 · Ctrl/⌘+Enter 打断并优先发送"
+                          aria-label={t('agent.page.queue')}
+                          title={t('agent.page.queue-sent-automatically-after-the-curre')}
                         >
                           <ArrowRight size={16} strokeWidth={2.5} />
                         </button>
                       )}
                       <button type="button" className="agent-dock__stop" disabled={settling} onClick={() => void handleStop()}>
                         <span className="agent-dock__stop-square" />
-                        停止
+                        {t('agent.page.stop')}
                       </button>
                     </>
                   ) : (
@@ -1537,8 +1563,8 @@ export default function AgentPage() {
                       className="agent-dock__send"
                       disabled={!canSend}
                       onClick={() => void handleSend()}
-                      aria-label="发送"
-                      title="Enter 发送 · Shift+Enter 换行 · @ 引用文件"
+                      aria-label={t('agent.page.send')}
+                      title={t('agent.page.enter-to-send-shift-enter-for-newline-to')}
                     >
                       <ArrowRight size={16} strokeWidth={2.5} />
                     </button>

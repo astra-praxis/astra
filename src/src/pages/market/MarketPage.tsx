@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import Modal from '@/components/ui/Modal';
+import { useT } from '@/lib/i18n';
 import './MarketPage.scss';
 
 interface McpExtensionInfo {
@@ -99,9 +100,9 @@ interface SessionRuntimeStatus {
 }
 
 function kindLabel(kind: DeleteKind): string {
-  if (kind === 'mcp') return 'MCP 扩展';
-  if (kind === 'acp') return 'ACP Agent';
-  return '技能';
+  if (kind === 'mcp') return 'market.page.kind-mcp';
+  if (kind === 'acp') return 'market.page.kind-acp';
+  return 'market.page.kind-skill';
 }
 
 // 会话间聚合：同一扩展在多个会话里状态可能不同，取"最好"的状态展示
@@ -114,6 +115,7 @@ const STATUS_RANK: Record<string, number> = {
 };
 
 export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
+  const t = useT();
   const navigate = useNavigate();
   const [status, setStatus] = useState<MarketStatus | null>(null);
   // MCP：已安装（config.toml 已配置）扩展列表
@@ -144,11 +146,11 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
         setSkills(await invoke<UserSkillMeta[]>('list_user_skills'));
       }
     } catch (e) {
-      setError(`加载失败: ${e}`);
+      setError(t('market.page.failed-to-load-error', { error: String(e) }));
     } finally {
       setLoading(false);
     }
-  }, [kind]);
+  }, [kind, t]);
 
   const refreshRuntime = useCallback(async () => {
     try {
@@ -178,25 +180,29 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
       );
       if (r.skipped.length > 0) {
         setNotice(
-          `${r.skipped.length} 个会话未能立即重载（未落盘或被占用），其下次对话时生效`,
+          t('market.page.count-session-s-could-not-be-reloaded-no', {
+            count: r.skipped.length,
+          }),
         );
       } else {
         setNotice(
-          r.unloaded > 0 ? `已应用：${r.unloaded} 个会话将在下次对话时使用新配置` : null,
+          r.unloaded > 0
+            ? t('market.page.applied-count-session-s-will-use-the-new', { count: r.unloaded })
+            : null,
         );
       }
     } catch {
       // Agent 正在运行：拿不到 threads 锁，改为提示
-      setNotice('当前有会话正在运行，变更将在其下次对话时自动生效');
+      setNotice(t('market.page.sessions-are-running-changes-take-effect'));
     }
     void refreshRuntime();
-  }, [refreshRuntime]);
+  }, [refreshRuntime, t]);
 
-  async function toggleEnabled(t: Kind, id: string, enabled: boolean) {
-    const key = `${t}/${id}`;
+  async function toggleEnabled(tr: Kind, id: string, enabled: boolean) {
+    const key = `${tr}/${id}`;
     setBusyId(key);
     try {
-      await invoke('extensions_set_enabled', { kind: t, id, enabled });
+      await invoke('extensions_set_enabled', { kind: tr, id, enabled });
       await refresh();
       await applyToSessions();
     } catch (e) {
@@ -260,17 +266,19 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
   // 卡片上的可用状态：小圆点（绿 = 可用，红 = 不可用，灰 = 未加载）。
   // 按需求不区分「加载失败」细节、不展示报错文本——用户只关心可用与否；
   // 具体错误仍可从 hover 原文与后端日志排查。
-  function renderStatus(t: Kind, id: string) {
-    const entry = runtimeMap.get(`${t}/${id}`);
+  function renderStatus(tr: Kind, id: string) {
+    const entry = runtimeMap.get(`${tr}/${id}`);
     if (!entry) return null;
     const dotClass =
       entry.status === 'ready' || entry.status === 'starting' ? 'is-ok' : 'is-down';
     const tip =
       entry.status === 'ready'
-        ? `可用${entry.toolCount > 0 ? ` · ${entry.toolCount} 个工具` : ''}`
+        ? entry.toolCount > 0
+          ? t('market.page.available-count-tools', { count: entry.toolCount })
+          : t('market.page.available')
         : entry.status === 'starting'
-          ? '加载中'
-          : '未加载（新会话自动重试）';
+          ? t('market.page.loading')
+          : t('market.page.not-loaded-retries-in-new-sessions');
     return (
       <span className={`status-dot ${dotClass}`} title={tip} />
     );
@@ -280,16 +288,16 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
     <div className={`market-page market-${kind}`}>
       <div className="page-header">
         <div className="header-left">
-          <h1>{kind === 'mcp' ? 'MCP 扩展' : 'Skill 技能'}</h1>
+          <h1>{kind === 'mcp' ? t('market.page.mcp-extension') : t('market.page.skills')}</h1>
           <p className="subtitle">
             {kind === 'mcp'
-              ? '已安装的 MCP / ACP 扩展；安装新扩展请到 Agent 对话中让 AI 下载并配置'
-              : '已安装到本地技能库的技能，在 Agent 对话中用 /技能名 调用；安装新技能回 Agent 对话让 AI 下载'}
+              ? t('market.page.installed-mcp-acp-extensions-to-add-new')
+              : t('market.page.skills-installed-in-your-local-library-i')}
           </p>
         </div>
         <button className="btn-refresh" onClick={() => void refresh()} disabled={loading}>
           <RefreshCw size={15} strokeWidth={2.2} className={loading ? 'spinning' : ''} />
-          刷新
+          {t('market.page.refresh')}
         </button>
       </div>
 
@@ -316,7 +324,7 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
       {kind === 'mcp' && (
         <div className="dep-status">
           <span className={status?.nodeAvailable ? 'dep-ok' : 'dep-missing'}>
-            {status?.nodeAvailable ? '✓ Node.js 可用' : '✗ 未检测到 Node.js（MCP/ACP 运行必需）'}
+            {status?.nodeAvailable ? t('market.page.node-js-available') : t('market.page.node-js-not-found-required-for-mcp-acp')}
           </span>
         </div>
       )}
@@ -324,7 +332,7 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
       {loading ? (
         <div className="loading">
           <div className="spinner" />
-          <span>正在加载...</span>
+          <span>{t('market.page.loading-2')}</span>
         </div>
       ) : (
         <div
@@ -346,15 +354,15 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                   <div className="mcp-guide-text">
                     <span className="mcp-guide-title">
                       <MessageSquarePlus size={15} strokeWidth={2.2} />
-                      想安装新扩展？
+                      {t('market.page.want-to-install-a-new-extension')}
                     </span>
                     <span className="mcp-guide-desc">
-                      回到 Agent 对话直接说，例如：「帮我安装 Playwright 浏览器 MCP」。
+                      {t('market.page.just-tell-the-agent-in-chat-e-g-install')}
                     </span>
                   </div>
                   <button className="btn-install" onClick={goAgentInstall}>
                     <MessageSquarePlus size={14} strokeWidth={2.5} />
-                    去 Agent 对话安装
+                    {t('market.page.install-in-agent-chat')}
                   </button>
                 </div>
               )}
@@ -363,7 +371,7 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
               {installed?.parseError && (
                 <div className="error-banner">
                   <FileWarning size={15} />
-                  <span>配置解析失败：{installed.parseError}</span>
+                  <span>{t('market.page.failed-to-parse-config-error', { error: installed.parseError })}</span>
                 </div>
               )}
 
@@ -377,17 +385,17 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                     <div className="card-head">
                       <h3 className="card-name">{e.id}</h3>
                       <span className="badge-kind kind-mcp">MCP</span>
-                      {e.required && <span className="badge-kind kind-required">必需</span>}
+                      {e.required && <span className="badge-kind kind-required">{t('market.page.required')}</span>}
                       <span className="spacer" />
                       <button
                         className="icon-btn danger"
-                        title="删除"
+                        title={t('market.page.delete')}
                         disabled={busy}
                         onClick={() => setDeleting({ kind: 'mcp', id: e.id })}
                       >
                         <Trash2 size={14} />
                       </button>
-                      <label className="switch" title={e.enabled ? '停用' : '启用'}>
+                      <label className="switch" title={e.enabled ? t('market.page.disable') : t('market.page.enable')}>
                         <input
                           type="checkbox"
                           checked={e.enabled}
@@ -404,12 +412,12 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                     </div>
                     {e.env.length > 0 && (
                       <div className="env-hint">
-                        需要环境变量: <code>{e.env.join(', ')}</code>
+                        {t('market.page.requires-env-vars')} <code>{e.env.join(', ')}</code>
                       </div>
                     )}
                     {e.allow.length > 0 && (
                       <div className="env-hint" title={e.allow.join(', ')}>
-                        已放行 {e.allow.length} 个工具
+                        {t('market.page.count-tools-allowed', { count: e.allow.length })}
                       </div>
                     )}
                     {renderStatus('mcp', e.id)}
@@ -427,17 +435,17 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                     <div className="card-head">
                       <h3 className="card-name">{e.id}</h3>
                       <span className="badge-kind kind-acp">ACP</span>
-                      {e.required && <span className="badge-kind kind-required">必需</span>}
+                      {e.required && <span className="badge-kind kind-required">{t('market.page.required')}</span>}
                       <span className="spacer" />
                       <button
                         className="icon-btn danger"
-                        title="删除"
+                        title={t('market.page.delete')}
                         disabled={busy}
                         onClick={() => setDeleting({ kind: 'acp', id: e.id })}
                       >
                         <Trash2 size={14} />
                       </button>
-                      <label className="switch" title={e.enabled ? '停用' : '启用'}>
+                      <label className="switch" title={e.enabled ? t('market.page.disable') : t('market.page.enable')}>
                         <input
                           type="checkbox"
                           checked={e.enabled}
@@ -453,7 +461,10 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                       </code>
                     </div>
                     <div className="env-hint">
-                      权限模式: {e.permission} · 会话策略: {e.sessionPolicy}
+                      {t('market.page.permission-permission-session-policy-pol', {
+                        permission: e.permission,
+                        policy: e.sessionPolicy,
+                      })}
                     </div>
                     {renderStatus('acp', e.id)}
                   </div>
@@ -463,14 +474,15 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
               {installedTotal === 0 && !installed?.parseError && (
                 <div className="empty-state">
                   <span className="empty-icon">🧩</span>
-                  <h3>还没有已安装的扩展</h3>
+                  <h3>{t('market.page.no-extensions-installed-yet')}</h3>
                   <p>
-                    回到 Agent 对话说「帮我安装 xxx MCP」,
-                    AI 会下载依赖并写好 {installed?.configPath || 'config.toml'} 配置，装完这里就能看到。
+                    {t('market.page.tell-the-agent-in-chat-e-g-install-the-x',
+                      { path: installed?.configPath || 'config.toml' },
+                    )}
                   </p>
                   <button className="btn-install" onClick={goAgentInstall}>
                     <MessageSquarePlus size={14} strokeWidth={2.5} />
-                    去 Agent 对话安装
+                    {t('market.page.install-in-agent-chat')}
                   </button>
                 </div>
               )}
@@ -483,15 +495,15 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                   <div className="mcp-guide-text">
                     <span className="mcp-guide-title">
                       <MessageSquarePlus size={15} strokeWidth={2.2} />
-                      想安装新技能？
+                      {t('market.page.want-to-install-a-new-skill')}
                     </span>
                     <span className="mcp-guide-desc">
-                      回到 Agent 对话直接说，例如：「帮我安装 docx 技能」。
+                      {t('market.page.just-tell-the-agent-in-chat-e-g-install-2')}
                     </span>
                   </div>
                   <button className="btn-install" onClick={goAgentInstall}>
                     <MessageSquarePlus size={14} strokeWidth={2.5} />
-                    去 Agent 对话安装
+                    {t('market.page.install-in-agent-chat')}
                   </button>
                 </div>
               )}
@@ -519,9 +531,9 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                         /{s.name}
                       </h3>
                       {s.available ? (
-                        <span className="badge-kind kind-on">可用</span>
+                        <span className="badge-kind kind-on">{t('market.page.available')}</span>
                       ) : (
-                        <span className="badge-kind kind-off">不可用</span>
+                        <span className="badge-kind kind-off">{t('market.page.unavailable')}</span>
                       )}
                       {displayName !== s.name && (
                         <span className="badge-kind kind-off" title={displayName}>
@@ -531,7 +543,7 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                       <span className="spacer" />
                       <button
                         className="icon-btn danger"
-                        title="删除"
+                        title={t('market.page.delete')}
                         disabled={busy}
                         onClick={(e) => {
                           e.stopPropagation();
@@ -544,9 +556,9 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
                     {s.description && <p className="card-desc">{s.description}</p>}
                     <div className="card-tags">
                       {!s.available && (
-                        <span className="tag tag-warn">缺少 SKILL.md，/调用不可用</span>
+                        <span className="tag tag-warn">{t('market.page.missing-skill-md-invocation-unavailable')}</span>
                       )}
-                      {clickable && <span className="tag">点击查看文档</span>}
+                      {clickable && <span className="tag">{t('market.page.click-to-view-docs')}</span>}
                     </div>
                   </div>
                 );
@@ -555,14 +567,15 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
               {skills.length === 0 && (
                 <div className="empty-state">
                   <span className="empty-icon">🎓</span>
-                  <h3>还没有已安装的技能</h3>
+                  <h3>{t('market.page.no-skills-installed-yet')}</h3>
                   <p>
-                    回到 Agent 对话说「帮我安装 xxx 技能」,
-                    AI 会下载并装进技能库目录（{status?.skillsDir || '见技能详情'}），装完这里就能看到。
+                    {t('market.page.tell-the-agent-in-chat-e-g-install-the-x-2',
+                      { path: status?.skillsDir || t('market.page.see-skill-details') },
+                    )}
                   </p>
                   <button className="btn-install" onClick={goAgentInstall}>
                     <MessageSquarePlus size={14} strokeWidth={2.5} />
-                    去 Agent 对话安装
+                    {t('market.page.install-in-agent-chat')}
                   </button>
                 </div>
               )}
@@ -575,7 +588,7 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
       <Modal
         open={deleting !== null}
         onClose={() => setDeleting(null)}
-        title="确认删除"
+        title={t('market.page.delete-2')}
         variant="confirm"
         footer={
           <button
@@ -584,20 +597,24 @@ export default function MarketPage({ kind }: { kind: 'mcp' | 'skill' }) {
             onClick={() => void doRemove()}
           >
             <Trash2 size={15} strokeWidth={2.5} />
-            确认删除
+            {t('market.page.delete-2')}
           </button>
         }
       >
         {deleting && (
           <>
             <p className="market-confirm-text">
-              确定要删除 {kindLabel(deleting.kind)} <strong>{deleting.id}</strong>{' '}
-              {deleting.kind === 'skill' ? '及其全部文件吗？' : '的配置吗？'}
+              {t('market.page.delete-3')} {t(kindLabel(deleting.kind))} <strong>{deleting.id}</strong>{' '}
+              {deleting.kind === 'skill' ? t('market.page.and-all-its-files') : t('market.page.from-the-config')}
             </p>
             <p className="market-confirm-hint">
               {deleting.kind === 'skill'
-                ? `将删除技能库目录（${status?.skillsDir || '见技能详情'}）下的整个技能目录，不可恢复。`
-                : `仅删除 ${installed?.configPath || 'config.toml'} 中的配置段，不会卸载外部程序本身。`}
+                ? t('market.page.deletes-the-entire-skill-folder-under-pa', {
+                    path: status?.skillsDir || t('market.page.see-skill-details'),
+                  })
+                : t('market.page.only-the-config-entry-in-path-is-removed', {
+                    path: installed?.configPath || 'config.toml',
+                  })}
             </p>
           </>
         )}

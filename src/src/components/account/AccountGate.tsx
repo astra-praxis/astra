@@ -19,6 +19,7 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { ArrowLeft, LogIn } from 'lucide-react';
 import { formatAccountName } from '../../lib/format';
+import { useT } from '@/lib/i18n';
 import './AccountGate.scss';
 
 interface Account {
@@ -41,6 +42,7 @@ interface AccountStatus {
 }
 
 export default function AccountGate({ children }: { children: ReactNode }) {
+  const t = useT();
   const [status, setStatus] = useState<AccountStatus | null>(null);
   // 登录选择器里点选的用户（null = 显示头像网格）
   const [selected, setSelected] = useState<Account | null>(null);
@@ -76,7 +78,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   if (status.mode === 'account' && status.locked) {
     return (
       <GateShell
-        subtitle={`「${formatAccountName(status.display_name)}」已加密，输入登录密码解锁`}
+        subtitle={t('account.gate.name-is-encrypted-enter-your-password-to', { name: formatAccountName(status.display_name) })}
       >
         <UnlockForm />
       </GateShell>
@@ -86,7 +88,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
   // legacy 模式 + 已有账户：praxis 式头像选择器
   if (status.accounts.length > 0) {
     return selected ? (
-      <GateShell subtitle={`以「${formatAccountName(selected.display_name)}」身份登录`}>
+      <GateShell subtitle={t('account.gate.sign-in-as-name', { name: formatAccountName(selected.display_name) })}>
         <div className="account-gate__picked">
           <UserAvatar name={selected.display_name} size={64} />
           <LoginForm
@@ -98,14 +100,14 @@ export default function AccountGate({ children }: { children: ReactNode }) {
         </div>
       </GateShell>
     ) : (
-      <GateShell subtitle="选择账户">
+      <GateShell subtitle={t('account.gate.choose-an-account')}>
         {autoEntering ? (
           <div className="account-gate__picked">
             <UserAvatar name={autoEntering.display_name} size={64} />
-            <p className="account-gate__entering">正在进入…</p>
+            <p className="account-gate__entering">{t('account.gate.signing-in')}</p>
           </div>
         ) : (
-          <div className="account-gate__picker" role="listbox" aria-label="选择账户">
+          <div className="account-gate__picker" role="listbox" aria-label={t('account.gate.choose-an-account')}>
             {status.accounts.map((a) => (
               <button
                 key={a.account_id}
@@ -141,7 +143,7 @@ export default function AccountGate({ children }: { children: ReactNode }) {
 
   // legacy 模式 + 无账户：首次使用，创建第一个账户（承接 legacy 数据）
   return (
-    <GateShell subtitle="创建本机账户，会话、记忆与配置将归属于它">
+    <GateShell subtitle={t('account.gate.create-a-local-account-to-own-your-sessi')}>
       <FirstAccountForm />
     </GateShell>
   );
@@ -237,6 +239,7 @@ function UserAvatar({ name, size }: { name: string; size: number }) {
 
 /** 绑定账户的解锁表单（locked 态，单密码框） */
 function UnlockForm() {
+  const t = useT();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -263,12 +266,12 @@ function UnlockForm() {
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        placeholder="登录密码"
+        placeholder={t('account.gate.login-password')}
         autoFocus
         disabled={busy}
       />
       <button type="submit" className="account-gate__go" disabled={busy || !password}>
-        {busy ? '解锁中…' : '解锁'}
+        {busy ? t('account.gate.unlocking') : t('account.gate.unlock')}
       </button>
       {error && <p className="account-gate__error">{error}</p>}
     </form>
@@ -282,6 +285,7 @@ function UnlockForm() {
  * 成功时后端进程内换绑账户，前端整页 reload。
  */
 function LoginForm({ account, onBack }: { account: Account; onBack: () => void }) {
+  const t = useT();
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -308,16 +312,16 @@ function LoginForm({ account, onBack }: { account: Account; onBack: () => void }
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        placeholder="登录密码"
+        placeholder={t('account.gate.login-password')}
         autoFocus
         disabled={busy}
       />
       <button type="submit" className="account-gate__go" disabled={busy || !password}>
         <LogIn size={15} strokeWidth={2} />
-        {busy ? '登录中…' : '登录'}
+        {busy ? t('account.gate.signing-in-2') : t('account.gate.sign-in')}
       </button>
       <button type="button" className="account-gate__back" onClick={onBack} disabled={busy}>
-        <ArrowLeft size={13} strokeWidth={2} /> 返回
+        <ArrowLeft size={13} strokeWidth={2} /> {t('account.gate.back')}
       </button>
       {error && <p className="account-gate__error">{error}</p>}
     </form>
@@ -326,6 +330,7 @@ function LoginForm({ account, onBack }: { account: Account; onBack: () => void }
 
 /** 首个账户创建（legacy 无账户态）：创建后自动登录 */
 function FirstAccountForm() {
+  const t = useT();
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
@@ -337,7 +342,7 @@ function FirstAccountForm() {
     const trimmed = name.trim();
     if (!trimmed || !password || busy) return;
     if (password !== confirm) {
-      setError('两次输入的密码不一致');
+      setError(t('account.gate.the-two-passwords-do-not-match'));
       return;
     }
     setBusy(true);
@@ -365,7 +370,7 @@ function FirstAccountForm() {
         className="account-gate__input"
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="账户名称"
+        placeholder={t('account.gate.account-name')}
         maxLength={32}
         autoFocus
         disabled={busy}
@@ -375,7 +380,7 @@ function FirstAccountForm() {
         type="password"
         value={password}
         onChange={(e) => setPassword(e.target.value)}
-        placeholder="登录密码（6-128 位）"
+        placeholder={t('account.gate.password-6-128-characters')}
         maxLength={128}
         disabled={busy}
       />
@@ -384,12 +389,12 @@ function FirstAccountForm() {
         type="password"
         value={confirm}
         onChange={(e) => setConfirm(e.target.value)}
-        placeholder="确认登录密码"
+        placeholder={t('account.gate.confirm-password')}
         maxLength={128}
         disabled={busy}
       />
       <button type="submit" className="account-gate__go" disabled={busy || !ready}>
-        {busy ? '创建中…' : '创建账户'}
+        {busy ? t('account.gate.creating') : t('account.gate.create-account')}
       </button>
       {error && <p className="account-gate__error">{error}</p>}
     </form>

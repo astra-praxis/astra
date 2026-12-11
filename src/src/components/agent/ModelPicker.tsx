@@ -10,6 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Activity, ChevronDown, Cpu, History, Loader2, RefreshCw, Search, X } from 'lucide-react';
 import { invoke } from '@tauri-apps/api/core';
 import { useChatToolbarStore, type ModelInfo } from '@/stores/chatToolbar';
+import { useT } from '@/lib/i18n';
 import './ModelPicker.scss';
 
 /** Provider → 模型列表（弹层打开时逐个懒加载；'loading' 占位） */
@@ -62,6 +63,7 @@ function pushRecent(entry: RecentEntry) {
 }
 
 export default function ModelPicker() {
+  const t = useT();
   const sourceType = useChatToolbarStore((s) => s.sourceType);
   const selectedProviderId = useChatToolbarStore((s) => s.selectedProviderId);
   const selectedModelPort = useChatToolbarStore((s) => s.selectedModelPort);
@@ -116,11 +118,11 @@ export default function ModelPicker() {
   const label = useMemo(() => {
     if (sourceType === 'model') {
       const m = runningModels.find((x) => x.port === selectedModelPort);
-      return m ? `${m.name} :${m.port}` : '本地模型';
+      return m ? `${m.name} :${m.port}` : t('agent.model-picker.local-model');
     }
     const modelName = overrideModelName ?? selectedProvider?.active_model ?? null;
-    return `${selectedProvider?.name ?? '未选择 Provider'}${modelName ? ` · ${modelName}` : ''}`;
-  }, [sourceType, selectedModelPort, overrideModelName, selectedProvider, runningModels]);
+    return `${selectedProvider?.name ?? t('agent.model-picker.no-provider-selected')}${modelName ? ` · ${modelName}` : ''}`;
+  }, [sourceType, selectedModelPort, overrideModelName, selectedProvider, runningModels, t]);
 
   // ===== 点击外部关闭 =====
   useEffect(() => {
@@ -172,7 +174,7 @@ export default function ModelPicker() {
     const st = useChatToolbarStore.getState();
     st.setSourceType('model');
     st.setSelectedModelPort(port);
-    pushRecent({ t: 'model', port, name: name ?? `本地模型 :${port}` });
+    pushRecent({ t: 'model', port, name: name ?? `${t('agent.model-picker.local-model')} :${port}` });
     setOpen(false);
   }
 
@@ -252,7 +254,7 @@ export default function ModelPicker() {
         className="mpick__box"
         onClick={() => setOpen((o) => !o)}
         disabled={isSending}
-        title="切换模型（本地模型 / API Provider）"
+        title={t('agent.model-picker.switch-model-local-model-api-provider')}
       >
         {sourceType === 'model' ? (
           <Cpu size={13} strokeWidth={2} />
@@ -264,13 +266,13 @@ export default function ModelPicker() {
       </button>
 
       {open && (
-        <div className="mpick__pop" role="listbox" aria-label="选择模型">
+        <div className="mpick__pop" role="listbox" aria-label={t('agent.model-picker.choose-model')}>
           <div className="mpick__search">
             <Search size={12} strokeWidth={2} />
             <input
               ref={searchRef}
               value={query}
-              placeholder="搜索模型 / Provider，↑↓ 选择，回车确认"
+              placeholder={t('agent.model-picker.search-models-providers-to-select-enter')}
               onChange={(e) => {
                 setQuery(e.target.value);
                 clearPointed();
@@ -278,7 +280,7 @@ export default function ModelPicker() {
               onKeyDown={onSearchKeyDown}
             />
             {query && (
-              <button type="button" className="mpick__search-clear" onClick={() => setQuery('')} aria-label="清空搜索">
+              <button type="button" className="mpick__search-clear" onClick={() => setQuery('')} aria-label={t('agent.model-picker.clear-search')}>
                 <X size={11} strokeWidth={2.2} />
               </button>
             )}
@@ -289,7 +291,7 @@ export default function ModelPicker() {
               本地模型已停）自动隐藏 */}
           {!q && recents.length > 0 && (
             <div className="mpick__group">
-              <div className="mpick__group-name">最近使用</div>
+              <div className="mpick__group-name">{t('agent.model-picker.recently-used')}</div>
               {recents.map((r) => {
                 if (r.t === 'model') {
                   const stillRunning = runningModels.some((m) => m.port === r.port);
@@ -348,7 +350,7 @@ export default function ModelPicker() {
                   strokeWidth={2.2}
                   className={`mpick__group-chev${collapsed.has('local') ? '' : ' is-open'}`}
                 />
-                本地模型
+                {t('agent.model-picker.local-model')}
                 <span className="mpick__group-count">{hitLocal.length}</span>
                 <span
                   role="button"
@@ -365,8 +367,8 @@ export default function ModelPicker() {
                       void useChatToolbarStore.getState().refreshRunningModels();
                     }
                   }}
-                  title="刷新运行中的本地模型"
-                  aria-label="刷新本地模型"
+                  title={t('agent.model-picker.refresh-running-local-models')}
+                  aria-label={t('agent.model-picker.refresh-local-models')}
                 >
                   <RefreshCw size={11} strokeWidth={2.2} />
                 </span>
@@ -383,7 +385,7 @@ export default function ModelPicker() {
                     className={`mpick__item${active ? ' is-active' : ''}`}
                     title={
                       m.external
-                        ? '该模型由 astra 之外启动（终端/脚本）'
+                        ? t('agent.model-picker.this-model-was-started-outside-astra-ter')
                         : undefined
                     }
                     onClick={() => pickLocal(m.port, `${m.name} :${m.port}`)}
@@ -422,7 +424,7 @@ export default function ModelPicker() {
                   (models === undefined || models === 'loading' ? (
                     <div className="mpick__hint">
                       <Loader2 size={11} strokeWidth={2.2} className="mpick__spin" />
-                      加载中…
+                      {t('agent.model-picker.loading')}
                     </div>
                   ) : (
                     modelList.map((m) => {
@@ -448,10 +450,10 @@ export default function ModelPicker() {
           })}
 
           {providers.length === 0 && !q && (
-            <div className="mpick__hint">尚未配置 Provider（可在「Providers」页添加）</div>
+            <div className="mpick__hint">{t('agent.model-picker.no-provider-configured-yet-add-one-on-th')}</div>
           )}
           {q && hitLocal.length === 0 && hitProviders.length === 0 && (
-            <div className="mpick__empty">没有匹配「{query}」的模型</div>
+            <div className="mpick__empty">{t('agent.model-picker.no-models-match-query', { query })}</div>
           )}
           </div>
         </div>

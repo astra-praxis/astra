@@ -25,56 +25,56 @@ export interface SettingsSectionDef {
 export const PREFERENCE_SECTIONS: SettingsSectionDef[] = [
   {
     id: 'general',
-    label: '常规',
-    desc: '调整外观和项目扫描的默认行为',
+    label: 'settings.nav.general',
+    desc: 'settings.nav.general.desc',
     component: GeneralSettings,
   },
   {
     id: 'account',
-    label: '账户',
-    desc: '本地多账户：创建账户、冷切换启动，首个账户自动迁移旧数据',
+    label: 'settings.nav.account',
+    desc: 'settings.nav.account.desc',
     component: AccountSettings,
   },
   {
     id: 'agent',
-    label: 'Agent 行为',
-    desc: '控制 Agent 执行任务时的确认策略与能力边界',
+    label: 'settings.nav.agent',
+    desc: 'settings.nav.agent.desc',
     component: AgentSettings,
   },
   {
     id: 'memory',
-    label: '记忆',
-    desc: '会话记忆的总结方式与模型来源',
+    label: 'settings.nav.memory',
+    desc: 'settings.nav.memory.desc',
     component: MemorySettings,
   },
   {
     id: 'search',
-    label: '搜索',
-    desc: 'Agent 联网搜索（search_web）使用的后端',
+    label: 'settings.nav.search',
+    desc: 'settings.nav.search.desc',
     component: SearchSettings,
   },
   {
     id: 'remote',
-    label: '设备与中继',
-    desc: '手机遥控的持久设备密钥与公网中继接入',
+    label: 'settings.nav.remote',
+    desc: 'settings.nav.remote.desc',
     component: RemoteSettings,
   },
   {
     id: 'tool-config',
-    label: '工具配置目录',
-    desc: '切换 Claude Code / Codex / OpenCode 等 Agent 工具使用的配置目录',
+    label: 'settings.nav.tool-config',
+    desc: 'settings.nav.tool-config.desc',
     component: ToolConfigSettings,
   },
   {
     id: 'season',
-    label: '季节氛围',
-    desc: '24 节气对应的对话框粒子与冰冻/雾/光效果',
+    label: 'settings.nav.season',
+    desc: 'settings.nav.season.desc',
     component: SeasonSettings,
   },
   {
     id: 'image-gen',
-    label: '图片生成',
-    desc: 'generate_image 工具的网关与模型配置',
+    label: 'settings.nav.image-gen',
+    desc: 'settings.nav.image-gen.desc',
     component: ImageGenerationSettings,
   },
 ];
@@ -82,14 +82,14 @@ export const PREFERENCE_SECTIONS: SettingsSectionDef[] = [
 export const DEV_SECTIONS: SettingsSectionDef[] = [
   {
     id: 'editor',
-    label: '默认编辑器',
-    desc: '点击工作空间的项目卡片时，使用此编辑器打开项目目录',
+    label: 'settings.nav.editor',
+    desc: 'settings.nav.editor.desc',
     component: DevelopmentSettings,
   },
   {
     id: 'workspace',
-    label: '工作空间',
-    desc: '添加多个工作空间目录，在主页可一键切换',
+    label: 'settings.nav.workspace',
+    desc: 'settings.nav.workspace.desc',
     component: WorkspaceSettings,
   },
 ];
@@ -98,7 +98,7 @@ export const ALL_SECTIONS: SettingsSectionDef[] = [...PREFERENCE_SECTIONS, ...DE
 
 /** 管理与资源：独立管理页面的跨页入口，不是设置项（图标见 settings-icons.ts） */
 export const RESOURCE_LINKS: { label: string; to: string }[] = [
-  { label: '模型管理', to: '/models' },
-  { label: 'AI 服务商', to: '/providers' },
-  { label: '工具箱', to: '/tools' },
+  { label: 'settings.nav.models', to: '/models' },
+  { label: 'settings.nav.providers', to: '/providers' },
+  { label: 'settings.nav.tools', to: '/tools' },
 ];

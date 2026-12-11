@@ -217,6 +217,8 @@ pub fn run() {
                     std::process::exit(1);
                 }
             }
+            // 宿主侧文案语言：与运行时 TextPack 同源（设置 auto 时跟随系统）
+            app::i18n::set_language(app::settings::effective_language(app.handle()));
             match app::accounts::InstanceLock::acquire(&app_root) {
                 Ok(lock) => {
                     app.manage(app::accounts::InstanceLockState(std::sync::Mutex::new(
@@ -349,6 +351,7 @@ pub fn run() {
             app::workspace::list_dir_entries,
             app::workspace::create_project,
             app::settings::get_settings,
+            app::settings::get_effective_language,
             app::settings::save_settings,
             app::settings::tool_config_catalog,
             app::settings::tool_config_open_dir,

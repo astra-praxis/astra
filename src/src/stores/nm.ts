@@ -5,6 +5,7 @@
 import { create } from 'zustand';
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
+import { tx } from '@/lib/i18n';
 
 // ===== 类型 =====
 export interface NodeModulesInfo {
@@ -50,17 +51,17 @@ export const useNmStore = create<NmState>((set, get) => ({
 
   /** 停止扫描 */
   stopScan: () => {
-    set({ cancelled: true, progress: '正在停止...' });
+    set({ cancelled: true, progress: tx('tools.nm.stopping') });
   },
 
   /** 扫描指定工作空间下的 node_modules */
   startScan: async (workspacePath: string) => {
     if (get().scanning) return;
-    set({ cancelled: false, scanning: true, error: '', progress: '正在扫描 node_modules...', activePath: workspacePath });
+    set({ cancelled: false, scanning: true, error: '', progress: tx('tools.nm.scanning'), activePath: workspacePath });
     // 监听后端实时推送的扫描进度（当前文件夹名）
     const unlisten = await listen<string>('nm-scan-progress', (e) => {
       if (!useNmStore.getState().cancelled) {
-        set({ progress: `正在扫描: ${e.payload}` });
+        set({ progress: tx('tools.nm.scanning-path', { path: e.payload }) });
       }
     });
     try {
@@ -69,14 +70,14 @@ export const useNmStore = create<NmState>((set, get) => ({
         maxDepth: 15,
       });
       if (get().cancelled) {
-        set({ progress: '已取消' });
+        set({ progress: tx('tools.nm.cancelled') });
         return [];
       }
       nmCache.set(workspacePath, result);
       set({ progress: '' });
       return result;
     } catch (e) {
-      set({ error: `扫描失败: ${e}`, progress: '' });
+      set({ error: tx('tools.nm.scan-failed', { error: String(e) }), progress: '' });
       return [];
     } finally {
       unlisten();
@@ -86,15 +87,15 @@ export const useNmStore = create<NmState>((set, get) => ({
 
   /** 清理单个 */
   cleanSingle: async (path: string) => {
-    set({ cleaning: true, error: '', progress: '正在删除...' });
+    set({ cleaning: true, error: '', progress: tx('tools.nm.deleting') });
     try {
       const result = await invoke<CleanResult>('clean_node_modules', { paths: [path] });
       if (result.failed_paths.length > 0) {
-        set({ error: `删除失败: ${result.failed_paths[0][1]}` });
+        set({ error: tx('tools.nm.delete-failed', { error: result.failed_paths[0][1] }) });
       }
       return result.cleaned_paths;
     } catch (e) {
-      set({ error: `删除失败: ${e}` });
+      set({ error: tx('tools.nm.delete-failed', { error: String(e) }) });
       return [];
     } finally {
       set({ cleaning: false, progress: '' });
@@ -104,16 +105,16 @@ export const useNmStore = create<NmState>((set, get) => ({
   /** 清理全部 */
   cleanAll: async (paths: string[]) => {
     if (paths.length === 0 || get().cleaning) return;
-    set({ cleaning: true, error: '', progress: `正在清理 ${paths.length} 个 node_modules...` });
+    set({ cleaning: true, error: '', progress: tx('tools.nm.cleaning', { n: paths.length }) });
     try {
       const result = await invoke<CleanResult>('clean_node_modules', { paths });
       if (result.failed_paths.length > 0) {
-        set({ error: `${result.failed_paths.length} 个目录删除失败` });
+        set({ error: tx('tools.nm.failed-dirs', { n: result.failed_paths.length }) });
       }
       set({ progress: '' });
       return result.cleaned_paths;
     } catch (e) {
-      set({ error: `清理失败: ${e}`, progress: '' });
+      set({ error: tx('tools.nm.clean-failed', { error: String(e) }), progress: '' });
       return [];
     } finally {
       set({ cleaning: false });

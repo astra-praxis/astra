@@ -11,6 +11,7 @@
  * 5. 把手机的 PC 文件浏览 / 目录切换（fs_*）转给桌面既有文件能力
  */
 import { invoke } from '@tauri-apps/api/core';
+import { tx } from '@/lib/i18n';
 import { listen } from '@tauri-apps/api/event';
 import { create } from 'zustand';
 import { useAgentStore, ensureAgentListeners, type UserImage } from '@/stores/agent';
@@ -371,7 +372,7 @@ function applyPlan(plan: EnqueuePlan): boolean {
       // newTab 在 sessionBusy 下静默 no-op（plan 阶段已排除，这里兜底防竞态）；
       // 没切过去就绝不入队，否则消息进错会话
       if (useAgentStore.getState().sessionId === st.sessionId && !(st.isDraft && st.entries.length === 0)) {
-        phoneToast('桌面端正在运行其他会话，暂时无法切换，请稍后再试');
+        phoneToast(tx('agent.store.switch-busy'));
         return false;
       }
       return true;
@@ -381,16 +382,16 @@ function applyPlan(plan: EnqueuePlan): boolean {
       st.activateSession(meta);
       // activateSession 在 sessionBusy 下静默 no-op：换失败绝不入队，否则消息进错会话
       if (useAgentStore.getState().sessionId !== plan.id) {
-        phoneToast('桌面端正在运行其他会话，暂时无法切换，请稍后再试');
+        phoneToast(tx('agent.store.switch-busy'));
         return false;
       }
       return true;
     }
     case 'missing':
-      phoneToast('会话不存在');
+      phoneToast(tx('agent.store.session-not-found'));
       return false;
     case 'blocked':
-      phoneToast('桌面端正在运行其他会话，暂时无法切换，请稍后再试');
+      phoneToast(tx('agent.store.switch-busy'));
       return false;
   }
 }
@@ -450,18 +451,18 @@ async function directSend(
   };
   // 工具栏校验（与 startRun 同语义）：确定性失败，入队也必失败 → 只提示不入队
   if (toolbar.sourceType === 'model' && !toolbar.selectedModelPort) {
-    return invalid('请先在标题栏选择一个运行中的本地模型');
+    return invalid(tx('agent.page.pick-a-running-local-model-in-the-title'));
   }
   if (toolbar.sourceType === 'provider') {
     const provider = toolbar.providers.find((p) => p.id === toolbar.selectedProviderId) ?? null;
     const name = toolbar.overrideModelName ?? provider?.active_model ?? null;
-    if (!provider) return invalid('请先在输入框下方选择一个 API 提供者');
-    if (!name) return invalid('请先在输入框下方选择模型');
+    if (!provider) return invalid(tx('agent.page.pick-an-api-provider-below-the-input-fir'));
+    if (!name) return invalid(tx('agent.page.pick-a-model-below-the-input-first'));
   }
   try {
     await ensureAgentListeners();
   } catch (e) {
-    return invalid(`事件监听失败：${String(e)}`);
+    return invalid(tx('agent.page.failed-to-attach-event-listener-error', { error: String(e) }));
   }
   // 后置守卫（plan 阶段是前置守卫）：applyPlan 之后状态可能已变
   const st = useAgentStore.getState();
@@ -497,7 +498,7 @@ async function directSend(
     return 'sent';
   } catch (e) {
     useAgentStore.getState().setRunState(false, null);
-    invalid(`发送失败：${String(e)}`);
+    invalid(tx('agent.store.send-failed', { error: String(e) }));
     return 'failed';
   }
 }
@@ -531,13 +532,13 @@ async function handleEnqueue(payload: {
         );
         saved.push(info.path);
       } catch (e) {
-        phoneToast(`文件「${f.name}」保存失败：${String(e)}`);
+        phoneToast(tx('agent.store.file-save-failed', { name: f.name, error: String(e) }));
         return;
       }
     }
     const names = files.map((f) => f.name).join('、');
-    filePrefix = `【用户从手机上传的 ${files.length} 个文件已复制到：\n${saved.join('\n')}\n请先用 read_file 工具读取这些文件，再处理下方指令】\n\n`;
-    fileSuffix = `\n📎 上传文件：${names}，已让 Agent 先读取`;
+    filePrefix = tx('agent.store.phone-upload-prompt', { count: files.length, list: saved.join('\n') }) + '\n\n';
+    fileSuffix = tx('agent.store.phone-upload-suffix', { names });
   }
   // 手机附图：agent_normalize_image 归一化为规范 PNG（尺寸/字节预算与桌面同款，
   // 单请求 ≤ 4 张）；归一化失败只丢图不丢消息
@@ -550,7 +551,7 @@ async function handleEnqueue(payload: {
       );
       images.push(n);
     } catch (e) {
-      phoneToast(`图片跳过：${String(e)}`);
+      phoneToast(tx('agent.store.image-skipped', { error: String(e) }));
     }
   }
   if (images.length > 4) images.length = 4;
@@ -588,18 +589,18 @@ async function handleEnqueue(payload: {
     // 空闲直发：跳过队列直接起跑（消息不在队列面板闪现）；msg_id/附图透传供手机收养与回显
     const expectedId = useAgentStore.getState().sessionId;
     const outcome = await directSend(rawText, taskText, parsed.skill, expectedId, payload.sender, payload.msg_id, images);
-    if (outcome === 'sent') phoneToast('已发送');
+    if (outcome === 'sent') phoneToast(tx('agent.store.sent'));
     if (outcome === 'queued') {
       // PC 此刻忙 / 会话被切走：兑底入队（准入拒绝不丢消息），续发 effect 接手
       useAgentStore.getState().enqueueMessage(rawText, taskText, parsed.skill, { sender: payload.sender, originMsgId: payload.msg_id ?? undefined }, images);
-      phoneToast('PC 正忙，已加入队列');
+      phoneToast(tx('agent.store.queued-busy'));
     }
     // 'failed'：提示已在 directSend 内弹出，不入队（见 DirectSendOutcome 注释）
     return;
   }
   // 目标正在运行：入队等本轮结束后的既有续发
   useAgentStore.getState().enqueueMessage(rawText, taskText, parsed.skill, { sender: payload.sender, originMsgId: payload.msg_id ?? undefined }, images);
-  phoneToast('已加入队列，本轮结束后自动发送');
+  phoneToast(tx('agent.store.queued-after-turn'));
 }
 
 // ===== 队列镜像 → 桥 =====
@@ -655,7 +656,7 @@ function buildConfigPayload(): { type: 'config'; config: MobileConfig } {
       provider_models: tb.providerModels.map((m) => ({ id: m.id, name: m.name ?? m.id })),
       running_models: tb.runningModels.map((m) => ({
         port: m.port,
-        label: m.model_name || m.name || `端口 ${m.port}`,
+        label: m.model_name || m.name || tx('agent.store.port', { n: m.port }),
       })),
       thinking_enabled: ag.thinkingEnabled,
       thinking_effort: ag.thinkingEffort,
@@ -749,7 +750,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
         const projectRoot = useAgentStore.getState().projectPath;
         if (!projectRoot) {
           invoke('mobile_bridge_server_event', {
-            value: { type: 'fs_files_result', req_id: reqId, error: '桌面端未打开项目' },
+            value: { type: 'fs_files_result', req_id: reqId, error: tx('agent.store.no-project-open') },
           }).catch(() => {});
           break;
         }
@@ -773,7 +774,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
         const projectRoot = useAgentStore.getState().projectPath;
         if (!projectRoot) {
           invoke('mobile_bridge_server_event', {
-            value: { type: 'fs_read_result', req_id: reqId, error: '桌面端未打开项目' },
+            value: { type: 'fs_read_result', req_id: reqId, error: tx('agent.store.no-project-open') },
           }).catch(() => {});
           break;
         }
@@ -811,11 +812,11 @@ async function handleBridgeEvent(ev: BridgeEvent) {
         const target = String(ev.path ?? '').trim();
         const agent = useAgentStore.getState();
         if (!target || !mobileDirCandidates(agent.projectPath).some((d) => d.path === target)) {
-          respondFsSetDir(reqId, null, '该目录不在 PC 端可选范围内');
+          respondFsSetDir(reqId, null, tx('agent.store.dir-out-of-range'));
           break;
         }
         if (agent.sessionBusy) {
-          respondFsSetDir(reqId, null, 'PC 端正在运行，请结束后再切换目录');
+          respondFsSetDir(reqId, null, tx('agent.store.pc-busy-switch-dir'));
           break;
         }
         if (target !== agent.projectPath) {
@@ -823,7 +824,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
           agent.openDraftForProject(target);
         }
         respondFsSetDir(reqId, useAgentStore.getState().projectPath || target, null);
-        phoneToast('PC 目录已切换');
+        phoneToast(tx('agent.store.dir-switched'));
       }
       break;
     case 'queue_reorder':
@@ -849,7 +850,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
       if (plan.kind === 'local') {
         // 直设而非 setter：避免 fetchProviderModels 的 fallback 覆盖选择（本地来源不涉及该异步）
         useChatToolbarStore.setState({ sourceType: 'model', selectedModelPort: plan.port });
-        phoneToast('已切换本地模型');
+        phoneToast(tx('agent.store.switched-local-model'));
       } else {
         // 两步流：先切 provider（override 同步带过），模型列表拉完后 config 重推，
         // 手机端再选具体模型。直设绕开 selectProvider 的同步竞态
@@ -859,7 +860,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
           overrideModelName: plan.model,
         });
         void useChatToolbarStore.getState().fetchProviderModels();
-        phoneToast(plan.model ? '已切换模型' : '已切换提供者');
+        phoneToast(plan.model ? tx('agent.store.switched-model') : tx('agent.store.switched-provider'));
       }
       scheduleConfigPush();
       break;
@@ -875,7 +876,7 @@ async function handleBridgeEvent(ev: BridgeEvent) {
     case 'set_auto_mode': {
       const mode = normalizeAutoMode(ev.mode);
       if (!mode) {
-        phoneToast('未知的放权级别');
+        phoneToast(tx('agent.store.unknown-auto-mode'));
         break;
       }
       useAgentStore.getState().setAutoMode(mode);
@@ -962,7 +963,7 @@ export function ensureMobileBridge(): Promise<void> {
           try { result.value(); } catch (error) { errors.push(error); }
         }
       }
-      throw new AggregateError(errors, '手机遥控桥监听注册失败');
+      throw new AggregateError(errors, tx('agent.store.bridge-listen-failed'));
     }
     ready = true;
   })().catch((error: unknown) => {

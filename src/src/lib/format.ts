@@ -1,7 +1,9 @@
 /**
  * 全局共享的格式化工具。
  * 注意：不同页面对时间戳的语义不同（秒级/毫秒级），按语义选用对应函数。
+ * 文案走 i18n 的 `tx()`（非组件环境，直接读当前语言）。
  */
+import { tx } from '@/lib/i18n';
 
 function pad2(n: number): string {
   return String(n).padStart(2, '0');
@@ -12,7 +14,7 @@ function pad2(n: number): string {
 /** 账户名展示：首字母大写（仅 ASCII 字母，中文不受影响），空名兜底「账户」 */
 export function formatAccountName(name: string | null | undefined): string {
   const trimmed = (name ?? '').trim();
-  if (!trimmed) return '账户';
+  if (!trimmed) return tx('common.account');
   return trimmed.charAt(0).toUpperCase() + trimmed.slice(1);
 }
 
@@ -66,8 +68,8 @@ export function formatRelativeSec(ts: number | null): string {
   const d = new Date(ts * 1000);
   const now = new Date();
   const diff = now.getTime() - d.getTime();
-  if (diff < 60000) return '刚刚';
-  if (diff < 3600000) return `${Math.floor(diff / 60000)} 分钟前`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)} 小时前`;
+  if (diff < 60000) return tx('common.just-now');
+  if (diff < 3600000) return tx('common.minutes-ago', { n: Math.floor(diff / 60000) });
+  if (diff < 86400000) return tx('common.hours-ago', { n: Math.floor(diff / 3600000) });
   return `${d.getMonth() + 1}/${d.getDate()} ${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
 }

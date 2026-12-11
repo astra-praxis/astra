@@ -8,11 +8,19 @@ import { useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router';
 import { Archive, Bot, Loader2, Search } from 'lucide-react';
 import { hasPendingDecision, useAgentStore } from '@/stores/agent';
+import { useT } from '@/lib/i18n';
 import type { AgentSessionMeta } from '@/pages/agent/AgentHistoryPanel';
 
 type Bucket = '今天' | '昨天' | '更早';
 
 const BUCKET_ORDER: Bucket[] = ['今天', '昨天', '更早'];
+
+/** 分桶名只用于分组逻辑，展示时按 key 翻译 */
+const BUCKET_KEY: Record<Bucket, string> = {
+  今天: 'layout.sidebar.today',
+  昨天: 'layout.sidebar.yesterday',
+  更早: 'layout.sidebar.earlier',
+};
 
 function bucketOf(ts: number): Bucket {
   const d = new Date(ts * 1000);
@@ -39,6 +47,7 @@ interface Props {
 
 export default function SidebarPanel({ onSearch, showSearchButton }: Props) {
   const navigate = useNavigate();
+  const t = useT();
 
   const sessions = useAgentStore((s) => s.sessions);
   const sessionId = useAgentStore((s) => s.sessionId);
@@ -83,16 +92,16 @@ export default function SidebarPanel({ onSearch, showSearchButton }: Props) {
   return (
     <div className="side-panel">
       {showSearchButton && onSearch && (
-        <button type="button" className="side-search-entry" onClick={onSearch} title="搜索（⌘K）">
+        <button type="button" className="side-search-entry" onClick={onSearch} title={t('layout.sidebar.search-k')}>
           <Search size={13} strokeWidth={1.9} />
-          搜索对话或工作空间…
+          {t('layout.sidebar.search-conversations-or-workspaces')}
         </button>
       )}
 
       <div className="side-list">
         {buckets.map((b) => (
           <div key={b.name} className="side-group">
-            <div className="side-group__name">{b.name}</div>
+            <div className="side-group__name">{t(BUCKET_KEY[b.name])}</div>
             {b.items.map((s) => {
               const p = parked[s.id];
               const isFlat = s.id === sessionId;
@@ -114,20 +123,20 @@ export default function SidebarPanel({ onSearch, showSearchButton }: Props) {
                   }}
                   title={s.title}
                 >
-                  <span className="side-item__title">{s.title || 'Agent 会话'}</span>
+                  <span className="side-item__title">{s.title || t('layout.sidebar.agent-session')}</span>
                   <span className="side-item__meta">
-                    {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || '纯聊天'}
+                    {s.project_name || (s.project_path ? s.project_path.split('/').pop() : '') || t('layout.sidebar.plain-chat')}
                     <span className="side-item__sep">·</span>
                     {formatTime(s.updated_at)}
                     {runningHere ? (
                       <span className="side-item__state is-running">
                         <Loader2 size={9} strokeWidth={2.4} className="side-item__spin" />
-                        运行中
+                        {t('layout.sidebar.running')}
                       </span>
                     ) : waiting ? (
-                      <span className="side-item__state is-waiting">待处理</span>
+                      <span className="side-item__state is-waiting">{t('layout.sidebar.needs-attention')}</span>
                     ) : open ? (
-                      <span className="side-item__state">打开中</span>
+                      <span className="side-item__state">{t('layout.sidebar.open')}</span>
                     ) : null}
                   </span>
                   <span
@@ -138,7 +147,7 @@ export default function SidebarPanel({ onSearch, showSearchButton }: Props) {
                       e.stopPropagation();
                       archive(s.id, !s.archived);
                     }}
-                    title="归档会话（不删除，可在已归档中找回）"
+                    title={t('layout.sidebar.archive-kept-recoverable-under-archived')}
                   >
                     <Archive size={11} strokeWidth={1.8} />
                   </span>
@@ -151,7 +160,7 @@ export default function SidebarPanel({ onSearch, showSearchButton }: Props) {
         {empty && (
           <div className="side-empty">
             <Bot size={20} strokeWidth={1.5} />
-            <p>还没有会话记录</p>
+            <p>{t('layout.sidebar.no-sessions-yet')}</p>
           </div>
         )}
       </div>

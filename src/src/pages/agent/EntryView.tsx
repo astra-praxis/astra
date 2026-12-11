@@ -33,15 +33,16 @@ import { languageForPath } from '@/components/agent/monacoLanguages';
 import { ArtifactList } from '@/components/agent/ArtifactList';
 import FilePathText from '@/components/agent/FilePathText';
 import { useAgentStore, userImageUrl, type Entry } from '@/stores/agent';
+import { useT } from '@/lib/i18n';
 import type { UserSkillLite } from '@/hooks/useSlash';
 
 const STATUS_LABEL: Record<string, string> = {
-  analyzing: '分析中',
-  executing_tool: '执行工具',
-  awaiting_permission: '等待确认',
-  finalizing: '收尾中',
-  compacting: '压缩上下文',
-  persisting: '保存上下文',
+  analyzing: 'agent.status.analyzing',
+  executing_tool: 'agent.status.executing-tool',
+  awaiting_permission: 'agent.status.awaiting-permission',
+  finalizing: 'agent.status.finalizing',
+  compacting: 'agent.status.compacting',
+  persisting: 'agent.status.persisting',
 };
 
 /** agent_tasks_running 里的子 Agent 任务条目（delegate_task 卡实时活动用） */
@@ -59,19 +60,19 @@ interface SubagentLiveTask {
 
 // 权限确认卡文案按工具区分（未收录的工具用兜底文案）
 const PERM_ACTION_LABEL: Record<string, string> = {
-  write_file: '请求写入文件',
-  edit_file: '请求修改文件',
-  copy_path: '请求复制文件/目录',
-  move_path: '请求移动/重命名',
-  create_directory: '请求创建目录',
-  shell_execute: '请求执行命令',
-  shell_background: '请求后台启动进程',
-  shell_kill: '请求停止后台进程',
-  build_docx: '请求生成 docx 文档',
-  extract_document: '请求转换文档为 Markdown',
-  fetch: '请求抓取网页',
-  read_file: '请求读取文件',
-  list_files: '请求列出目录',
+  write_file: 'agent.perm.write-file',
+  edit_file: 'agent.perm.edit-file',
+  copy_path: 'agent.perm.copy-path',
+  move_path: 'agent.perm.move-path',
+  create_directory: 'agent.perm.create-directory',
+  shell_execute: 'agent.perm.shell-execute',
+  shell_background: 'agent.perm.shell-background',
+  shell_kill: 'agent.perm.shell-kill',
+  build_docx: 'agent.perm.build-docx',
+  extract_document: 'agent.perm.extract-document',
+  fetch: 'agent.perm.fetch',
+  read_file: 'agent.perm.read-file',
+  list_files: 'agent.perm.list-files',
 };
 
 
@@ -171,12 +172,13 @@ export function userMsgPreview(text: string | undefined): string {
 
 /** 消息级复制按钮（用户气泡 / 助手消息右上角，hover 浮现） */
 function MessageCopyButton({ text, className = '' }: { text: string; className?: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <button
       type="button"
       className={`aentry__copy${copied ? ' is-copied' : ''}${className ? ` ${className}` : ''}`}
-      title={copied ? '已复制' : '复制原文'}
+      title={copied ? t('agent.entry.copied') : t('agent.entry.copy-text')}
       onClick={async (e) => {
         e.stopPropagation();
         try {
@@ -195,13 +197,14 @@ function MessageCopyButton({ text, className = '' }: { text: string; className?:
 
 // 助手消息底部的常驻复制（区别于用户气泡右上角的悬浮复制）：非流式时才出现
 function AssistantCopyFooter({ text }: { text: string }) {
+  const t = useT();
   const [copied, setCopied] = useState(false);
   return (
     <div className="aentry__foot">
       <button
         type="button"
         className={`aentry__foot-copy${copied ? ' is-copied' : ''}`}
-        title={copied ? '已复制' : '复制全文'}
+        title={copied ? t('agent.entry.copied') : t('agent.entry.copy-full-text')}
         onClick={async () => {
           try {
             await navigator.clipboard.writeText(text);
@@ -213,7 +216,7 @@ function AssistantCopyFooter({ text }: { text: string }) {
         }}
       >
         {copied ? <Check size={12} strokeWidth={2.2} /> : <Copy size={12} strokeWidth={1.8} />}
-        {copied ? '已复制' : '复制'}
+        {copied ? t('agent.entry.copied') : t('agent.entry.copy')}
       </button>
     </div>
   );
@@ -256,8 +259,9 @@ function EntriesOverscroll() {
 export const VIRTUOSO_COMPONENTS = { Item: EntryItem, Footer: EntriesOverscroll };
 
 function StatusLine({ status }: { status: string | null }) {
+  const t = useT();
   return (
-    <div className="agent-statusline" title={(status && STATUS_LABEL[status]) || '运行中'}>
+    <div className="agent-statusline" title={(status && t(STATUS_LABEL[status])) || t('agent.status.running')}>
       <span className="agent-statusline__dot" />
       <span className="agent-statusline__dot" />
       <span className="agent-statusline__dot" />
@@ -293,6 +297,7 @@ export const EntryView = memo(function EntryView({
   /** 开启链接拦截：assistant 消息里的 http(s) 链接在右侧预览面板打开 */
   linkPreview?: boolean;
 }) {
+  const t = useT();
   switch (entry.kind) {
     case 'user': {
       const { refs, body } = parseUserRefs(entry.text, skills, fileSet);
@@ -310,8 +315,8 @@ export const EntryView = memo(function EntryView({
               <button
                 type="button"
                 className="aentry__editbtn"
-                title="编辑重发"
-                aria-label="编辑重发"
+                title={t('agent.entry.edit-resend')}
+                aria-label={t('agent.entry.edit-resend')}
                 onClick={() => onEdit(index)}
               >
                 <Pencil size={12} strokeWidth={1.8} />
@@ -325,7 +330,7 @@ export const EntryView = memo(function EntryView({
                     key={i}
                     className="aentry__img"
                     src={userImageUrl(img)}
-                    alt={`附图 ${i + 1}`}
+                    alt={t('agent.entry.image-n', { n: i + 1 })}
                     loading="lazy"
                   />
                 ))}
@@ -335,11 +340,11 @@ export const EntryView = memo(function EntryView({
               <div className="aentry__refs">
                 {refs.map((r, i) =>
                   r.kind === 'skill' ? (
-                    <span key={i} className="aentry__ref aentry__ref--skill" title={`技能 ${r.name}`}>
+                    <span key={i} className="aentry__ref aentry__ref--skill" title={t('agent.entry.skill-name', { name: r.name })}>
                       <Sparkles size={11} strokeWidth={2} />/{r.name}
                     </span>
                   ) : (
-                    <span key={i} className="aentry__ref aentry__ref--file" title={`文件 ${r.name}`}>
+                    <span key={i} className="aentry__ref aentry__ref--file" title={t('agent.entry.file-name', { name: r.name })}>
                       <FileText size={11} strokeWidth={2} />{r.name}
                     </span>
                   ),
@@ -374,7 +379,7 @@ export const EntryView = memo(function EntryView({
         </div>
       );
     case 'thinking':
-      return <StreamBlock text={entry.text} done={entry.done} title="思考过程" icon={<Brain size={13} strokeWidth={1.8} />} />;
+      return <StreamBlock text={entry.text} done={entry.done} title={t('agent.entry.reasoning')} icon={<Brain size={13} strokeWidth={1.8} />} />;
     case 'tool':
       return <ToolEntry entry={entry} onDecide={onDecide} />;
     case 'file_changes':
@@ -383,7 +388,7 @@ export const EntryView = memo(function EntryView({
       return <QuestionEntry entry={entry} onAnswer={onAnswer} />;
     case 'permission': {
       const pending = entry.state === 'pending';
-      const label = PERM_ACTION_LABEL[entry.toolName] ?? '请求执行操作';
+      const label = t(PERM_ACTION_LABEL[entry.toolName] ?? 'agent.perm.default');
       return (
         <div className={`aentry aentry--permission is-${entry.state}`}>
           <div className="aentry__perm-head">
@@ -395,16 +400,16 @@ export const EntryView = memo(function EntryView({
             <div className="aentry__perm-actions">
               <button type="button" className="is-allow" onClick={() => void onDecide(entry.callId, true)}>
                 <Check size={13} strokeWidth={2} />
-                批准
+                {t('agent.entry.approve')}
               </button>
               <button type="button" className="is-deny" onClick={() => void onDecide(entry.callId, false)}>
                 <X size={13} strokeWidth={2} />
-                拒绝
+                {t('agent.entry.deny')}
               </button>
             </div>
           ) : (
             <div className={`aentry__perm-state is-${entry.state}`}>
-              {entry.state === 'allowed' ? '已批准' : entry.state === 'expired' ? '已失效' : '已拒绝'}
+              {entry.state === 'allowed' ? t('agent.entry.approved') : entry.state === 'expired' ? t('agent.entry.expired') : t('agent.entry.denied')}
             </div>
           )}
         </div>
@@ -415,7 +420,7 @@ export const EntryView = memo(function EntryView({
     case 'terminal':
       return (
         <div className="aentry aentry--terminal is-completed">
-          <CircleCheck size={13} strokeWidth={1.8} /> 任务完成
+          <CircleCheck size={13} strokeWidth={1.8} /> {t('agent.entry.task-complete')}
         </div>
       );
   }
@@ -430,6 +435,7 @@ function QuestionEntry({
   entry: Extract<Entry, { kind: 'question' }>;
   onAnswer: (questionId: string, answer: string | null) => void;
 }) {
+  const t = useT();
   const [freeText, setFreeText] = useState('');
   const answered = entry.answer !== undefined || entry.declined;
   return (
@@ -440,7 +446,7 @@ function QuestionEntry({
       </div>
       {answered ? (
         <div className={`aentry__q-state${entry.declined ? ' is-declined' : ''}`}>
-          {entry.declined ? '未回答' : `你的回答：${entry.answer}`}
+          {entry.declined ? t('agent.entry.not-answered') : t('agent.entry.your-answer-answer', { answer: entry.answer ?? '' })}
         </div>
       ) : (
         <div className="aentry__q-body">
@@ -462,7 +468,7 @@ function QuestionEntry({
               <input
                 type="text"
                 value={freeText}
-                placeholder={entry.options.length > 0 ? '或输入自定义回答…' : '输入你的回答…'}
+                placeholder={entry.options.length > 0 ? t('agent.entry.or-type-a-custom-answer') : t('agent.entry.type-your-answer')}
                 onChange={(e) => setFreeText(e.target.value)}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && freeText.trim()) {
@@ -477,14 +483,14 @@ function QuestionEntry({
                 onClick={() => onAnswer(entry.questionId, freeText.trim())}
               >
                 <Check size={13} strokeWidth={2} />
-                回答
+                {t('agent.entry.answer')}
               </button>
             </div>
           )}
           <div className="aentry__q-actions">
             <button type="button" className="is-deny" onClick={() => onAnswer(entry.questionId, null)}>
               <X size={13} strokeWidth={2} />
-              取消回答
+              {t('agent.entry.cancel-answer')}
             </button>
           </div>
         </div>
@@ -582,6 +588,7 @@ function ToolEntry({
   entry: Extract<Entry, { kind: 'tool' }>;
   onDecide: (callId: string, allow: boolean) => Promise<void>;
 }) {
+  const t = useT();
   const [open, setOpen] = useState(false);
   const perm = entry.perm;
   const toolKind = toolKindOf(entry.toolName);
@@ -629,14 +636,14 @@ function ToolEntry({
   const hasBody = !!(previewText || showResult || showArtifacts);
   const previewTitle =
     entry.toolName === 'write_file'
-      ? '写入内容'
+      ? t('agent.entry.written-content')
       : entry.toolName === 'read_file'
-        ? '文件内容'
+        ? t('agent.entry.file-content')
         : entry.toolName === 'edit_file'
-          ? '修改对照'
+          ? t('agent.entry.changes')
           : entry.toolName === 'shell_execute' || entry.toolName === 'shell_background'
-            ? '命令'
-            : '参数';
+            ? t('agent.entry.command')
+            : t('agent.entry.arguments');
   // shell_background 完成后：从结果中取 task_id，提供「预览」入口（host 从日志检测地址后开窗）
   const bgTaskId =
     entry.toolName === 'shell_background' && entry.status === 'completed' && entry.result
@@ -703,7 +710,7 @@ function ToolEntry({
         type="button"
         className="aentry__tool-head"
         onClick={() => hasBody && setOpen((v) => !v)}
-        title={hasBody ? (open ? '收起' : '展开结果') : undefined}
+        title={hasBody ? (open ? t('agent.entry.collapse') : t('agent.entry.show-result')) : undefined}
       >
         {entry.status === 'running' ? (
           <Loader2 size={13} strokeWidth={2} className="aentry__spin" />
@@ -725,14 +732,14 @@ function ToolEntry({
         <code className="aentry__tool-name">{entry.toolName}</code>
         <span className="aentry__tool-status">
           {perm?.state === 'pending'
-            ? '等待确认'
+            ? t('agent.entry.awaiting-approval')
             : entry.status === 'running'
-              ? '执行中'
+              ? t('agent.entry.running')
               : entry.status === 'completed'
-                ? '完成'
+                ? t('agent.entry.done')
                 : entry.status === 'denied'
-                  ? '已拒绝'
-                  : entry.status === 'interrupted' ? '已中断' : '失败'}
+                  ? t('agent.entry.denied')
+                  : entry.status === 'interrupted' ? t('agent.entry.interrupted') : t('agent.entry.failed')}
         </span>
         {hasBody && (
           <ChevronDown size={12} strokeWidth={2} className={`aentry__tool-chev${open ? ' rotated' : ''}`} />
@@ -742,7 +749,7 @@ function ToolEntry({
         <div className="aentry__preview">
           <button type="button" className="aentry__preview-btn" onClick={() => void openPreview()}>
             <MonitorUp size={12} strokeWidth={1.8} />
-            预览
+            {t('agent.entry.preview')}
           </button>
           {previewHint && <span className="aentry__preview-hint">{previewHint}</span>}
         </div>
@@ -791,11 +798,11 @@ function ToolEntry({
           <div className="aentry__perm-actions">
             <button type="button" className="is-allow" onClick={() => void onDecide(entry.callId, true)}>
               <Check size={13} strokeWidth={2} />
-              批准
+              {t('agent.entry.approve')}
             </button>
             <button type="button" className="is-deny" onClick={() => void onDecide(entry.callId, false)}>
               <X size={13} strokeWidth={2} />
-              拒绝
+              {t('agent.entry.deny')}
             </button>
           </div>
         </div>

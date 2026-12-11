@@ -80,6 +80,10 @@ pub(crate) struct AppSettings {
     /// 各 Agent 工具的配置目录覆盖（id → 自定义路径）；空 = 全部使用默认
     #[serde(default)]
     pub(crate) tool_config_dirs: Vec<ToolConfigDir>,
+    /// 界面与运行时文案语言：`auto`（跟随系统）| `zh` | `en`；缺省 auto。
+    /// 运行时文案走 agent-core 的 `TextPack`（astra-local），见 `text_pack()`。
+    #[serde(default)]
+    pub(crate) language: Option<String>,
 }
 
 impl Default for AppSettings {
@@ -99,6 +103,7 @@ impl Default for AppSettings {
             memory_agent_summary: false,
             memory_summary_provider_id: None,
             tool_config_dirs: Vec::new(),
+            language: None,
         }
     }
 }
@@ -139,6 +144,68 @@ pub(crate) fn migrate_legacy_config_file(app: &tauri::AppHandle, dest: &std::pat
             dest.display()
         );
     }
+}
+
+// ===== 语言（界面 / 运行时文案）=====
+
+/// 解析语言偏好：`zh` / `en` 显式指定，其余（`auto` / None）跟随系统。
+pub(crate) fn resolve_language(pref: Option<&str>) -> &'static str {
+    match pref {
+        Some("zh") => "zh",
+        Some("en") => "en",
+        _ => system_language(),
+    }
+}
+
+/// 有效语言：设置项优先（`zh` / `en`），`auto` 或缺省时跟随系统。
+pub(crate) fn effective_language(app: &tauri::AppHandle) -> &'static str {
+    resolve_language(get_settings(app.clone()).language.as_deref())
+}
+
+/// 系统语言（只区分中 / 英）：环境变量 → macOS 本地化偏好 → 兜底中文。
+fn system_language() -> &'static str {
+    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+        if let Ok(raw) = std::env::var(key) {
+            let v = raw.to_ascii_lowercase();
+            if v.starts_with("zh") {
+                return "zh";
+            }
+            if v.starts_with("en") {
+                return "en";
+            }
+        }
+    }
+    // GUI 应用从 Finder 启动时通常没有 LANG，读系统偏好更可靠
+    if cfg!(target_os = "macos") {
+        if let Ok(out) = std::process::Command::new("defaults")
+            .args(["read", "-g", "AppleLocale"])
+            .output()
+        {
+            let v = String::from_utf8_lossy(&out.stdout).to_ascii_lowercase();
+            if v.contains("zh") {
+                return "zh";
+            }
+            if v.contains("en") {
+                return "en";
+            }
+        }
+    }
+    "zh"
+}
+
+/// 运行时文案包（agent-core / astra-local）：工具错误、权限拒绝、总结 prompt 等。
+pub(crate) fn text_pack(app: &tauri::AppHandle) -> agent_core::TextPack {
+    if effective_language(app) == "en" {
+        agent_core::TextPack::en()
+    } else {
+        agent_core::TextPack::zh()
+    }
+}
+
+/// 命令：当前生效语言（前端 `auto` 时用它得到与后端一致的结果）。
+#[tauri::command]
+pub(crate) fn get_effective_language(app: tauri::AppHandle) -> String {
+    effective_language(&app).to_string()
 }
 
 /// 设置文件：`~/.astra/settings.json`（全局共享）。
@@ -205,6 +272,8 @@ pub(crate) fn workspace_roots(app: &tauri::AppHandle) -> Vec<std::path::PathBuf>
 #[tauri::command]
 pub(crate) fn save_settings(app: tauri::AppHandle, settings: AppSettings) -> Result<(), String> {
     let path = get_settings_path(&app)?;
+    // 语言可能变了：同步宿主侧文案语言（命令错误串等）
+    crate::app::i18n::set_language(resolve_language(settings.language.as_deref()));
     let json =
         serde_json::to_string_pretty(&settings).map_err(|e| format!("序列化设置失败: {}", e))?;
     fs::write(&path, json).map_err(|e| {

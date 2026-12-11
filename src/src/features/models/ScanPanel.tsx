@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
 import { ChevronDown, Search } from 'lucide-react';
 import type { ModelConfig, ModelFileInfo } from './types';
+import { useT } from '@/lib/i18n';
 import './ScanPanel.scss';
 
 interface ScanPanelProps {
@@ -14,6 +15,7 @@ interface ScanPanelProps {
 }
 
 export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) {
+  const t = useT();
   const [showScanSection, setShowScanSection] = useState(false);
   const [scanDir, setScanDir] = useState('');
   const [scanning, setScanning] = useState(false);
@@ -23,7 +25,7 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
 
   async function scanDirectory() {
     if (!scanDir.trim()) {
-      setScanError('请输入目录路径');
+      setScanError(t('models.scan.enter-a-folder-path'));
       return;
     }
     setScanning(true);
@@ -35,10 +37,10 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
       });
       setScannedModels(result);
       if (result.length === 0) {
-        setScanError('该目录下未找到 .gguf 模型文件');
+        setScanError(t('models.scan.no-gguf-model-files-found-in-this-folder'));
       }
     } catch (e) {
-      setScanError(`扫描失败: ${e}`);
+      setScanError(t('models.scan.scan-failed-error', { error: String(e) }));
     } finally {
       setScanning(false);
     }
@@ -61,7 +63,7 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
       await onAdded();
       setScannedModels((prev) => prev.filter((m) => m.path !== file.path));
     } catch (e) {
-      onError(`添加失败: ${e}`);
+      onError(t('models.scan.failed-to-add-error', { error: String(e) }));
     } finally {
       setAddingIds((prev) => {
         const next = new Set(prev);
@@ -89,7 +91,7 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
         aria-expanded={showScanSection}
       >
         <Search size={16} strokeWidth={1.8} />
-        扫描模型目录
+        {t('models.scan.scan-model-folder')}
         <ChevronDown
           size={14}
           strokeWidth={1.8}
@@ -104,17 +106,17 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
               type="text"
               value={scanDir}
               onChange={(e) => setScanDir(e.target.value)}
-              placeholder="输入模型目录路径，如 ~/models"
+              placeholder={t('models.scan.enter-a-model-folder-path-e-g-models')}
               disabled={scanning}
             />
             <button className="scan-panel__btn-scan" onClick={scanDirectory} disabled={scanning}>
               {scanning ? (
                 <>
                   <span className="mini-spinner" />
-                  扫描中...
+                  {t('models.scan.scanning')}
                 </>
               ) : (
-                '扫描'
+                t('models.scan.scan')
               )}
             </button>
           </div>
@@ -122,9 +124,9 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
           {scannedModels.length > 0 && (
             <div className="scan-panel__results">
               <div className="scan-panel__results-header">
-                <span>发现 {scannedModels.length} 个模型文件</span>
+                <span>{t('models.scan.found-count-model-file-s', { count: scannedModels.length })}</span>
                 <button className="scan-panel__btn-add-all" onClick={addAllScannedModels}>
-                  全部添加
+                  {t('models.scan.add-all')}
                 </button>
               </div>
               <div className="scan-panel__list">
@@ -143,14 +145,14 @@ export default function ScanPanel({ models, onAdded, onError }: ScanPanelProps) 
                         <span className="scan-panel__item-size">{file.size_display}</span>
                       </div>
                       {alreadyAdded ? (
-                        <span className="scan-panel__item-added">已添加</span>
+                        <span className="scan-panel__item-added">{t('models.scan.added')}</span>
                       ) : (
                         <button
                           className="scan-panel__btn-add-item"
                           onClick={() => addScannedModel(file)}
                           disabled={addingIds.has(file.path)}
                         >
-                          {addingIds.has(file.path) ? '添加中...' : '+ 添加'}
+                          {addingIds.has(file.path) ? t('models.scan.adding') : t('models.scan.add')}
                         </button>
                       )}
                     </div>

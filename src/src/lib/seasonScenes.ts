@@ -96,6 +96,10 @@ const SNOW_ACCUM: AccumSpec = { material: 'snow', maxHeight: 16, gain: 0.6, melt
 const LEAF_ACCUM: AccumSpec = { material: 'leaf', maxHeight: 10, gain: 0.5, melt: 0.2 };
 
 /** 按公历顺序（小寒 → 冬至）排列，便于当前节气解析 */
+/**
+ * 说明：节气 name 是**数据自带的中文兜底**，界面不直接显示；
+ * 渲染按 id 取词 `settings.season.term.<id>`，季节按 `settings.season.season-<season>`。
+ */
 export const SOLAR_TERMS: SceneSpec[] = [
   // ===== 春 =====
   {

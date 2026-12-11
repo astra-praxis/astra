@@ -8,10 +8,12 @@ import SettingsSection from '../components/SettingsSection';
 import SettingsRow from '../components/SettingsRow';
 import EditorIcon from '../components/EditorIcon';
 import { useSettingsStore } from '../hooks/useSettings';
+import { useT } from '@/lib/i18n';
 
 type TestResult = 'idle' | 'success' | 'error';
 
 export default function DevelopmentSettings() {
+  const t = useT();
   const draft = useSettingsStore((s) => s.draft);
   const editors = useSettingsStore((s) => s.editors);
   const update = useSettingsStore((s) => s.update);
@@ -22,8 +24,8 @@ export default function DevelopmentSettings() {
   if (!draft) return null;
 
   const currentEditorName = draft.useCustomEditor
-    ? draft.editorCommand.trim() || '未设置'
-    : editors.find((e) => e.command === draft.editorCommand)?.name || draft.editorName || '未设置';
+    ? draft.editorCommand.trim() || t('settings.editor.not-set')
+    : editors.find((e) => e.command === draft.editorCommand)?.name || draft.editorName || t('settings.editor.not-set');
 
   function selectPreset(name: string, command: string) {
     update({ editorName: name, editorCommand: command, useCustomEditor: false });
@@ -45,7 +47,7 @@ export default function DevelopmentSettings() {
       // 打开用户主目录测试（~ 由 Rust 侧 expand_tilde 展开为主目录）
       await invoke('open_in_editor', { path: '~', editorCommand: command });
       setTestResult('success');
-      setTestMessage(`${command} 启动成功！`);
+      setTestMessage(t('settings.editor.command-launched-successfully', { command }));
       setTimeout(() => setTestResult('idle'), 3000);
     } catch (e) {
       setTestResult('error');
@@ -56,11 +58,11 @@ export default function DevelopmentSettings() {
   return (
     <SettingsSection
       iconId="editor"
-      title="默认编辑器"
-      desc="点击工作空间的项目卡片时，使用此编辑器打开项目目录"
+      title={t('settings.editor.default-editor')}
+      desc={t('settings.editor.opens-the-project-directory-with-this-ed')}
     >
       <div className="current-selection">
-        <span className="selection-label">当前选择：</span>
+        <span className="selection-label">{t('settings.editor.current-selection')}</span>
         <span className="selection-value">{currentEditorName}</span>
       </div>
 
@@ -91,29 +93,29 @@ export default function DevelopmentSettings() {
           <span className="editor-icon">
             <Terminal size={22} strokeWidth={1.8} />
           </span>
-          <span className="editor-name">自定义</span>
-          <span className="editor-command">(输入命令)</span>
+          <span className="editor-name">{t('settings.editor.custom')}</span>
+          <span className="editor-command">{t('settings.editor.enter-command')}</span>
           {draft.useCustomEditor && <span className="check-mark">✓</span>}
         </button>
       </div>
 
       {draft.useCustomEditor && (
         <div className="custom-input-group">
-          <label htmlFor="custom-command">命令行工具名称或路径</label>
+          <label htmlFor="custom-command">{t('settings.editor.command-line-tool-name-or-path')}</label>
           <input
             id="custom-command"
             type="text"
-            placeholder="如：code、zed、/usr/local/bin/code ..."
+            placeholder={t('settings.editor.e-g-code-zed-usr-local-bin-code')}
             value={draft.editorCommand}
             onChange={(e) => update({ editorCommand: e.target.value })}
           />
-          <p className="input-hint">输入编辑器在终端中的启动命令，或者完整路径</p>
+          <p className="input-hint">{t('settings.editor.enter-the-editor-s-terminal-launch-comma')}</p>
         </div>
       )}
 
       <SettingsRow
-        title="测试启动"
-        desc="用当前编辑器命令打开用户目录验证配置，不会保存设置。"
+        title={t('settings.editor.test-launch')}
+        desc={t('settings.editor.open-your-home-directory-with-the-curren')}
         stacked
       >
         <div className="test-bar">
@@ -123,7 +125,7 @@ export default function DevelopmentSettings() {
             disabled={!draft.editorCommand.trim()}
           >
             <Play size={16} strokeWidth={2} />
-            测试启动编辑器
+            {t('settings.editor.test-launch-editor')}
           </button>
           {testResult !== 'idle' && (
             <span

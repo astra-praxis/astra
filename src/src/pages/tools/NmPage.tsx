@@ -10,6 +10,7 @@ import { invoke } from '@tauri-apps/api/core';
 import { ChevronLeft, Folder, Search, Trash2, Play } from 'lucide-react';
 import { useNmStore, type NodeModulesInfo } from '@/stores/nm';
 import { formatBytes } from '@/lib/format';
+import { useT } from '@/lib/i18n';
 import './NmPage.scss';
 
 interface AppSettings {
@@ -28,6 +29,7 @@ interface CleanLogItem {
 }
 
 export default function NmPage() {
+  const t = useT();
   const navigate = useNavigate();
 
   // 全局 nm store：扫描状态 / 进度 / 清理
@@ -132,7 +134,7 @@ export default function NmPage() {
             path: item.path,
             success: true,
             size: item.size_display,
-            message: `⏭ ${item.project_name} — 已跳过 (pnpm 项目)`,
+            message: `⏭ ${item.project_name} — ${t('tools.nm.skipped-pnpm-project')}`,
           },
         ]);
       } else {
@@ -140,7 +142,7 @@ export default function NmPage() {
         const cleaned = await cleanSingle(item.path);
         const after = useNmStore.getState().error;
         const success = cleaned.includes(item.path);
-        const failReason = after && after !== before ? after.replace(/^删除失败: /, '') : '失败';
+        const failReason = after && after !== before ? after.replace(/^删除失败: /, '') : t('tools.nm.failed');
         setCleanLogs((prev) => [
           ...prev,
           {
@@ -150,7 +152,7 @@ export default function NmPage() {
             size: item.size_display,
             message: success
               ? `✓ ${item.project_name} — ${item.size_display}`
-              : `✗ ${item.project_name} — 失败: ${failReason}`,
+              : `✗ ${item.project_name} — ${t('tools.nm.failed-reason', { reason: failReason })}`,
           },
         ]);
       }
@@ -186,17 +188,17 @@ export default function NmPage() {
       {/* 页头 */}
       <div className="page-header">
         <div className="header-left">
-          <button className="btn-back" onClick={() => navigate('/tools')} title="返回工具箱">
+          <button className="btn-back" onClick={() => navigate('/tools')} title={t('tools.nm.back-to-toolbox')}>
             <ChevronLeft size={14} strokeWidth={2.5} />
           </button>
-          <h1>node_modules 清理</h1>
+          <h1>{t('tools.nm.node-modules-cleanup')}</h1>
         </div>
       </div>
 
       {/* 工作空间信息 */}
       <div className="ws-info">
         {isLoading ? (
-          <span className="ws-loading">加载中...</span>
+          <span className="ws-loading">{t('tools.nm.loading')}</span>
         ) : activeWorkspace ? (
           <>
             <Folder size={16} strokeWidth={2} />
@@ -206,11 +208,11 @@ export default function NmPage() {
           </>
         ) : (
           <span className="ws-empty">
-            尚未设置工作空间，请前往
+            {t('tools.nm.no-workspace-set-yet-go-to')}
             <Link to="/settings" className="ws-link">
-              设置
+              {t('tools.nm.settings')}
             </Link>
-            页面配置
+            {t('tools.nm.to-configure-it')}
           </span>
         )}
       </div>
@@ -225,12 +227,12 @@ export default function NmPage() {
           {scanning ? (
             <>
               <div className="spinner" />
-              正在扫描...
+              {t('tools.nm.scanning')}
             </>
           ) : (
             <>
               <Search size={16} strokeWidth={2} />
-              扫描 node_modules
+              {t('tools.nm.scan-node-modules')}
             </>
           )}
         </button>
@@ -240,20 +242,23 @@ export default function NmPage() {
               {cleaning ? (
                 <>
                   <div className="spinner" />
-                  清理中 {cleanIndex}/{nmList.length} ...
+                  {t('tools.nm.cleaning-index-total', {
+                    index: cleanIndex,
+                    total: nmList.length,
+                  })}
                 </>
               ) : done ? (
-                '清理完成'
+                t('tools.nm.cleanup-complete')
               ) : (
                 <>
                   <Trash2 size={14} strokeWidth={2} />
-                  一键清理全部 ({nmList.length})
+                  {t('tools.nm.clean-all-n', { n: nmList.length })}
                 </>
               )}
             </button>
             {cleaning && (
               <button className="stop-btn" onClick={stopCleaning}>
-                停止
+                {t('tools.nm.stop')}
               </button>
             )}
           </>
@@ -277,27 +282,27 @@ export default function NmPage() {
         (nmList.length === 0 ? (
           <div className="nm-empty">
             <span className="nm-empty-icon">📦</span>
-            <p>当前工作空间中未找到 node_modules 文件夹</p>
+            <p>{t('tools.nm.no-node-modules-folders-found-in-the-wor')}</p>
           </div>
         ) : (
           <>
             <div className="nm-stats">
               <span className="stat">
-                <strong>{nmProjectCount}</strong> 个项目
+                <strong>{nmProjectCount}</strong> {t('tools.nm.projects')}
               </span>
               <span className="stat-divider">·</span>
               <span className="stat">
-                <strong>{nmList.length}</strong> 个 node_modules
+                <strong>{nmList.length}</strong> {t('tools.nm.node-modules')}
               </span>
               <span className="stat-divider">·</span>
               <span className="stat">
-                总计 <strong>{formatBytes(nmTotalSize)}</strong>
+                {t('tools.nm.total')} <strong>{formatBytes(nmTotalSize)}</strong>
               </span>
               {pnpmCount > 0 && (
                 <>
                   <span className="stat-divider">·</span>
                   <span className="stat">
-                    <strong>{pnpmCount}</strong> 个 pnpm
+                    <strong>{pnpmCount}</strong> {t('tools.nm.pnpm-projects')}
                   </span>
                 </>
               )}
@@ -305,7 +310,7 @@ export default function NmPage() {
                 <>
                   <span className="stat-divider">·</span>
                   <span className="stat stat-cleaned">
-                    已清理 <strong>{formatBytes(nmCleanedSize)}</strong>
+                    {t('tools.nm.cleaned')} <strong>{formatBytes(nmCleanedSize)}</strong>
                   </span>
                 </>
               )}
@@ -324,7 +329,9 @@ export default function NmPage() {
                   </span>
                 </div>
                 {nmFailedCount > 0 && (
-                  <div className="progress-errors">{nmFailedCount} 个删除失败</div>
+                  <div className="progress-errors">
+                    {t('tools.nm.n-failed-to-delete', { n: nmFailedCount })}
+                  </div>
                 )}
               </>
             )}
@@ -345,22 +352,27 @@ export default function NmPage() {
                 {done && nmFailedCount === 0 && nmSkippedCount === 0 && (
                   <div className="nm-log-item nm-log-done">
                     <span className="nm-log-message">
-                      🎉 全部清理完成，共释放 {formatBytes(nmCleanedSize)}
+                      {t('tools.nm.all-cleaned-up-freed-size', { size: formatBytes(nmCleanedSize) })}
                     </span>
                   </div>
                 )}
                 {done && nmFailedCount === 0 && nmSkippedCount > 0 && (
                   <div className="nm-log-item nm-log-done">
                     <span className="nm-log-message">
-                      🎉 清理完成，{nmSkippedCount} 个 pnpm 项目已跳过，释放{' '}
-                      {formatBytes(nmCleanedSize)}
+                      {t('tools.nm.cleanup-complete-skipped-pnpm-projects-s', {
+                        skipped: nmSkippedCount,
+                        size: formatBytes(nmCleanedSize),
+                      })}
                     </span>
                   </div>
                 )}
                 {done && nmFailedCount > 0 && (
                   <div className="nm-log-item nm-log-error">
                     <span className="nm-log-message">
-                      ⚠️ 清理完成，{nmFailedCount} 个失败，{nmSkippedCount} 个跳过
+                      {t('tools.nm.cleanup-complete-failed-failed-skipped-s', {
+                        failed: nmFailedCount,
+                        skipped: nmSkippedCount,
+                      })}
                     </span>
                   </div>
                 )}
@@ -370,8 +382,8 @@ export default function NmPage() {
             {/* 列表 */}
             <div className="nm-list">
               <div className="nm-list-header">
-                <span>路径</span>
-                <span>大小</span>
+                <span>{t('tools.nm.path')}</span>
+                <span>{t('tools.nm.size')}</span>
               </div>
               {nmList.map((nm) => {
                 const cleaned = cleanLogs.find((l) => l.path === nm.path && l.success);
@@ -387,8 +399,14 @@ export default function NmPage() {
                       <button
                         className="nm-item-open-btn"
                         onClick={() => openInEditor(nm.project_path)}
-                        title={`在 ${editorName || '编辑器'} 中打开 ${nm.project_name}`}
-                        aria-label={`在 ${editorName || '编辑器'} 中打开 ${nm.project_name}`}
+                        title={t('tools.nm.open-name-in-editor', {
+                          editor: editorName || t('tools.nm.editor'),
+                          name: nm.project_name,
+                        })}
+                        aria-label={t('tools.nm.open-name-in-editor', {
+                          editor: editorName || t('tools.nm.editor'),
+                          name: nm.project_name,
+                        })}
                       >
                         <Play size={13} strokeWidth={2} />
                       </button>
@@ -396,7 +414,7 @@ export default function NmPage() {
                     <div className="nm-item-right">
                       <span className="nm-item-size">{nm.size_display}</span>
                       {cleaned ? (
-                        <span className="nm-item-badge">已删除</span>
+                        <span className="nm-item-badge">{t('tools.nm.deleted')}</span>
                       ) : nm.has_pnpm_lock ? (
                         <span className="nm-badge-pnpm">pnpm</span>
                       ) : null}

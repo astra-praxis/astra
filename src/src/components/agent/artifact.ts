@@ -15,19 +15,23 @@ export interface LegacyArtifact {
 export type Artifact = SdkArtifact | LegacyArtifact;
 
 const kindLabels: Record<string, string> = {
-  file_change: '文件变更',
-  file_created: '新建文件',
-  file_modified: '修改文件',
-  document: '文档',
-  pdf: 'PDF 文档',
-  image: '图片',
-  video: '视频',
-  command_output: '命令输出',
-  data: '数据',
-  generic: '产物',
+  file_change: 'agent.artifact-kind.file-change',
+  file_created: 'agent.artifact-kind.file-created',
+  file_modified: 'agent.artifact-kind.file-modified',
+  document: 'agent.artifact-kind.document',
+  pdf: 'agent.artifact-kind.pdf',
+  image: 'agent.artifact-kind.image',
+  video: 'agent.artifact-kind.video',
+  command_output: 'agent.artifact-kind.command-output',
+  data: 'agent.artifact-kind.data',
+  generic: 'agent.artifact-kind.generic',
 };
 const modeLabels: Record<string, string> = {
-  create: '新建', overwrite: '覆盖', edit: '编辑', copy: '复制', move: '移动',
+  create: 'agent.artifact-mode.create',
+  overwrite: 'agent.artifact-mode.overwrite',
+  edit: 'agent.artifact-mode.edit',
+  copy: 'agent.artifact-mode.copy',
+  move: 'agent.artifact-mode.move',
 };
 
 function labelFor(labels: Record<string, string>, key: string): string | undefined {
@@ -39,7 +43,11 @@ function count(value: unknown): number | undefined {
     ? value : undefined;
 }
 
-export function describeArtifact(artifact: Artifact) {
+/** 翻译函数（组件侧传 useT 的 t；纯模块调用时默认为恒等，便于单测与复用） */
+type Translate = (key: string, vars?: Record<string, string | number>) => string;
+const identity: Translate = (key) => key;
+
+export function describeArtifact(artifact: Artifact, t: Translate = identity) {
   const sdk = 'location' in artifact;
   const rawMetadata = sdk ? artifact.metadata : undefined;
   const metadata = rawMetadata && typeof rawMetadata === 'object' && !Array.isArray(rawMetadata)
@@ -50,17 +58,21 @@ export function describeArtifact(artifact: Artifact) {
     const insertions = count(metadata.insertions);
     const deletions = count(metadata.deletions);
     const bytes = count(metadata.bytes);
-    if (insertions !== undefined) statistics.push(`新增 ${insertions} 行`);
-    if (deletions !== undefined) statistics.push(`删除 ${deletions} 行`);
-    if (bytes !== undefined) statistics.push(`${bytes} 字节`);
+    if (insertions !== undefined)
+      statistics.push(t('agent.artifact-stats.insertions', { n: insertions }));
+    if (deletions !== undefined)
+      statistics.push(t('agent.artifact-stats.deletions', { n: deletions }));
+    if (bytes !== undefined) statistics.push(t('agent.artifact-stats.bytes', { n: bytes }));
   }
   if (artifact.kind === 'image') {
     const width = count(metadata.width);
     const height = count(metadata.height);
     const bytes = count(metadata.encoded_bytes);
-    if (metadata.normalized_mime === 'image/png') statistics.push('PNG（模型输入）');
+    if (metadata.normalized_mime === 'image/png')
+      statistics.push(t('agent.artifact-stats.png-model-input'));
     if (width && height) statistics.push(`${width} × ${height} px`);
-    if (bytes !== undefined) statistics.push(`${bytes} 编码字节`);
+    if (bytes !== undefined)
+      statistics.push(t('agent.artifact-stats.encoded-bytes', { n: bytes }));
   }
   // 生成资产（task_result 的媒体输出）：metadata 带 asset_id/mime_type/byte_size
   const assetId = typeof metadata.asset_id === 'string' && metadata.asset_id
@@ -70,13 +82,13 @@ export function describeArtifact(artifact: Artifact) {
       statistics.push(metadata.mime_type);
     }
     const bytes = count(metadata.byte_size);
-    if (bytes !== undefined) statistics.push(`${bytes} 字节`);
+    if (bytes !== undefined) statistics.push(t('agent.artifact-stats.bytes', { n: bytes }));
   }
   return {
     location: sdk ? artifact.location : artifact.path,
-    label: labelFor(kindLabels, artifact.kind) ?? '未知类型',
+    label: t(labelFor(kindLabels, artifact.kind) ?? 'agent.artifact-kind.unknown'),
     mode: fileChange && typeof metadata.mode === 'string'
-      ? labelFor(modeLabels, metadata.mode) : undefined,
+      ? t(labelFor(modeLabels, metadata.mode) ?? '') : undefined,
     from: fileChange && typeof metadata.from === 'string' ? metadata.from : undefined,
     statistics,
     preview: sdk && typeof artifact.preview === 'string' ? artifact.preview : undefined,

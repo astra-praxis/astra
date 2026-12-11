@@ -5,6 +5,7 @@ pub(crate) mod command_runner;
 pub(crate) mod dev_mode;
 pub(crate) mod downloader;
 pub(crate) mod file_preview;
+pub(crate) mod i18n;
 pub(crate) mod llama_server;
 pub(crate) mod migration;
 pub(crate) mod node_modules;

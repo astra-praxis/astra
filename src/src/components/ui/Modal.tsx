@@ -9,6 +9,7 @@
 import type { ReactNode } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { X } from 'lucide-react';
+import { useT } from '@/lib/i18n';
 
 interface ModalProps {
   open: boolean;
@@ -35,6 +36,7 @@ export default function Modal({
   closeOnOverlay = true,
   closeDisabled = false,
 }: ModalProps) {
+  const t = useT();
   return (
     <Dialog.Root
       open={open}
@@ -56,7 +58,7 @@ export default function Modal({
           <div className="modal-header">
             <Dialog.Title>{title}</Dialog.Title>
             <Dialog.Close asChild>
-              <button className="modal-close" disabled={closeDisabled} aria-label="关闭">
+              <button className="modal-close" disabled={closeDisabled} aria-label={t('ui.modal.close')}>
                 <X size={18} strokeWidth={1.8} />
               </button>
             </Dialog.Close>

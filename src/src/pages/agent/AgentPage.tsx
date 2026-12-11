@@ -7,7 +7,7 @@
  * - 事件流：Tauri `agent-event`（Envelope：type 标签 + snake_case 载荷）
  * - 权限确认卡：批准/拒绝 → agent_permission_decide，UI 状态由 permission_decided 事件回写
  */
-import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 import { invoke } from '@tauri-apps/api/core';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
@@ -292,10 +292,52 @@ export default function AgentPage() {
   const virtuosoRef = useRef<VirtuosoHandle>(null);
   const [follow, setFollow] = useState(true);
 
+  // ===== 滚到底后的可滚动余量（约半屏）=====
+  // 只在内容超过一屏时生效：静置仍然贴底（followOutput 只对齐最后一条数据条目，
+  // Footer 余量留在可视区外），但可以继续往下滚，把最后一条顶到屏幕上半部分。
+  // 高度走 CSS 变量 --agent-overscroll（放在 .agent-main 上供 Footer 继承）。
+  const [scrollerEl, setScrollerEl] = useState<HTMLElement | null>(null);
+  const [overscroll, setOverscroll] = useState(0);
+  const overscrollRef = useRef(0);
+
+  useEffect(() => {
+    overscrollRef.current = overscroll;
+  }, [overscroll]);
+
+  // 内容高度 - 余量 = 真实内容高度；超过视口才给半屏余量（内容短则保持 0，不产生滚动条）
+  useEffect(() => {
+    if (!scrollerEl) return;
+    const owner = scrollerEl;
+    const measure = () => {
+      const content = owner.scrollHeight - overscrollRef.current;
+      const next = content > owner.clientHeight + 8 ? Math.round(owner.clientHeight * 0.5) : 0;
+      setOverscroll((prev) => (Math.abs(prev - next) < 4 ? prev : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(owner);
+    const inner = owner.querySelector<HTMLElement>('[data-viewport-type="element"]');
+    if (inner) ro.observe(inner);
+    return () => ro.disconnect();
+  }, [scrollerEl, sessionId]);
+
+  // 粘底判定：自己算距离（Virtuoso 的 atBottom 会把尾部余量也算进去，
+  // 静置时永远到不了底，会误关粘底跟随）
+  useEffect(() => {
+    if (!scrollerEl) return;
+    const owner = scrollerEl;
+    const onScroll = () => {
+      const gap = owner.scrollHeight - owner.clientHeight - owner.scrollTop;
+      const atContentEnd = gap <= overscrollRef.current + 32;
+      setFollow((prev) => (prev === atContentEnd ? prev : atContentEnd));
+    };
+    owner.addEventListener('scroll', onScroll, { passive: true });
+    return () => owner.removeEventListener('scroll', onScroll);
+  }, [scrollerEl]);
+
   // 状态行哨兵：运行中追加在列表末尾，作为普通数据条目参与虚拟化。
-  // 不用 components.Footer —— followOutput 的粘底对齐只针对最后一条数据条目
-  // （内部 scrollToIndex({ index: 'LAST', align: 'end' })），Footer 会留在
-  // 可视区外被裁掉，滚动条也到不了真正的底部
+  // 不要用 components.Footer 承载状态行 —— followOutput 的粘底对齐只针对最后一条
+  // 数据条目，Footer 会留在可视区外被裁掉。Footer 只用来放尾部可滚动余量。
   const items = useMemo<ListItem[]>
     (() => (running ? [...entries, STATUS_ITEM] : entries), [entries, running]);
 
@@ -1032,7 +1074,10 @@ export default function AgentPage() {
     <div className="agent-root" data-agent-theme={agentTheme}>
       {/* 右列：对话流 */}
       <div className="agent-col">
-        <div className="agent-main">
+        <div
+          className="agent-main"
+          style={{ '--agent-overscroll': `${overscroll}px` } as CSSProperties}
+        >
           {entries.length === 0 ? (
             // 空会话不需要虚拟化：保留原布局（flex 撑满 + 内容居中）
             <div className="agent-entries" tabIndex={0}>
@@ -1058,32 +1103,36 @@ export default function AgentPage() {
               tabIndex={0}
               data={items}
               initialTopMostItemIndex={items.length - 1}
+              scrollerRef={(ref) => setScrollerEl(ref instanceof HTMLElement ? ref : null)}
               followOutput={follow ? 'auto' : false}
-              // "在底部"判定加容差：默认 4px 太苛刻，流式渲染/亚像素抖动差几像素
-              // 就会误判为离开底部、断掉粘底跟随（follow→false）。64px 内都算在底部。
-              atBottomThreshold={64}
-              atBottomStateChange={setFollow}
-              rangeChanged={handleRangeChanged}
               increaseViewportBy={{ top: 480, bottom: 480 }}
               components={VIRTUOSO_COMPONENTS}
-              itemContent={(i, e) =>
-                e === STATUS_ITEM ? (
-                  <EntriesFooter />
+              itemContent={(i, e) => {
+                const body =
+                  e === STATUS_ITEM ? (
+                    <EntriesFooter />
+                  ) : (
+                    <EntryView
+                      entry={e}
+                      index={i}
+                      fullText={fullRunTexts.get(i)}
+                      isRunFinalAssistant={lastAssistantOfRun.has(i)}
+                      onDecide={handleDecide}
+                      onAnswer={handleAnswer}
+                      onEdit={handleEditUserMessage}
+                      skills={skills}
+                      fileSet={fileSet}
+                      linkPreview
+                    />
+                  );
+                // 末尾留白挂在最后一条上：随内容一起被 Virtuoso 测量，
+                // 滚动到底 / 跟随输出时都保留这段呼吸距离
+                return i === items.length - 1 ? (
+                  <div className="agent-entries__tail">{body}</div>
                 ) : (
-                  <EntryView
-                    entry={e}
-                    index={i}
-                    fullText={fullRunTexts.get(i)}
-                    isRunFinalAssistant={lastAssistantOfRun.has(i)}
-                    onDecide={handleDecide}
-                    onAnswer={handleAnswer}
-                    onEdit={handleEditUserMessage}
-                    skills={skills}
-                    fileSet={fileSet}
-                    linkPreview
-                  />
-                )
-              }
+                  body
+                );
+              }}
             />
           )}
 

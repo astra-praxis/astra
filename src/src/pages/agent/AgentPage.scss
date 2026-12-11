@@ -307,6 +307,20 @@ body .content:has(.agent-root) {
   gap: 0;
 }
 
+// 对话流末尾留白：最后一条与输入框之间保持呼吸距离。
+// 留白加在条目自身上（参与 Virtuoso 的高度测量），所以滚到底 / 跟随输出时
+// 都能稳定保留，且不会在滚动容器外多出一条空白带或截断滚动条。
+.agent-entries__tail {
+  padding-bottom: 24px;
+}
+
+// 滚到底后仍可继续多滚一段的余量（约半屏）：高度由 AgentPage 按视口算，
+// 内容不足一屏时为 0，不会凭空造出滚动条。
+.agent-entries__overscroll {
+  height: var(--agent-overscroll, 0px);
+  pointer-events: none;
+}
+
 // 虚拟化条目包装（react-virtuoso）：条目默认块级布局，flex gap 失效，
 // 间距改由条目自身承担（纳入测量高度，滚动定位不累积误差）
 .agent-entries__item {

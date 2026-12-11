@@ -242,7 +242,18 @@ export function EntriesFooter() {
   return <StatusLine status={status} />;
 }
 
-export const VIRTUOSO_COMPONENTS = { Item: EntryItem };
+/**
+ * 列表末尾的可滚动余量：滚到底之后仍能继续往下滚一段（把最后一条顶上去）。
+ * 高度由 CSS 变量 `--agent-overscroll` 控制（0 = 不占位），只在内容超过一屏时
+ * 由 AgentPage 按视口高度算出来。放在 Footer 而不是数据条目里，是因为
+ * followOutput 粘底只对齐最后一条数据条目 —— 正好让这段余量留在可视区之外，
+ * 静置时仍然贴底，需要时才滚得到。
+ */
+function EntriesOverscroll() {
+  return <div className="agent-entries__overscroll" aria-hidden="true" />;
+}
+
+export const VIRTUOSO_COMPONENTS = { Item: EntryItem, Footer: EntriesOverscroll };
 
 function StatusLine({ status }: { status: string | null }) {
   return (

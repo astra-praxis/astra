@@ -36,9 +36,7 @@ import { useAgentThemeStore } from '@/lib/agentTheme';
 import MentionInput, { type MentionInputHandle } from '../chat/MentionInput';
 import SettingsSheet from '../chat/SettingsSheet';
 import { parseSlashCommand, type UserSkillLite } from '@/hooks/useSlash';
-import LinkPreviewPanel from './LinkPreviewPanel';
 import FilePreviewPanel from './FilePreviewPanel';
-import { useLinkPreviewStore } from '@/stores/linkPreview';
 import { useFilePreviewStore } from '@/stores/filePreview';
 import { openFilePath } from '@/components/agent/FilePathText';
 
@@ -253,8 +251,7 @@ export default function AgentPage() {
 
   const agentTheme = useAgentThemeStore((s) => s.id);
 
-  // 链接预览面板（agent 回复中的链接拦截后在此用 iframe 打开）
-  const linkPreviewOpen = useLinkPreviewStore((s) => s.open);
+  // 文件预览面板（产物 / 粘贴文件入口）
   const filePreviewOpen = useFilePreviewStore((s) => s.open);
 
   useEffect(() => {
@@ -1507,8 +1504,6 @@ export default function AgentPage() {
       {/* 项目文件浏览器（停靠在预览左侧） */}
       <ProjectExplorer />
 
-      {/* 链接预览面板：agent 回复中的链接拦截后在此用 iframe 打开 */}
-      {linkPreviewOpen && <LinkPreviewPanel />}
       {/* 文件预览面板：产物条目点击「预览」后在此打开（单窗口，新开替换旧内容） */}
       {filePreviewOpen && <FilePreviewPanel />}
     </div>

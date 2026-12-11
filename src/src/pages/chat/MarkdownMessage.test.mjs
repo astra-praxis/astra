@@ -69,9 +69,9 @@ test('mermaid code blocks route to MermaidBlock with raw source and streaming fl
   assert.equal(mermaidProps.code, 'graph TD; A-->B;\n');
   assert.equal(mermaidProps.streaming, true);
 });
-test('linkPreview mode renders decorated anchor with host badge (interception at click time)', () => {
+test('links render decorated anchor with host badge', () => {
   const html = render('[docs](https://example.com/guide)', { linkPreview: true });
-  assert.match(html, /<a class="md-link" href="https:\/\/example.com\/guide" data-preview="true"/);
+  assert.match(html, /<a class="md-link" href="https:\/\/example.com\/guide"/);
   assert.match(html, /md-link__icon/);
   assert.match(html, /md-link__host">example.com</);
 });

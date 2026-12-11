@@ -26,8 +26,6 @@ import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { Copy, Play, Link2 } from 'lucide-react';
 import { openInBrowser } from '@/lib/openService';
 import { parseActionHref, executeAction } from './action-links';
-import { useLinkPreviewStore } from '@/stores/linkPreview';
-import { isAbsoluteFilePath, openFilePath, verifyPathExists } from '@/components/agent/FilePathText';
 import MermaidBlock from './MermaidBlock';
 import { useStreamingText } from '@/hooks/useStreamingText';
 import './MarkdownMessage.scss';
@@ -149,37 +147,8 @@ const mdComponents: Components = {
  * 渲染普通 code，不闪烁可点击态。代码块（pre 内）不受影响：
  * 带 language-* 类或含换行的一律走原样式。
  */
-function CodeSpan({ children, className }: { children?: ReactNode; className?: string }) {
-  const { filePreview } = useContext(MdContext);
-  const raw = nodeText(children);
-  const candidate =
-    filePreview && !className && !raw.includes('\n') && isAbsoluteFilePath(raw) ? raw : null;
-  const [exists, setExists] = useState(false);
-
-  useEffect(() => {
-    if (!candidate) return;
-    let cancelled = false;
-    verifyPathExists(candidate).then((ok) => {
-      if (!cancelled) setExists(ok);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [candidate]);
-
-  if (!candidate || !exists) return <code>{children}</code>;
-  return (
-    <code
-      className="md-file-path"
-      title={`预览文件：${raw}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        openFilePath(raw);
-      }}
-    >
-      {children}
-    </code>
-  );
+function CodeSpan({ children }: { children?: ReactNode; className?: string }) {
+  return <code>{children}</code>;
 }
 
 function PreRenderer({ children }: { children?: ReactNode }) {
@@ -194,7 +163,7 @@ function PreRenderer({ children }: { children?: ReactNode }) {
 }
 
 function ActionAnchor({ href, children }: { href?: string; children?: ReactNode }) {
-  const { isFresh, linkPreview } = useContext(MdContext);
+  const { isFresh } = useContext(MdContext);
   if (href && href.startsWith('action://')) {
     return (
       <ActionLink href={href} isFresh={isFresh}>
@@ -202,21 +171,14 @@ function ActionAnchor({ href, children }: { href?: string; children?: ReactNode 
       </ActionLink>
     );
   }
-  // 链接拦截模式：http(s) 链接改到右侧 iframe 预览面板打开；
-  // 其他协议（mailto: 等）交给系统默认处理（openInBrowser），避免 webview 整页跳转
-  if (href && linkPreview) {
-    const isHttp = /^https?:\/\//i.test(href);
+  // 外部链接一律交给系统默认浏览器，不在 webview 内跳转，也不再走内嵌预览
+  if (href) {
     return (
       <DecoratedLink
         href={href}
-        preview
         onClick={(e) => {
           e.preventDefault();
-          if (isHttp) {
-            useLinkPreviewStore.getState().openLink(href);
-          } else {
-            void openInBrowser(href).catch(() => {});
-          }
+          void openInBrowser(href).catch(() => {});
         }}
       >
         {children}
@@ -229,13 +191,10 @@ function ActionAnchor({ href, children }: { href?: string; children?: ReactNode 
 /** 带装饰的链接：图标 + 主体文本 + 站点徽章（链接文本未含域名时） */
 function DecoratedLink({
   href,
-  preview,
   onClick,
   children,
 }: {
   href?: string;
-  /** 内嵌预览模式：胶囊卡片样式，点击在右侧面板打开 */
-  preview?: boolean;
   onClick?: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   children?: ReactNode;
 }) {
@@ -254,7 +213,7 @@ function DecoratedLink({
   const text = nodeText(children).trim();
   const showHost = host.length > 0 && text !== href && !text.includes(host);
   return (
-    <a className="md-link" href={href} onClick={onClick} data-preview={preview || undefined}>
+    <a className="md-link" href={href} onClick={onClick}>
       <Link2 className="md-link__icon" size={11} strokeWidth={2.2} aria-hidden />
       <span className="md-link__text">{children}</span>
       {showHost && <span className="md-link__host">{host}</span>}

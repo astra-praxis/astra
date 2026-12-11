@@ -45,9 +45,14 @@ pub(crate) fn write_config_file(path: &Path, config: &GenerationConfig) -> Resul
     std::fs::write(path, content).map_err(|e| format!("写入配置文件失败: {e}"))
 }
 
+/// 图片生成配置是**全局的（跨账户共享）**，与 `settings.json` 同落 `~/.astra`。
+/// 首次读到全局文件缺失时从旧账户路径做一次性拷贝。
 fn generation_config_path(app: &AppHandle) -> Result<PathBuf, String> {
-    let dir = crate::app::accounts::data_dir(app)?;
-    Ok(dir.join("generation.json"))
+    let path = crate::app::settings::global_config_dir()?.join("generation.json");
+    if !path.exists() {
+        crate::app::settings::migrate_legacy_config_file(app, &path);
+    }
+    Ok(path)
 }
 
 /// 读取生成配置（文件缺失/损坏 → 默认 disabled，不报错）

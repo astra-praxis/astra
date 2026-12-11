@@ -105,10 +105,50 @@ impl Default for AppSettings {
 
 // ===== 设置文件路径 =====
 
+/// 全局配置目录：`~/.astra`（`ASTRA_HOME` 环境变量可覆盖）。
+///
+/// 设置是**全局的（跨账户共享）**：这里刻意不走 `accounts::data_dir()`，
+/// 因为工作空间 / 编辑器 / 搜索引擎等偏好与账户无关，按账户隔离只会让
+/// 多账户用户重复配置。会话、事件日志等真正的账户私有数据仍走 `data_dir`。
+pub(crate) fn global_config_dir() -> Result<std::path::PathBuf, String> {
+    let dir = agent_core::astra_config::resolve_astra_home();
+    fs::create_dir_all(&dir).map_err(|e| format!("创建配置目录失败: {}", e))?;
+    Ok(dir)
+}
+
+/// 升级兼容：把旧版按账户存放的同名配置文件复制到全局路径。
+/// 只在目标不存在时执行；源不可用 / 复制失败都静默跳过（下次仍会重试），
+/// 绝不覆盖已存在的全局配置。
+pub(crate) fn migrate_legacy_config_file(app: &tauri::AppHandle, dest: &std::path::Path) {
+    let Ok(legacy_dir) = crate::app::accounts::data_dir(app) else {
+        return;
+    };
+    let Some(name) = dest.file_name() else {
+        return;
+    };
+    let src = legacy_dir.join(name);
+    if src == dest || !src.exists() {
+        return;
+    }
+    if fs::copy(&src, dest).is_ok() {
+        app_log!(
+            info,
+            "settings",
+            "migrate legacy config to global: {} -> {}",
+            src.display(),
+            dest.display()
+        );
+    }
+}
+
+/// 设置文件：`~/.astra/settings.json`（全局共享）。
+/// 首次读到全局文件缺失时，从当前账户的旧路径做一次性拷贝。
 pub(crate) fn get_settings_path(app: &tauri::AppHandle) -> Result<std::path::PathBuf, String> {
-    let config_dir = crate::app::accounts::data_dir(app)?;
-    fs::create_dir_all(&config_dir).map_err(|e| format!("创建配置目录失败: {}", e))?;
-    Ok(config_dir.join("settings.json"))
+    let path = global_config_dir()?.join("settings.json");
+    if !path.exists() {
+        migrate_legacy_config_file(app, &path);
+    }
+    Ok(path)
 }
 // ===== 命令：获取设置 =====
 
@@ -223,7 +263,8 @@ pub(crate) fn default_tool_config_entries(
 #[tauri::command]
 pub(crate) fn tool_config_catalog() -> Vec<ToolConfigEntry> {
     let home = dirs::home_dir().unwrap_or_default();
-    default_tool_config_entries(&crate::app::accounts::astra_home(), &home)
+    // Astra 自身配置目录即全局 `~/.astra`（与设置文件同源）。
+    default_tool_config_entries(&agent_core::astra_config::resolve_astra_home(), &home)
 }
 
 /// 在系统文件管理器中打开工具配置目录。

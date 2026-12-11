@@ -56,7 +56,7 @@
 
 | # | 数据 | 路径 | 创建 / 读取 / 写入 / 删除入口 | 模块 |
 |---|------|------|------------------------------|------|
-| 1 | 应用设置 | `APPDATA/settings.json` | get_settings_path → get_settings / save_settings 命令 | app/settings.rs |
+| 1 | 应用设置 | **`~/.astra/settings.json`（全局共享）** | get_settings_path → get_settings / save_settings 命令 | app/settings.rs |
 | 2 | Provider 配置（**明文 API Key**） | `APPDATA/providers.json` | providers_path → providers CRUD 命令；memory/host.rs 与模型 backend 读取 | providers.rs |
 | 3 | Thread/Run/Artifact/Checkpoint 库 | `APPDATA/agent_threads.sqlite3` | ThreadsStore::open(directory)——几乎所有 agent 命令入口都调用 | agent/threads.rs |
 | 4 | Agent 会话条目流 | `APPDATA/agent_sessions.json` | session_store::ensure_json_file；list/save/delete_agent_session | agent/session_store.rs, agent/sessions.rs |
@@ -69,7 +69,7 @@
 | 11 | RAG 向量索引 | `APPDATA/vector_index.db` | embed_text / store_chunks / search_similar / delete_project_index | memory/vector_store.rs |
 | 12 | 用户技能库 | `~/.config/astra/skills/`（非 APPDATA；`skills/user.rs app_skills_dir`） | list/create/import/delete_user_skill；skill 文件读写命令 | skills/user.rs |
 | 13 | 生成媒体资产 | `APPDATA/media/`（占位: `TMP/astra-media`） | MediaStore::new + GenerationStack sync（setup 指向 app_data_dir/media） | agent_generation/stack.rs |
-| 14 | 图片生成/识别配置 | `APPDATA/generation.json` | agent_generation config 读写 | agent_generation/config.rs |
+| 14 | 图片生成/识别配置 | **`~/.astra/generation.json`（全局共享）** | agent_generation config 读写 | agent_generation/config.rs |
 | 15 | 下载历史 | `APPDATA/download_history.json` | downloader 命令 | app/downloader.rs |
 | 16 | 开发模式历史 | `APPDATA/dev_history.json` | dev_mode history 读写 | app/dev_mode/history.rs |
 | 17 | MCP/ACP 扩展配置 | `~/.astra/config.toml` | market.rs astra_config_path（读/写）；mcp_config_read/write 宿主工具（读/写，toml_edit 保注释）；attach_extensions 每次 Run 前经 agent_core::astra_config::load() 读取 | extensions/*，agent/run.rs |
@@ -93,7 +93,7 @@
 
 | # | 数据（同上表编号） | 归属 | 说明 |
 |---|------|------|------|
-| 1 | settings.json | **拆分**：窗口偏好→应用共享；工作空间/编辑器/主题/搜索引擎→账户私有 | 迁移时按字段拆 |
+| 1 | settings.json | **应用共享（全局）**：落 `~/.astra/settings.json`，跨账户共享 | 设置项与账户无关，按账户隔离只会重复配置；旧账户目录同名文件首次读取时一次性拷入 |
 | 2 | providers.json | 账户私有 + **密钥凭据** | API Key 明文是 P0-3 第一目标 |
 | 3 | agent_threads.sqlite3 | 账户私有 | 含会话正文与 Artifact 索引 |
 | 4 | agent_sessions.json | 账户私有 | |
@@ -106,7 +106,7 @@
 | 11 | vector_index.db | 账户私有 | 行级已按项目分域，目录级账户化即可 |
 | 12 | skills/（用户技能） | 账户私有（账户模式：`accounts/<id>/astra-home/skills/`；legacy：`~/.config/astra/skills` 不变） | 跨账户经显式导出/导入 |
 | 13 | media/ | 账户私有 | |
-| 14 | generation.json | 账户私有 | |
+| 14 | generation.json | **应用共享（全局）**：落 `~/.astra/generation.json` | 与 settings.json 同源，首次读取时从旧账户目录拷入 |
 | 15 | download_history.json | 账户私有 | |
 | 16 | dev_history.json | 账户私有 | |
 | 17 | ~/.astra/config.toml | 账户私有（账户模式：启动时注入 `ASTRA_HOME=accounts/<id>/astra-home`，astra-core 的 resolve_astra_home() 自动跟随，runtime 零改动） | mcp_config_write 宿主工具无需改路径逻辑 |
@@ -159,6 +159,10 @@
 - 账户私有 = 默认。路径一律经账户目录解析器（Rust 侧唯一入口，参照
   `resolve_open_path` 的集中解析模式），禁止直接调用 `app_data_dir()`。
 - 应用共享需在 PR 中说明共享理由并更新本表。
+- **已知例外（2026-12）**：`settings.json` / `generation.json` 改为全局共享，
+  直接落 `~/.astra`，不走账户目录解析器（理由：设置项与账户无关，按账户
+  隔离只会让多账户用户重复配置；见 §2 第 1/14 行）。会话、事件日志、
+  变更追踪等真正的账户私有数据仍必须走 `data_dir()`。
 - 临时数据必须声明清理时机。
 - 密钥凭据必须走 KEK 包装，PR 中不得出现明文落盘路径。
 

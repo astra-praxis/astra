@@ -78,7 +78,7 @@ export default function AccountSettings() {
           title="当前模式"
           desc={
             status.mode === 'account'
-              ? '已绑定账户启动，所有会话、记忆与配置归属该账户'
+              ? '已绑定账户启动：会话、记忆与模型凭据归属该账户；应用设置（工作空间、编辑器、搜索等）为全局共享'
               : 'legacy 单用户模式：沿用旧数据目录，登录选择器与创建入口见下方'
           }
         >

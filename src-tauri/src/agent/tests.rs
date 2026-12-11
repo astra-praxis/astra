@@ -913,7 +913,7 @@ async fn real_turn(
 
     let mut config = ThreadConfig::new(
         session.to_string(),
-        crate::agent::prompts::agent_system_prompt(),
+        crate::agent::prompts::agent_system_prompt(crate::agent::permissions::AutoMode::Off),
     );
     config.project_root = Some(project_root.to_path_buf());
     config.max_turns = 6;

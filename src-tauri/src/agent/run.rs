@@ -345,9 +345,9 @@ pub async fn agent_start_run(
         }
         if !threads.threads.contains_key(&session_id) {
             let policy = host_tool_policy();
-            let mut system_prompt = req
-                .system_prompt
-                .unwrap_or_else(crate::agent::prompts::agent_system_prompt);
+            let mut system_prompt = req.system_prompt.unwrap_or_else(|| {
+                crate::agent::prompts::agent_system_prompt(state.hub.auto_mode())
+            });
             if !skills_summary.is_empty() {
                 system_prompt.push_str(&crate::agent::prompts::agent_skills_section());
                 for s in &skills_summary {

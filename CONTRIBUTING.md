@@ -1,14 +1,19 @@
 # Contributing
 
-Thanks for helping improve Astra. The desktop app depends on
-[`astra-core`](https://github.com/astra-praxis/astra-core) through a path
-dependency; clone both repositories side by side:
+Thanks for helping improve Astra. The desktop app pulls
+[`astra-core`](https://github.com/astra-praxis/astra-core) as a Cargo git
+dependency pinned to tag `v0.1.0`, so cloning this repository is enough.
 
-```text
-workplace/
-├── astra-core/
-└── astra/
+If you also need to change the runtime, point Cargo at a local checkout with an
+**uncommitted** `src-tauri/.cargo/config.toml` (or `astra/.cargo/config.toml`):
+
+```toml
+[patch."https://github.com/astra-praxis/astra-core"]
+astra-agent = { path = "../astra-core" }
+# …one entry per crate
 ```
+
+Never commit that file or the path-source `Cargo.lock` it produces.
 
 ## Before you open a PR
 

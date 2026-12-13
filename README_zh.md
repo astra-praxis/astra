@@ -19,24 +19,18 @@ Astra 是基于 Tauri 2 的桌面应用，内核是 [`astra-core`](https://githu
 
 ## 从源码构建
 
-桌面端通过 path 依赖使用内核与记忆工作区，请并排克隆两个仓库：
-
-```text
-workplace/
-├── astra-core/     # Agent 运行时、记忆引擎与 daemon
-└── astra/          # 本仓库
-```
+桌面端的 Rust 依赖通过 Cargo 的 git 依赖从
+[`astra-core`](https://github.com/astra-praxis/astra-core) 拉取（钉在 tag `v0.1.0`），
+克隆一个仓库即可：
 
 ```sh
-git clone https://github.com/astra-praxis/astra-core.git
 git clone https://github.com/astra-praxis/astra.git
+cd astra
 
-cd astra/src
 pnpm install
-pnpm build
+pnpm --dir src install
 
-cd ../src-tauri
-cargo run            # 或在 src/ 下执行 pnpm tauri dev
+pnpm tauri dev      # 或 pnpm tauri build
 ```
 
 需要：Rust stable、Node 20+、pnpm，以及 Tauri 2 的平台依赖。

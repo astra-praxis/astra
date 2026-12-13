@@ -21,24 +21,18 @@ Grab an installer from [GitHub Releases](https://github.com/astra-praxis/astra/r
 
 ## Build from source
 
-The desktop app consumes its Rust dependencies through path dependencies, so clone the two repositories side by side:
-
-```text
-workplace/
-├── astra-core/     # agent runtime, memory engine and daemon
-└── astra/          # this repository
-```
+The desktop app pulls its Rust dependencies from
+[`astra-core`](https://github.com/astra-praxis/astra-core) as a Cargo git
+dependency pinned to tag `v0.1.0`, so one clone is enough:
 
 ```sh
-git clone https://github.com/astra-praxis/astra-core.git
 git clone https://github.com/astra-praxis/astra.git
+cd astra
 
-cd astra/src
 pnpm install
-pnpm build
+pnpm --dir src install
 
-cd ../src-tauri
-cargo run            # or: pnpm tauri dev from src/
+pnpm tauri dev      # or: pnpm tauri build
 ```
 
 Requirements: Rust stable, Node 20+, pnpm, and the platform tools required by Tauri 2.

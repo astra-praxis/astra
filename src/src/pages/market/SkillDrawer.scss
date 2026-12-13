@@ -1,0 +1,123 @@
+/* 技能文档抽屉：Markdown 排版（沿用原 SkillDetailPage 的文档样式思路） */
+.skill-drawer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 62vh;
+
+  &__loading {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+  }
+
+  &__error {
+    padding: 8px 10px;
+    border-radius: 8px;
+    background: var(--error-bg);
+    color: var(--error-text);
+    font-size: 12px;
+  }
+
+  &__desc {
+    margin: 0;
+    font-size: 12.5px;
+    line-height: 1.7;
+    color: var(--text-secondary);
+  }
+
+  &__doc {
+    overflow-y: auto;
+    padding-right: 6px;
+    font-size: 13px;
+    line-height: 1.75;
+    color: var(--text-primary);
+
+    h1,
+    h2,
+    h3 {
+      margin: 18px 0 8px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+
+    h1 {
+      font-size: 18px;
+    }
+
+    h2 {
+      font-size: 15px;
+    }
+
+    h3 {
+      font-size: 13.5px;
+    }
+
+    p {
+      margin: 8px 0;
+    }
+
+    ul,
+    ol {
+      margin: 8px 0;
+      padding-left: 20px;
+    }
+
+    li {
+      margin: 3px 0;
+    }
+
+    code {
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: var(--bg-subtle);
+      font-family: 'SF Mono', 'Cascadia Code', monospace;
+      font-size: 12px;
+    }
+
+    pre {
+      margin: 10px 0;
+      padding: 10px 12px;
+      border-radius: 8px;
+      background: var(--bg-subtle);
+      overflow-x: auto;
+
+      code {
+        padding: 0;
+        background: none;
+      }
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 10px 0;
+      font-size: 12.5px;
+
+      th,
+      td {
+        border: 1px solid var(--border-light);
+        padding: 6px 8px;
+        text-align: left;
+      }
+    }
+
+    a {
+      color: var(--accent);
+      text-decoration: none;
+
+      &:hover {
+        text-decoration: underline;
+      }
+    }
+
+    blockquote {
+      margin: 8px 0;
+      padding-left: 10px;
+      border-left: 2px solid var(--border);
+      color: var(--text-secondary);
+    }
+  }
+}

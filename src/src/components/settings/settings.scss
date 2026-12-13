@@ -1,0 +1,460 @@
+/* ============================================================
+   设置中心设计令牌 + 4 个统一壳子
+   ------------------------------------------------------------
+   字号阶梯（全设置页只准用这 3 个）：
+   - 页标题        18px / 600
+   - 分组标题、行标题   13.5px / 550
+   - 辅助说明      12px / 400（muted）
+   控件宽度：Switch 自适应；Select 200px；短 Input 260px。
+   ============================================================ */
+
+.ss-shell {
+  --ss-title: 18px;
+  --ss-label: 13.5px;
+  --ss-desc: 12px;
+  --ss-radius: 12px;
+  --ss-control-h: 30px;
+
+  width: 100%;
+
+  &.is-form {
+    max-width: 680px;
+  }
+
+  &.is-wide {
+    max-width: 860px;
+  }
+
+  &.is-master {
+    max-width: 960px;
+  }
+}
+
+/* ===== 页头 ===== */
+.ss-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+.ss-header__text {
+  flex: 1;
+  min-width: 0;
+
+  h2 {
+    margin: 0;
+    font-size: var(--ss-title);
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    color: var(--text-primary);
+  }
+
+  p {
+    margin: 4px 0 0;
+    font-size: var(--ss-desc);
+    line-height: 1.5;
+    color: var(--text-muted);
+  }
+}
+
+.ss-header__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  padding-top: 2px;
+}
+
+.ss-body {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+}
+
+/* 自动保存提示的锚点 */
+.settings-main {
+  position: relative;
+}
+
+/* ===== 分组 ===== */
+.ss-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.ss-group__head {
+  padding-left: 2px;
+
+  h3 {
+    margin: 0;
+    font-size: var(--ss-label);
+    font-weight: 550;
+    color: var(--text-secondary);
+  }
+
+  p {
+    margin: 3px 0 0;
+    font-size: var(--ss-desc);
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+}
+
+.ss-group__body {
+  border: 1px solid var(--border-color);
+  border-radius: var(--ss-radius);
+  background: var(--bg-card);
+  overflow: hidden;
+}
+
+/* ===== 行 ===== */
+.ss-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 11px 14px;
+
+  & + .ss-row {
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+  }
+
+  &.is-stacked {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+}
+
+.ss-row__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.ss-row__title {
+  font-size: var(--ss-label);
+  font-weight: 520;
+  color: var(--text-primary);
+}
+
+.ss-row__desc {
+  font-size: var(--ss-desc);
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.ss-row__control {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  &.is-select select,
+  &.is-input input {
+    height: var(--ss-control-h);
+    padding: 0 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    background: var(--bg-input, var(--bg-card));
+    color: var(--text-primary);
+    font-size: 12.5px;
+    outline: none;
+    transition: border-color 0.14s ease;
+
+    &:focus {
+      border-color: var(--accent);
+    }
+  }
+
+  &.is-select select {
+    width: 200px;
+  }
+
+  &.is-input input {
+    width: 260px;
+  }
+
+  .is-stacked & {
+    width: 100%;
+  }
+}
+
+/* ===== 标准开关 ===== */
+.ss-switch {
+  position: relative;
+  width: 34px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: var(--border-color);
+  cursor: pointer;
+  transition: background 0.16s ease;
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+
+  &.is-on {
+    background: var(--accent);
+  }
+}
+
+.ss-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 25%);
+  transition: transform 0.16s ease;
+
+  .ss-switch.is-on & {
+    transform: translateX(14px);
+  }
+}
+
+/* ===== 状态横条（remote / serve 共用） ===== */
+.ss-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  border: 1px solid var(--border-color);
+  border-radius: 10px;
+  background: var(--bg-subtle);
+}
+
+.ss-status__dot {
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: var(--text-muted);
+
+  .ss-status.is-on & {
+    background: var(--success-500, #10b981);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--success-500, #10b981) 20%, transparent);
+  }
+
+  .ss-status.is-warn & {
+    background: #f59e0b;
+    box-shadow: 0 0 0 3px rgb(245 158 11 / 18%);
+  }
+}
+
+.ss-status__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.ss-status__label {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-primary);
+}
+
+.ss-status__desc {
+  font-size: var(--ss-desc);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-status__actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+/* ===== 分段器（扩展 Tab / 审批模式） ===== */
+.ss-seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9px;
+  background: var(--bg-subtle);
+
+  button {
+    padding: 4px 12px;
+    border: none;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 12px;
+    font-weight: 550;
+    cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+
+    &:hover {
+      color: var(--text-primary);
+    }
+
+    &.is-active {
+      background: var(--bg-card);
+      color: var(--text-primary);
+      box-shadow: 0 1px 2px rgb(0 0 0 / 12%);
+    }
+  }
+}
+
+/* ===== 按钮（主色每屏最多 1 个） ===== */
+.ss-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--ss-control-h);
+  padding: 0 12px;
+  border: 1px solid var(--border-color);
+  border-radius: 8px;
+  background: var(--bg-card);
+  color: var(--text-primary);
+  font-size: 12.5px;
+  font-weight: 540;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.14s ease, background 0.14s ease, color 0.14s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--accent);
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &.is-primary {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: #fff;
+
+    &:hover:not(:disabled) {
+      filter: brightness(1.06);
+    }
+  }
+
+  &.is-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--text-secondary);
+
+    &:hover:not(:disabled) {
+      color: var(--text-primary);
+      background: var(--bg-subtle);
+    }
+  }
+
+  &.is-danger {
+    color: var(--danger-600, #dc2626);
+  }
+}
+
+/* ===== 列表行（扩展 / 工作空间共用） ===== */
+.ss-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.ss-list__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 14px;
+
+  & + .ss-list__row {
+    border-top: 1px solid color-mix(in srgb, var(--border-color) 55%, transparent);
+  }
+}
+
+.ss-list__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--text-tertiary, var(--text-muted));
+}
+
+.ss-list__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.ss-list__title {
+  font-size: var(--ss-label);
+  font-weight: 520;
+  color: var(--text-primary);
+}
+
+.ss-list__desc {
+  font-size: var(--ss-desc);
+  color: var(--text-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ss-empty {
+  padding: 22px 14px;
+  text-align: center;
+  font-size: var(--ss-desc);
+  color: var(--text-muted);
+}
+
+/* ===== 自动保存提示（右下角轻提示） ===== */
+.ss-autosave {
+  position: absolute;
+  right: 20px;
+  bottom: 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--success-600, #059669);
+  font-size: 11.5px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 8%);
+  pointer-events: none;
+  animation: ss-fade-in 0.16s ease;
+}
+
+.ss-autosave.is-error {
+  color: var(--danger-600, #dc2626);
+}
+
+@keyframes ss-fade-in {
+  from {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* 内容区内的旋转指示 */
+.ss-spin {
+  animation: ss-rotate 1s linear infinite;
+}
+
+@keyframes ss-rotate {
+  to {
+    transform: rotate(360deg);
+  }
+}

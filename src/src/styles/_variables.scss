@@ -1,0 +1,312 @@
+/* ============================================================
+   Astra 主题变量（唯一事实来源）— 按 campus-ai-frontend-design 分层
+   - 亮/暗主题通过 <html data-theme="dark|light"> 切换
+   - 每个变量必须同时定义亮/暗两份，漏一份就是暗色模式 bug
+   - 暗色不是简单反转：brand 色阶整体反向（暗色下 brand-50 是深底、brand-700 是浅字）
+   - 品牌色为靛蓝紫（indigo）色阶，对齐 logo 的 蓝紫渐变 + 深空蓝黑底
+   - 下半部分保留旧版变量名（--accent/--bg-card/--error-* 等）作为语义别名，
+     指向上面的新色阶，存量样式无需改动即可跟随主题
+   ============================================================ */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* ===== 1. 品牌色：靛蓝紫色阶（对齐 Astra logo） ===== */
+  --brand-50: #f4f4fe;
+  --brand-100: #e8e8fd;
+  --brand-200: #d0d1fb;
+  --brand-300: #a8aef8;
+  --brand-400: #7c83f2;
+  --brand-500: #6366f1;
+  --brand-600: #4f46e5;
+  --brand-700: #4338ca;
+
+  /* 对话用户气泡（亮色：品牌色浅底深字，跟随主题） */
+  --user-bubble-bg: var(--brand-100);
+  --user-bubble-text: var(--text-primary);
+  --user-bubble-border: var(--brand-200);
+
+  /* ===== 2. 语义色（Tailwind emerald / amber / red / blue） ===== */
+  --success-50: #ecfdf5;
+  --success-100: #d1fae5;
+  --success-300: #6ee7b7;
+  --success-400: #34d399;
+  --success-500: #10b981;
+  --success-600: #059669;
+  --success-700: #047857;
+
+  --warning-50: #fffbeb;
+  --warning-100: #fef3c7;
+  --warning-300: #fcd34d;
+  --warning-400: #fbbf24;
+  --warning-500: #f59e0b;
+  --warning-600: #d97706;
+  --warning-700: #b45309;
+
+  --danger-50: #fef2f2;
+  --danger-100: #fee2e2;
+  --danger-200: #fecaca;
+  --danger-300: #fca5a5;
+  --danger-400: #f87171;
+  --danger-500: #ef4444;
+  --danger-600: #dc2626;
+  --danger-700: #b91c1c;
+
+  --info-50: #eff6ff;
+  --info-100: #dbeafe;
+  --info-300: #93c5fd;
+  --info-400: #60a5fa;
+  --info-500: #3b82f6;
+  --info-600: #2563eb;
+  --info-700: #1d4ed8;
+
+  /* ===== 3. 背景/表面（蓝灰冷调） ===== */
+  --bg-body: #f3f4f8;
+  --bg-surface: #ffffff;
+  --bg-surface-soft: #f6f7fb;
+  --bg-elevated: #ffffff;
+  --bg-glass: rgba(255, 255, 255, 0.72);
+
+  /* ===== 4. 文字（藏青调） ===== */
+  --text-primary: #1c2233;
+  --text-secondary: #4f5a75;
+  --text-muted: #8891a8;
+  --text-placeholder: #c3c9d9;
+  --text-inverse: #ffffff;
+
+  /* ===== 5. 边框 ===== */
+  --border-color: #e2e6f0;
+  --border-strong: #c8cede;
+  --divider: #eef0f6;
+
+  /* ===== 6. 渐变/阴影/圆角（渐变对齐 logo：蓝→紫） ===== */
+  --gradient-brand: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  --shadow-sm: rgba(15, 20, 40, 0.05);
+  --shadow-md: rgba(15, 20, 40, 0.08);
+  --shadow-hover: rgba(15, 20, 40, 0.12);
+  --shadow-lg: 0 24px 48px rgba(15, 20, 40, 0.22);
+  --shadow-glow: 0 4px 16px rgba(99, 102, 241, 0.35);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* ===== 7. 组件级 ===== */
+  --overlay: rgba(10, 14, 28, 0.55);
+  --tooltip-bg: #1c2233;
+  --tooltip-text: #f4f4fe;
+  --scrollbar-thumb: #c8cede;
+  --scrollbar-thumb-hover: #8891a8;
+  --on-accent-text: rgba(255, 255, 255, 0.88);
+  --on-accent-soft: rgba(255, 255, 255, 0.25);
+  --on-accent-border: rgba(255, 255, 255, 0.2);
+
+  /* 代码块（设计约定：亮暗主题下都用深空蓝黑底） */
+  --code-bg: #10131f;
+  --code-bg-deep: #0a0d17;
+  --code-text: #dfe3f0;
+  --code-border: rgba(255, 255, 255, 0.08);
+
+  /* ===== 语义别名（旧变量名 → 新色阶） ===== */
+  --bg-app: var(--bg-body);
+  --bg-card: var(--bg-surface);
+  --bg-card-hover: var(--bg-surface-soft);
+  --bg-subtle: var(--bg-surface-soft);
+  --bg-input: #ffffff;
+
+  --border: var(--border-color);
+  --border-light: var(--divider);
+
+  --accent: var(--brand-500);
+  --accent-hover: var(--brand-600);
+  --accent-bg: var(--brand-50);
+  --accent-bg-hover: var(--brand-100);
+  --accent-gradient: var(--gradient-brand);
+  --accent-shadow: rgba(99, 102, 241, 0.3);
+  --accent-shadow-hover: rgba(99, 102, 241, 0.4);
+  --accent-light: rgba(99, 102, 241, 0.1);
+  --accent-ring: rgba(99, 102, 241, 0.28);
+
+  --link: var(--info-500);
+  --link-hover: var(--info-600);
+
+  --error-bg: var(--danger-50);
+  --error-text: var(--danger-600);
+  --error-border: var(--danger-200);
+  --error-muted: var(--danger-300);
+  --error-hover-bg: var(--danger-100);
+  --success-bg: var(--success-50);
+  --success-text: var(--success-600);
+  --success-border: rgba(16, 185, 129, 0.25);
+  --warning-bg: var(--warning-50);
+  --warning-text: var(--warning-600);
+  --warning-border: rgba(245, 158, 11, 0.3);
+  --info-bg: var(--info-50);
+  --info-text: var(--info-600);
+
+  --highlight-bg: rgba(254, 240, 138, 0.5);
+  --highlight-text: #1e293b;
+
+  /* 侧边栏跟随主题：亮色纯白底，暗色纯黑底 */
+  --sidebar-bg: #ffffff;
+  --sidebar-text: var(--text-secondary);
+  --sidebar-text-hover: var(--text-primary);
+  --sidebar-active-bg: var(--brand-500);
+  --sidebar-active-text: #ffffff;
+  --sidebar-border: var(--divider);
+  --sidebar-hover-bg: var(--bg-surface-soft);
+  --sidebar-accent: var(--brand-500);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* ===== 1. 品牌色：靛蓝紫色阶（反向；中段提亮，保证暗底上 active 可辨） ===== */
+  --brand-50: #1d2140;
+  --brand-100: #262b4d;
+  --brand-200: #333a63;
+  --brand-300: #7b84dd;
+  --brand-400: #98a2f2;
+  --brand-500: #a5abee;
+  --brand-600: #c1c6f4;
+  --brand-700: #dcdff9;
+
+  /* 对话用户气泡（暗色：品牌色暗底浅字，跟随主题） */
+  --user-bubble-bg: var(--brand-100);
+  --user-bubble-text: var(--text-primary);
+  --user-bubble-border: var(--brand-200);
+
+  /* ===== 2. 语义色 ===== */
+  --success-50: rgba(16, 185, 129, 0.12);
+  --success-100: rgba(16, 185, 129, 0.18);
+  --success-300: #6ee7b7;
+  --success-400: #34d399;
+  --success-500: #10b981;
+  --success-600: #34d399;
+  --success-700: #6ee7b7;
+
+  --warning-50: rgba(245, 158, 11, 0.12);
+  --warning-100: rgba(245, 158, 11, 0.18);
+  --warning-300: #fcd34d;
+  --warning-400: #fbbf24;
+  --warning-500: #f59e0b;
+  --warning-600: #fbbf24;
+  --warning-700: #fcd34d;
+
+  --danger-50: rgba(239, 68, 68, 0.14);
+  --danger-100: rgba(239, 68, 68, 0.2);
+  --danger-200: rgba(239, 68, 68, 0.32);
+  --danger-300: #fca5a5;
+  --danger-400: #f87171;
+  --danger-500: #ef4444;
+  --danger-600: #f87171;
+  --danger-700: #fca5a5;
+
+  --info-50: rgba(59, 130, 246, 0.12);
+  --info-100: rgba(59, 130, 246, 0.18);
+  --info-300: #93c5fd;
+  --info-400: #60a5fa;
+  --info-500: #3b82f6;
+  --info-600: #60a5fa;
+  --info-700: #93c5fd;
+
+  /* ===== 3. 背景/表面（深空蓝黑；阶梯拉大，卡片与底可辨） ===== */
+  --bg-body: #0b0d16;
+  --bg-surface: #181c30;
+  --bg-surface-soft: #1e2238;
+  --bg-elevated: #232842;
+  --bg-glass: rgba(11, 13, 22, 0.72);
+
+  /* ===== 4. 文字 ===== */
+  --text-primary: #e5e7f2;
+  --text-secondary: #a6abc4;
+  --text-muted: #7d84a3;
+  --text-placeholder: #4a5070;
+  --text-inverse: #0b0d16;
+
+  /* ===== 5. 边框（加大不透明度，卡片轮廓在暗底上可辨） ===== */
+  --border-color: rgba(255, 255, 255, 0.13);
+  --border-strong: rgba(255, 255, 255, 0.22);
+  --divider: rgba(255, 255, 255, 0.08);
+
+  /* ===== 6. 渐变/阴影/圆角（渐变对齐 logo：蓝→紫） ===== */
+  --gradient-brand: linear-gradient(135deg, #3b82f6, #8b5cf6);
+  --shadow-sm: rgba(0, 0, 0, 0.25);
+  --shadow-md: rgba(0, 0, 0, 0.35);
+  --shadow-hover: rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 24px 48px rgba(0, 0, 0, 0.5);
+  --shadow-glow: 0 4px 16px rgba(99, 102, 241, 0.4);
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-full: 999px;
+
+  /* ===== 7. 组件级 ===== */
+  --overlay: rgba(0, 0, 0, 0.6);
+  --tooltip-bg: #e5e7f2;
+  --tooltip-text: #131527;
+  --scrollbar-thumb: #343a5c;
+  --scrollbar-thumb-hover: #47507c;
+  --on-accent-text: rgba(255, 255, 255, 0.88);
+  --on-accent-soft: rgba(255, 255, 255, 0.25);
+  --on-accent-border: rgba(255, 255, 255, 0.2);
+
+  /* 代码块（设计约定：亮暗主题下都用深空蓝黑底；暗色比亮色更沉一档） */
+  --code-bg: #141828;
+  --code-bg-deep: #0e1120;
+  --code-text: #dfe3f0;
+  --code-border: rgba(255, 255, 255, 0.1);
+
+  /* ===== 语义别名（旧变量名 → 新色阶） ===== */
+  --bg-app: var(--bg-body);
+  --bg-card: var(--bg-surface);
+  --bg-card-hover: var(--bg-surface-soft);
+  --bg-subtle: var(--bg-surface-soft);
+  --bg-input: #1d2136;
+
+  --border: var(--border-color);
+  --border-light: var(--divider);
+
+  --accent: var(--brand-500);
+  --accent-hover: var(--brand-600);
+  --accent-bg: var(--brand-50);
+  --accent-bg-hover: var(--brand-100);
+  --accent-gradient: var(--gradient-brand);
+  --accent-shadow: rgba(99, 102, 241, 0.35);
+  --accent-shadow-hover: rgba(99, 102, 241, 0.45);
+  --accent-light: rgba(138, 147, 232, 0.12);
+  --accent-ring: rgba(138, 147, 232, 0.3);
+
+  --link: var(--info-400);
+  --link-hover: var(--info-300);
+
+  --error-bg: rgba(220, 38, 38, 0.15);
+  --error-text: var(--danger-400);
+  --error-border: rgba(220, 38, 38, 0.3);
+  --error-muted: var(--danger-400);
+  --error-hover-bg: rgba(220, 38, 38, 0.2);
+  --success-bg: rgba(16, 185, 129, 0.15);
+  --success-text: var(--success-400);
+  --success-border: rgba(16, 185, 129, 0.3);
+  --warning-bg: rgba(245, 158, 11, 0.15);
+  --warning-text: var(--warning-400);
+  --warning-border: rgba(245, 158, 11, 0.3);
+  --info-bg: rgba(59, 130, 246, 0.15);
+  --info-text: var(--info-400);
+
+  --highlight-bg: rgba(254, 240, 138, 0.25);
+  --highlight-text: #e5e7f2;
+
+  /* 侧边栏跟随主题：亮色纯白底，暗色纯黑底 */
+  --sidebar-bg: #000000;
+  --sidebar-text: #8b93ad;
+  --sidebar-text-hover: #ffffff;
+  --sidebar-active-bg: #6366f1;
+  --sidebar-active-text: #ffffff;
+  --sidebar-border: rgba(255, 255, 255, 0.08);
+  --sidebar-hover-bg: rgba(255, 255, 255, 0.07);
+  --sidebar-accent: #7c83f2;
+}

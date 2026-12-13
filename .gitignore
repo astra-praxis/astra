@@ -1,0 +1,31 @@
+.DS_Store
+node_modules
+/build
+/.svelte-kit
+/package
+.env
+.env.*
+!.env.example
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+src-tauri/target/
+src/dist/
+/icon.png
+MyIcon.iconset/
+target/
+
+# 吉祥物处理中间产物（预览条可随时重新生成）
+design/mascot/source/preview/
+.agents/
+
+# 闭源官方中继服务器（含生产域名/部署脚本），不随开源仓库发布
+/relay/
+
+# 本地环境与备份文件
+.env
+.env.*
+*.bak
+*.tmp
+
+# 本地开发用 cargo 配置（例如指向本地 astra-core 的 [patch]），不提交
+.cargo/

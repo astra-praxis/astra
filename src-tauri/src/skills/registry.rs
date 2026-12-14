@@ -116,13 +116,16 @@ pub(crate) fn update_skill(path: String) -> Result<String, String> {
     // 执行 npx skills add <skill-name> -g -y 来更新
     let mut cmd = Command::new("npx");
     cmd.args(["skills", "add", &skill_name, "-g", "-y"]);
+    // GUI 启动的宿主继承的 PATH 可能没有 fnm/nvm 管理的 node/npx
+    cmd.env("PATH", crate::proc_util::full_path());
     crate::proc_util::hide_window(&mut cmd);
     let output = cmd
         .output()
         .map_err(|e| i18n::t("skills.npx-add-failed", &[("error", &e.to_string())]))?;
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    // 编码感知解码：Windows 中文输出/非 UTF-8 输出不会变乱码
+    let stdout = astra_process::decode_bytes(&output.stdout);
+    let stderr = astra_process::decode_bytes(&output.stderr);
 
     if output.status.success() {
         Ok(format!("{}\n{}", stdout, stderr))
@@ -147,13 +150,14 @@ pub(crate) fn update_all_skills() -> Result<Vec<(String, Result<String, String>)
     // 执行 npx skills update -g 命令
     let mut cmd = Command::new("npx");
     cmd.args(["skills", "update", "-g"]);
+    cmd.env("PATH", crate::proc_util::full_path());
     crate::proc_util::hide_window(&mut cmd);
     let output = cmd
         .output()
         .map_err(|e| i18n::t("skills.npx-update-failed", &[("error", &e.to_string())]))?;
 
-    let stdout = String::from_utf8_lossy(&output.stdout).to_string();
-    let stderr = String::from_utf8_lossy(&output.stderr).to_string();
+    let stdout = astra_process::decode_bytes(&output.stdout);
+    let stderr = astra_process::decode_bytes(&output.stderr);
 
     if !output.status.success() {
         return Err(i18n::t(

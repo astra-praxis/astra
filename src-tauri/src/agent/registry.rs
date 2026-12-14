@@ -108,9 +108,19 @@ pub(crate) fn build_registry(
         ),
         None => reg,
     };
-    let reg = match skills_dir {
-        Some(dir) => agent_core::skill_tools::register(reg, dir),
-        None => reg,
+    // 技能目录按优先级分层：项目级 `.astra/skills` 高于宿主传入的全局库
+    // （同名技能项目版本遮蔽全局版本）。
+    let mut skill_dirs: Vec<PathBuf> = Vec::new();
+    if let Some(root) = project_root {
+        skill_dirs.push(root.join(".astra").join("skills"));
+    }
+    if let Some(dir) = skills_dir {
+        skill_dirs.push(dir.to_path_buf());
+    }
+    let reg = if skill_dirs.is_empty() {
+        reg
+    } else {
+        agent_core::skill_tools::register_dirs(reg, &skill_dirs)
     };
     // Agent 记忆工具（memory_remember / memory_search）：memory-off 时不注册，
     // agent 不会看到无法调用的工具。

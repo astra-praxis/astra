@@ -72,6 +72,22 @@ impl GenerationProvider for SwitchableProvider {
         self.current().and_then(|p| p.descriptor(model_id))
     }
 
+    fn default_model(&self) -> Option<String> {
+        // The host-configured model is the default the tool call may omit.
+        self.inner
+            .read()
+            .unwrap_or_else(|poisoned| poisoned.into_inner())
+            .as_ref()
+            .and_then(|active| {
+                let id = active.config.model_id.trim();
+                (!id.is_empty()).then(|| id.to_string())
+            })
+    }
+
+    fn model_ids(&self) -> Vec<String> {
+        self.current().map(|p| p.model_ids()).unwrap_or_default()
+    }
+
     /// 未配置时的兜底：正常流程下 disabled = 工具不注册，此路径不可达；
     /// 配置被切换/清除后旧任务轮询到此错误即终态化（不重试、不重提交）。
     async fn submit(

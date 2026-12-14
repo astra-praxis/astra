@@ -1,12 +1,26 @@
 //! Shell 命令执行模块
 //!
 //! 提供安全的命令执行能力，支持流式输出和超时控制。
+//!
+//! 与 Agent Shell（`astra-tools` 的 shell_execute/shell_background）共用同一套
+//! 底层可靠性能力：
+//! - Shell 选择：`astra_process::agent_shell()`（unix POSIX sh / Windows
+//!   PowerShell 7 → 5.1，见 P0-1）
+//! - PATH：`astra_process::enriched_path()`
+//! - 输出解码：`astra_process::OutputDecoder`（UTF-8 优先 + Windows ANSI
+//!   code page 回退，见 P0-2）
+//! - 进程树终止：`astra_process::ProcessGroup`（unix 进程组 / Windows Job
+//!   Object，见 P0-3）
+//!
+//! 上层职责保持不变（Tauri 事件流式输出）。
 
 use serde::{Deserialize, Serialize};
 use std::io::{BufRead, BufReader};
-use std::process::{Command, Stdio};
+use std::process::Stdio;
 use std::time::Duration;
 use tauri::{AppHandle, Emitter};
+
+use astra_process::{OutputDecoder, ProcessGroup};
 
 /// 执行结果（最终状态）
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -36,19 +50,27 @@ pub async fn run_command(
     cwd: Option<String>,
     timeout_secs: Option<u64>,
 ) -> Result<String, String> {
-    // Windows 用 cmd /C，Unix 用 sh -c
-    let mut cmd = if cfg!(windows) {
-        let mut c = Command::new("cmd");
-        c.arg("/C").arg(&command);
-        c
-    } else {
-        let mut c = Command::new("sh");
-        c.arg("-c").arg(&command);
-        c
+    // 与 Agent 工具同一套 Shell 发现逻辑（Windows: pwsh → PowerShell 5.1，
+    // 不可用时明确报错，不静默退回 cmd）
+    let shell = match astra_process::agent_shell() {
+        Ok(shell) => shell,
+        Err(e) => {
+            let message = e.to_string();
+            app_log!(error, "command", "run_command shell unavailable: {message}");
+            let _ = app.emit("command-error", message.clone());
+            return Err(message);
+        }
     };
-    cmd.env("PATH", crate::proc_util::full_path())
+    let mut cmd = shell.std_command(&command);
+    cmd.env("PATH", astra_process::enriched_path())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
+    // 独立进程组：超时可整棵子树终止（与 Agent Shell 一致）
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+        cmd.process_group(0);
+    }
     crate::proc_util::hide_window(&mut cmd);
 
     if let Some(ref dir) = cwd {
@@ -58,9 +80,10 @@ pub async fn run_command(
     app_log!(
         info,
         "command",
-        "run_command start: {} (cwd: {:?})",
+        "run_command start: {} (cwd: {:?}, shell: {:?})",
         command,
-        cwd
+        cwd,
+        shell.program
     );
 
     let mut child = match cmd.spawn() {
@@ -79,32 +102,24 @@ pub async fn run_command(
     };
 
     let pid = child.id();
+    // windows: Job Object（杀整棵树）；unix: 进程组句柄
+    let group = ProcessGroup::attach_std(&child);
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
 
-    // 读取 stdout（异步）
+    // 读取 stdout（异步，编码感知流式解码）
     let app_stdout = app.clone();
     let stdout_handle = tokio::spawn(async move {
-        if let Some(mut stdout) = stdout {
-            let reader = BufReader::new(&mut stdout);
-            for line in reader.lines() {
-                if let Ok(line) = line {
-                    let _ = app_stdout.emit("command-stdout", line);
-                }
-            }
+        if let Some(stdout) = stdout {
+            pump_stream(stdout, app_stdout, "command-stdout");
         }
     });
 
-    // 读取 stderr（异步）
+    // 读取 stderr（异步，独立解码状态）
     let app_stderr = app.clone();
     let stderr_handle = tokio::spawn(async move {
-        if let Some(mut stderr) = stderr {
-            let reader = BufReader::new(&mut stderr);
-            for line in reader.lines() {
-                if let Ok(line) = line {
-                    let _ = app_stderr.emit("command-stderr", line);
-                }
-            }
+        if let Some(stderr) = stderr {
+            pump_stream(stderr, app_stderr, "command-stderr");
         }
     });
 
@@ -143,6 +158,10 @@ pub async fn run_command(
             Ok(None) => {
                 // 还在运行，检查超时
                 if start.elapsed() > timeout {
+                    // 先杀整棵树（npm → node → …），再兜底杀直接子进程
+                    if let Some(group) = &group {
+                        group.kill();
+                    }
                     let _ = child.kill();
                     app_log!(
                         error,
@@ -172,5 +191,35 @@ pub async fn run_command(
                 return Err(format!("等待命令失败: {}", e));
             }
         }
+    }
+}
+
+/// 按行读取子进程输出，逐行 emit。
+///
+/// 解码策略与 Agent Shell 一致：UTF-8 优先，Windows 上遇到确定的非法字节
+/// 切换为系统 ANSI code page（GBK 等）解码；无法解码的字节变成 U+FFFD，
+/// 不再整行丢弃。解码状态跨行保留，多字节字符不会被截断。
+fn pump_stream<R: std::io::Read>(stream: R, app: AppHandle, event: &'static str) {
+    let mut decoder = OutputDecoder::new();
+    let mut reader = BufReader::new(stream);
+    let mut buf: Vec<u8> = Vec::new();
+    loop {
+        buf.clear();
+        match reader.read_until(b'\n', &mut buf) {
+            Ok(0) => break,
+            Ok(_) => {
+                let mut line = decoder.push(&buf);
+                while line.ends_with('\n') || line.ends_with('\r') {
+                    line.pop();
+                }
+                let _ = app.emit(event, line);
+            }
+            Err(_) => break,
+        }
+    }
+    let tail = decoder.finish();
+    let tail = tail.trim_end_matches(['\n', '\r']);
+    if !tail.is_empty() {
+        let _ = app.emit(event, tail.to_owned());
     }
 }

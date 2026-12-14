@@ -4,6 +4,7 @@
  * - initTheme() 必须在 createRoot().render() 之前调用，否则刷新闪白
  */
 import { create } from 'zustand';
+import { getCurrentWindow } from '@tauri-apps/api/window';
 
 export type ThemeMode = 'light' | 'dark' | 'system';
 export type EffectiveTheme = 'light' | 'dark';
@@ -34,6 +35,11 @@ export function getEffectiveTheme(): EffectiveTheme {
 
 function applyTheme(theme: EffectiveTheme) {
   document.documentElement.setAttribute('data-theme', theme);
+  // 同步原生窗口主题：Windows 系统标题栏切深色（DWM immersive dark mode）、
+  // macOS 红绿灯/原生控件跟随。非 Tauri 环境（纯浏览器）会 reject，直接忽略。
+  void getCurrentWindow()
+    .setTheme(theme)
+    .catch(() => {});
 }
 
 /** 初始化主题：读取 localStorage、监听系统主题变化（渲染前调用一次） */

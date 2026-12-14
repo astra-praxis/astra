@@ -1266,7 +1266,9 @@
   animation: sp-in 0.14s ease;
 
   &.is-down { top: calc(100% + 8px); }
-  &.is-up { bottom: calc(100% + 8px); }
+  /* 侧栏底部（窗口左下角）向上展开：左对齐按钮、向右展开，
+     避免 right:0 向左伸出窗口左缘被裁切（Windows/Linux 无标题栏时入口在左下角） */
+  &.is-up { right: auto; left: 0; bottom: calc(100% + 8px); }
 }
 
 .ws-switch__head {

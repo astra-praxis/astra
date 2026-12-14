@@ -19,7 +19,6 @@ import {
   FileText,
   HelpCircle,
   Loader2,
-  MonitorUp,
   Pencil,
   Smartphone,
   Sparkles,
@@ -644,22 +643,6 @@ function ToolEntry({
           : entry.toolName === 'shell_execute' || entry.toolName === 'shell_background'
             ? t('agent.entry.command')
             : t('agent.entry.arguments');
-  // shell_background 完成后：从结果中取 task_id，提供「预览」入口（host 从日志检测地址后开窗）
-  const bgTaskId =
-    entry.toolName === 'shell_background' && entry.status === 'completed' && entry.result
-      ? (entry.result.match(/task_id=(\d+)/)?.[1] ?? null)
-      : null;
-  const [previewHint, setPreviewHint] = useState('');
-  const openPreview = useCallback(async () => {
-    if (!bgTaskId) return;
-    setPreviewHint('');
-    try {
-      await invoke('agent_open_preview', { taskId: Number(bgTaskId) });
-    } catch (e) {
-      setPreviewHint(String(e).replace(/^.*错误:/, '').trim());
-    }
-  }, [bgTaskId]);
-
   // delegate_task 阻塞等子任务完成（可达数分钟），运行中结果为空、卡片不可展开。
   // 轮询运行中子任务清单，把本会话的子 Agent 实时状态（阶段 + 最近工具调用）
   // 内联到卡片上，让用户随时知道子任务在干嘛、不是死等。等待确认阶段还没有
@@ -745,15 +728,6 @@ function ToolEntry({
           <ChevronDown size={12} strokeWidth={2} className={`aentry__tool-chev${open ? ' rotated' : ''}`} />
         )}
       </button>
-      {bgTaskId && (
-        <div className="aentry__preview">
-          <button type="button" className="aentry__preview-btn" onClick={() => void openPreview()}>
-            <MonitorUp size={12} strokeWidth={1.8} />
-            {t('agent.entry.preview')}
-          </button>
-          {previewHint && <span className="aentry__preview-hint">{previewHint}</span>}
-        </div>
-      )}
       {previewText && (
         <StreamBlock
           // 无头部行：工具卡这一行就是唯一的展开开关（流式期间直接可见）

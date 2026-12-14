@@ -820,7 +820,9 @@
 }
 
 .ws-badge-active {
-  padding: 5px 12px;
+  margin-left: 8px;
+  vertical-align: middle;
+  padding: 3px 10px;
   background: var(--accent);
   color: var(--text-inverse);
   border-radius: 7px;

@@ -211,19 +211,21 @@ export default function AppLayout() {
 
           <SidebarPanel onSearch={() => setSearchOpen(true)} showSearchButton={!isMac} />
 
-          <div className="sidebar-footer">
-            {/* 非 macOS 没有自定义标题栏，把高频入口放到侧栏底部 */}
-            {!isMac && <MobileRelayPopover />}
-            {!isMac && <WorkspaceSwitcher side="up" />}
-            <button
-              className="sidebar-settings"
-              onClick={() => navigate('/settings/general')}
-              title={t('layout.app.settings')}
-              aria-label={t('layout.app.settings')}
-            >
-              <Settings size={16} strokeWidth={1.9} />
-            </button>
-          </div>
+          {/* 非 macOS 没有自定义标题栏，把高频入口放到侧栏底部 */}
+          {!isMac && (
+            <div className="sidebar-footer">
+              <MobileRelayPopover />
+              <WorkspaceSwitcher side="up" />
+              <button
+                className="sidebar-settings"
+                onClick={() => navigate('/settings/general')}
+                title={t('layout.app.settings')}
+                aria-label={t('layout.app.settings')}
+              >
+                <Settings size={16} strokeWidth={1.9} />
+              </button>
+            </div>
+          )}
         </aside>
 
         {/* 主内容区：Agent 常驻，其他路由以弹框叠加 */}

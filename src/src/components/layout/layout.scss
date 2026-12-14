@@ -469,7 +469,8 @@
   flex-shrink: 0;
 }
 
-.sidebar-settings {
+.sidebar-settings,
+.sidebar-explorer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -488,6 +489,12 @@
     background: var(--sidebar-hover-bg);
     color: var(--sidebar-text-hover);
   }
+}
+
+/* 侧栏底部文件树开关（Windows/Linux 无标题栏时的入口） */
+.sidebar-explorer.is-active {
+  color: var(--accent);
+  background: var(--accent-bg);
 }
 
 /* ===== 移动端 ===== */

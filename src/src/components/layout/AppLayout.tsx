@@ -214,6 +214,20 @@ export default function AppLayout() {
           {/* 非 macOS 没有自定义标题栏，把高频入口放到侧栏底部 */}
           {!isMac && (
             <div className="sidebar-footer">
+              {projectPath && (
+                <button
+                  className={`sidebar-explorer${explorerOpen ? ' is-active' : ''}`}
+                  onClick={() => {
+                    if (!explorerOpen) navigate('/agent');
+                    toggleExplorer(projectPath);
+                  }}
+                  title={explorerOpen ? t('layout.app.collapse-project-files') : t('layout.app.expand-project-files')}
+                  aria-label={explorerOpen ? t('layout.app.collapse-project-files') : t('layout.app.expand-project-files')}
+                  aria-pressed={explorerOpen}
+                >
+                  <FolderTree size={16} strokeWidth={1.9} />
+                </button>
+              )}
               <MobileRelayPopover />
               <WorkspaceSwitcher side="up" />
               <button

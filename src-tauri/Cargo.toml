@@ -1,6 +1,6 @@
 [package]
 name = "astra"
-version = "0.1.0"
+version = "0.1.1"
 description = "Astra - local-first AI coding agent for the desktop"
 authors = ["Astra contributors"]
 license = "Apache-2.0"

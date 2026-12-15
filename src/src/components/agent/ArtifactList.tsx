@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { invoke } from '@tauri-apps/api/core';
-import { describeArtifact, type Artifact } from './artifact';
+import { ImageOff, Loader2 } from 'lucide-react';
+import { describeArtifact, imageDataUrl, type Artifact, type MediaAssetPayload } from './artifact';
 import { useFilePreviewStore } from '@/stores/filePreview';
 import { useT } from '@/lib/i18n';
+import Modal from '@/components/ui/Modal';
 import './ArtifactList.scss';
 
 export type { Artifact, LegacyArtifact, SdkArtifact } from './artifact';
@@ -54,6 +56,131 @@ function MediaPreview({ assetId, mediaKind }: { assetId: string; mediaKind: stri
         ) : null}
         {error ? <div className="artifact-list__media-error">{t('agent.artifact-list.failed-to-load-preview-error', { error })}</div> : null}
       </div>
+    </div>
+  );
+}
+
+type ThumbState =
+  | { phase: 'idle' | 'loading' }
+  | { phase: 'ready'; url: string }
+  | { phase: 'error'; reason: string };
+
+/**
+ * 图片 Artifact 内联缩略图：经 media_read_asset 惰性加载，点击放大预览。
+ * 加载失败（命令报错 / 非 image 数据 / 解码失败）显示明确占位并可重试，不静默丢图。
+ */
+function ImageThumbnail({ assetId }: { assetId: string }) {
+  const t = useT();
+  const [state, setState] = useState<ThumbState>({ phase: 'idle' });
+  const [zoomed, setZoomed] = useState(false);
+  const requested = useRef(false);
+  const mounted = useRef(false);
+  const containerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
+
+  async function load() {
+    if (requested.current) return;
+    requested.current = true;
+    setState({ phase: 'loading' });
+    let payload: MediaAssetPayload;
+    try {
+      payload = await invoke<MediaAssetPayload>('media_read_asset', { assetId });
+    } catch (e) {
+      requested.current = false;
+      if (mounted.current) setState({ phase: 'error', reason: String(e) });
+      return;
+    }
+    const url = imageDataUrl(payload);
+    if (!url) {
+      requested.current = false;
+      if (mounted.current) {
+        setState({ phase: 'error', reason: t('agent.artifact-list.image-unsupported-format') });
+      }
+      return;
+    }
+    if (mounted.current) setState({ phase: 'ready', url });
+  }
+
+  useEffect(() => {
+    const node = containerRef.current;
+    if (!node || typeof IntersectionObserver === 'undefined') {
+      void load();
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          observer.disconnect();
+          void load();
+        }
+      },
+      { rootMargin: '200px' },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- load 仅依赖 assetId，挂载时触发一次
+  }, [assetId]);
+
+  function retry() {
+    requested.current = false;
+    void load();
+  }
+
+  return (
+    <div className="artifact-list__media" ref={containerRef}>
+      {state.phase === 'ready' ? (
+        <>
+          <button
+            type="button"
+            className="artifact-list__thumb-btn"
+            onClick={() => setZoomed(true)}
+            aria-label={t('agent.artifact-list.zoom-image')}
+          >
+            <img
+              className="artifact-list__thumb"
+              src={state.url}
+              alt={t('agent.artifact-list.generated-image-preview')}
+              onError={() => {
+                requested.current = false;
+                if (mounted.current) {
+                  setState({ phase: 'error', reason: t('agent.artifact-list.image-decode-failed') });
+                }
+              }}
+            />
+          </button>
+          <Modal
+            open={zoomed}
+            onClose={() => setZoomed(false)}
+            variant="wide"
+            title={t('agent.artifact-list.generated-image-preview')}
+          >
+            <img
+              className="artifact-list__zoom-image"
+              src={state.url}
+              alt={t('agent.artifact-list.generated-image-preview')}
+            />
+          </Modal>
+        </>
+      ) : null}
+      {state.phase === 'error' ? (
+        <div className="artifact-list__thumb-error" role="alert">
+          <ImageOff size={14} strokeWidth={1.8} aria-hidden />
+          <span>{state.reason}</span>
+          <button type="button" className="artifact-list__retry" onClick={retry}>
+            {t('agent.artifact-list.retry')}
+          </button>
+        </div>
+      ) : null}
+      {state.phase === 'idle' || state.phase === 'loading' ? (
+        <div className="artifact-list__thumb-placeholder" role="status">
+          <Loader2 size={14} strokeWidth={1.8} aria-hidden className="artifact-list__thumb-spinner" />
+          <span>{t('agent.artifact-list.image-loading')}</span>
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -175,7 +302,10 @@ function ArtifactItem({ artifact }: { artifact: Artifact }) {
           </div>
         </div>
       ) : null}
-      {assetId && (artifact.kind === 'image' || artifact.kind === 'video') ? (
+      {assetId && artifact.kind === 'image' ? (
+        <ImageThumbnail assetId={assetId} />
+      ) : null}
+      {assetId && artifact.kind === 'video' ? (
         <MediaPreview assetId={assetId} mediaKind={artifact.kind} />
       ) : null}
     </li>

@@ -14,6 +14,23 @@ export interface LegacyArtifact {
 
 export type Artifact = SdkArtifact | LegacyArtifact;
 
+/** media_read_asset 返回的负载（协议边界，字段宽松校验） */
+export interface MediaAssetPayload {
+  data_url?: unknown;
+  mime_type?: unknown;
+  byte_size?: unknown;
+}
+
+/**
+ * 从 media_read_asset 负载中提取可渲染的图片 data URL。
+ * 后端对未知/损坏内容按 octet-stream 嗅探，非 image/* 一律返回 null，
+ * 由调用方展示明确的格式错误占位（不静默吞掉、不把坏图交给 <img>）。
+ */
+export function imageDataUrl(payload: MediaAssetPayload | null | undefined): string | null {
+  const url = payload?.data_url;
+  return typeof url === 'string' && url.startsWith('data:image/') ? url : null;
+}
+
 const kindLabels: Record<string, string> = {
   file_change: 'agent.artifact-kind.file-change',
   file_created: 'agent.artifact-kind.file-created',

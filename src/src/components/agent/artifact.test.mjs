@@ -7,7 +7,7 @@ const source = await readFile(new URL('./artifact.ts', import.meta.url), 'utf8')
 const { outputText } = ts.transpileModule(source, {
   compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
 });
-const { describeArtifact: describeArtifactRaw } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
+const { describeArtifact: describeArtifactRaw, imageDataUrl } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString('base64')}`);
 
 // 文案走语言包：测试用中文词典解析 key，断言仍针对用户可见文案
 const zhDict = JSON.parse(await readFile(new URL('../../locales/zh.json', import.meta.url), 'utf8'));
@@ -84,4 +84,23 @@ test('generation media artifacts expose asset id with mime and size', () => {
     describeArtifact(sdk({ kind: 'video', metadata: { asset_id: '', mime_type: 3 } })).assetId,
     undefined,
   );
+});
+
+test('imageDataUrl accepts renderable image data URLs', () => {
+  assert.equal(
+    imageDataUrl({ data_url: 'data:image/png;base64,AAA', mime_type: 'image/png' }),
+    'data:image/png;base64,AAA',
+  );
+  assert.equal(imageDataUrl({ data_url: 'data:image/jpeg;base64,BBB' }), 'data:image/jpeg;base64,BBB');
+});
+
+test('imageDataUrl rejects non-image payloads instead of handing them to <img>', () => {
+  // 后端对未知内容按 octet-stream 嗅探，必须拒绝而非静默展示
+  assert.equal(imageDataUrl({ data_url: 'data:application/octet-stream;base64,AAA' }), null);
+  assert.equal(imageDataUrl({ data_url: 'data:text/plain;base64,AAA' }), null);
+  assert.equal(imageDataUrl({ data_url: 42 }), null);
+  assert.equal(imageDataUrl({}), null);
+  assert.equal(imageDataUrl({ mime_type: 'image/png' }), null);
+  assert.equal(imageDataUrl(null), null);
+  assert.equal(imageDataUrl(undefined), null);
 });

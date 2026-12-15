@@ -127,6 +127,9 @@ export type Entry =
       args?: Record<string, unknown>;
       status: ToolStatus;
       result?: string;
+      /** 工具结果附带图片（MessageContent::ToolImage；历史回退/回放路径填充，
+       *  实时路径经 artifacts 展示——同一张图两种引用，不重复存储） */
+      images?: UserImage[];
       artifacts?: Artifact[];
       /** Confirm 工具的确认状态：内嵌在工具卡里，不再单出一张权限卡 */
       perm?: { state: PermState; summary: string };

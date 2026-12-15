@@ -16,12 +16,13 @@ import { ArrowRight, ChevronDown, CircleAlert, FileText, FolderOpen, FolderTree,
 import OrbArt from '@/components/illustrations/OrbArt';
 
 import { useChatToolbarStore } from '@/stores/chatToolbar';
-import { useAgentStore, ensureAgentListeners, refreshAgentStatus, nextQueuedFor, type Entry, type QueuedMessage, type UserImage, withId } from '@/stores/agent';
+import { useAgentStore, ensureAgentListeners, refreshAgentStatus, nextQueuedFor, type Entry, type QueuedMessage, type UserImage } from '@/stores/agent';
 import { broadcastUserMessage } from '@/stores/mobile';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { isSendEnter } from '@/hooks/useMention';
 import { EntryView, EntriesFooter, userMsgPreview, VIRTUOSO_COMPONENTS } from './EntryView';
+import { chatMessageToEntries } from './chatEntries';
 import { MAX_AUTO_RETRIES, RETRY_DELAY_MS, bannerView, finishAction, isDeadRun, nextAutoAttempt } from './retry';
 import { ContextUsage, RunningSubtasks } from './StatusWidgets';
 
@@ -44,42 +45,7 @@ import { openFilePath } from '@/components/agent/FilePathText';
 import './AgentPage.scss';
 
 // 事件模型与条目类型见 stores/agent.ts（全局会话状态的唯一事实来源）
-
-/** 后端 ChatMessage JSON → 前端条目（多模态 M1：用户消息中的 image 块一并还原）。
- *  原 checkpoint 恢复入口已移除，保留供「编辑重发」等历史回退能力复用 */
-function chatMessageToEntries(messages: Array<Record<string, unknown>>): Entry[] {
-  const entries: Entry[] = [];
-  for (const message of messages) {
-    const role = message['role'];
-    const content = message['content'];
-    if (!Array.isArray(content)) continue;
-    const textParts: string[] = [];
-    const images: UserImage[] = [];
-    for (const block of content) {
-      if (!block || typeof block !== 'object') continue;
-      const b = block as Record<string, unknown>;
-      if (typeof b['text'] === 'string') {
-        textParts.push(b['text']);
-      } else if (b['type'] === 'image' && b['image'] && typeof b['image'] === 'object') {
-        // MessageContent::Image 的 JSON 形状：{ type:'image', image:{ data, width, height } }
-        const img = b['image'] as Record<string, unknown>;
-        if (typeof img['data'] === 'string' && typeof img['width'] === 'number' && typeof img['height'] === 'number') {
-          images.push({ data: img['data'], width: img['width'], height: img['height'] });
-        }
-      }
-    }
-    const text = textParts.join('');
-    if (role === 'user') {
-      if (!text && images.length === 0) continue;
-      entries.push(
-        withId(images.length > 0 ? { kind: 'user' as const, text, images } : { kind: 'user' as const, text }),
-      );
-    } else if (role === 'assistant' && text) {
-      entries.push(withId({ kind: 'assistant' as const, text, streaming: false }));
-    }
-  }
-  return entries;
-}
+// ChatMessage → 条目的历史回退转换见 ./chatEntries（含 tool_result / tool_image 还原）
 
 export default function AgentPage() {
   const t = useT();
@@ -433,8 +399,9 @@ export default function AgentPage() {
   );
 
   // ===== 编辑重发（回退是延迟的：确认时只记意图，发送时才真正回退，取消零损失） =====
-  // turnsBack：目标用户消息是倒数第几条（1 = 最后一条）
-  const [editing, setEditing] = useState<{ turnsBack: number; original: string } | null>(null);
+  // turnsBack：目标用户消息是倒数第几条（1 = 最后一条）；
+  // images：被编辑消息的原图随意图静默携带（桌面输入区暂无图片 UI），发送时透传不丢图
+  const [editing, setEditing] = useState<{ turnsBack: number; original: string; images?: UserImage[] } | null>(null);
   // 会话切换即放弃编辑意图（输入框内容随会话驻留，不会误发到别的会话）
   useEffect(() => {
     setEditing(null);
@@ -541,6 +508,9 @@ export default function AgentPage() {
       opts?: { keepInput?: boolean; sender?: string; originMsgId?: string; images?: UserImage[] },
     ): Promise<boolean> => {
       const st = useChatToolbarStore.getState();
+      // 图片来源优先级：显式传入（队列续发/手机路径）> 编辑重发携带的原图 > 无图。
+      // 编辑重发的原图随 editing 意图透传，门控/对话流镜像/请求体三处同一份图片
+      const images = opts?.images ?? (visible && editing ? editing.images : undefined);
       {
         const provider = st.providers.find((p) => p.id === st.selectedProviderId) ?? null;
         const name = st.overrideModelName ?? provider?.active_model ?? null;
@@ -554,7 +524,7 @@ export default function AgentPage() {
         }
         // 视觉门控：当前模型不支持图片输入时不发图
         const caps = activeModelCaps(st.providers, st.selectedProviderId, name);
-        if ((opts?.images?.length ?? 0) > 0 && caps && !caps.vision) {
+        if ((images?.length ?? 0) > 0 && caps && !caps.vision) {
           setError(t('agent.page.model-does-not-support-images', { model: name }));
           return false;
         }
@@ -591,10 +561,10 @@ export default function AgentPage() {
         setError('');
         onAdmitted?.();
         // sender：手机遥控发送的设备名（落盘后多设备共享历史时展示来源）
-        pushUser(raw, opts?.images, opts?.sender); // 会话记录保留原始 /技能名 文本，回放时可读
+        pushUser(raw, images, opts?.sender); // 会话记录保留原始 /技能名 文本，回放时可读
         // 按下发送即镜像 user_message 给所有手机（不等 Run 准入）；sender 标来源，
         // originMsgId 是手机 send 命令的 msg_id（手机端收养的精确匹配键）
-        broadcastUserMessage(sessionId, text, opts?.sender, opts?.originMsgId, opts?.images);
+        broadcastUserMessage(sessionId, text, opts?.sender, opts?.originMsgId, images);
       }
       setRunState(true, 'analyzing');
       // 准入即算「已起跑」：不依赖观察到 running 翻转（React 把 setRunState(true)
@@ -603,7 +573,7 @@ export default function AgentPage() {
       retryStartedRef.current = true;
 
       try {
-        await invoke('agent_start_run', { req: buildRunReq(text, skillName, opts?.images) });
+        await invoke('agent_start_run', { req: buildRunReq(text, skillName, images) });
         return true;
       } catch (e) {
         setRunState(false, null);
@@ -819,7 +789,7 @@ export default function AgentPage() {
         );
         if (!ok) return;
       }
-      setEditing({ turnsBack, original: entry.text });
+      setEditing({ turnsBack, original: entry.text, images: entry.images });
       setInput(entry.text);
       requestAnimationFrame(() => composerRef.current?.focusEnd());
     },

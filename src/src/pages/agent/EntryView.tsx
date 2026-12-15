@@ -18,6 +18,7 @@ import {
   FileCode,
   FileText,
   HelpCircle,
+  ImageOff,
   Loader2,
   Pencil,
   Smartphone,
@@ -31,8 +32,9 @@ import { StreamBlock } from '@/components/agent/StreamBlock';
 import { languageForPath } from '@/components/agent/monacoLanguages';
 import { ArtifactList } from '@/components/agent/ArtifactList';
 import FilePathText from '@/components/agent/FilePathText';
-import { useAgentStore, userImageUrl, type Entry } from '@/stores/agent';
+import { useAgentStore, userImageUrl, type Entry, type UserImage } from '@/stores/agent';
 import { useT } from '@/lib/i18n';
+import Modal from '@/components/ui/Modal';
 import type { UserSkillLite } from '@/hooks/useSlash';
 
 const STATUS_LABEL: Record<string, string> = {
@@ -323,17 +325,12 @@ export const EntryView = memo(function EntryView({
             )}
             <MessageCopyButton text={entry.text} />
             {entry.images && entry.images.length > 0 && (
-              <div className="aentry__imgs">
-                {entry.images.map((img, i) => (
-                  <img
-                    key={i}
-                    className="aentry__img"
-                    src={userImageUrl(img)}
-                    alt={t('agent.entry.image-n', { n: i + 1 })}
-                    loading="lazy"
-                  />
-                ))}
-              </div>
+              <EntryImages
+                images={entry.images}
+                listClass="aentry__imgs"
+                imgClass="aentry__img"
+                btnClass="aentry__img-btn"
+              />
             )}
             {refs.length > 0 && (
               <div className="aentry__refs">
@@ -580,6 +577,75 @@ export function extractPartialArgsPreview(
   return pairs.map(([k, v]) => `${k}: ${v}`).join('\n');
 }
 
+/** 条目图片统一渲染（用户上传图 / 工具返回图共用）：缩略图 + 点击放大 + 解码失败占位。
+ *  失败逐图标记（role=alert），坏图不拖垮整条消息，其余图片照常展示 */
+function EntryImages({
+  images,
+  listClass,
+  imgClass,
+  btnClass,
+}: {
+  images: UserImage[];
+  listClass: string;
+  imgClass: string;
+  btnClass: string;
+}) {
+  const t = useT();
+  const [zoomed, setZoomed] = useState<number | null>(null);
+  // 解码失败的下标集合（onError 驱动）：只标记对应图，放大入口对坏图关闭
+  const [failed, setFailed] = useState<ReadonlySet<number>>(() => new Set());
+  const markFailed = useCallback((i: number) => {
+    setFailed((prev) => {
+      if (prev.has(i)) return prev;
+      const next = new Set(prev);
+      next.add(i);
+      return next;
+    });
+  }, []);
+  return (
+    <div className={listClass}>
+      {images.map((img, i) =>
+        failed.has(i) ? (
+          <span key={i} className="aentry__img-error" role="alert">
+            <ImageOff size={12} strokeWidth={2} />
+            {t('agent.entry.image-decode-failed')}
+          </span>
+        ) : (
+          <button
+            key={i}
+            type="button"
+            className={btnClass}
+            onClick={() => setZoomed(i)}
+            aria-label={t('agent.entry.zoom-image')}
+          >
+            <img
+              className={imgClass}
+              src={userImageUrl(img)}
+              alt={t('agent.entry.image-n', { n: i + 1 })}
+              loading="lazy"
+              onError={() => markFailed(i)}
+            />
+          </button>
+        ),
+      )}
+      <Modal
+        open={zoomed !== null && !failed.has(zoomed)}
+        onClose={() => setZoomed(null)}
+        variant="wide"
+        title={t('agent.entry.image-preview')}
+      >
+        {zoomed !== null && images[zoomed] ? (
+          <img
+            className="aentry__zoom-image"
+            src={userImageUrl(images[zoomed])}
+            alt={t('agent.entry.image-n', { n: zoomed + 1 })}
+          />
+        ) : null}
+      </Modal>
+    </div>
+  );
+}
+
 function ToolEntry({
   entry,
   onDecide,
@@ -631,8 +697,9 @@ function ToolEntry({
   // 参数预览里 → 不再重复展示；其它工具的结果是真实输出，保留。
   const showResult = !!entry.result && !(toolKind === 'edit' && previewText !== undefined);
   const showArtifacts = !!(entry.artifacts && entry.artifacts.length > 0);
+  const showImages = !!(entry.images && entry.images.length > 0);
   // 有任何可展开内容时头部才可点：点这一行就直接展开内容，不再多一层标题行
-  const hasBody = !!(previewText || showResult || showArtifacts);
+  const hasBody = !!(previewText || showResult || showArtifacts || showImages);
   const previewTitle =
     entry.toolName === 'write_file'
       ? t('agent.entry.written-content')
@@ -781,10 +848,18 @@ function ToolEntry({
           </div>
         </div>
       )}
-      {open && (showResult || showArtifacts) && (
+      {open && (showResult || showArtifacts || showImages) && (
         <div className="aentry__tool-body">
           {showResult && entry.result && (
             <pre className="aentry__tool-result"><FilePathText text={entry.result} /></pre>
+          )}
+          {showImages && entry.images && (
+            <EntryImages
+              images={entry.images}
+              listClass="aentry__result-images"
+              imgClass="aentry__result-thumb"
+              btnClass="aentry__result-thumb-btn"
+            />
           )}
           {showArtifacts && entry.artifacts && (
             <ArtifactList artifacts={entry.artifacts} />

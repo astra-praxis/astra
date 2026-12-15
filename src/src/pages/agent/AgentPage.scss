@@ -557,6 +557,21 @@ body .content:has(.agent-root) {
       border: 1px solid var(--user-bubble-border);
       background: var(--bg-surface-soft);
     }
+
+    // 用户图点击放大（与工具图同交互）：按钮化包裹不改气泡视觉，聚焦可见
+    .aentry__img-btn {
+      padding: 0;
+      border: none;
+      border-radius: 8px;
+      background: none;
+      line-height: 0;
+      cursor: zoom-in;
+
+      &:focus-visible {
+        outline: 2px solid var(--brand-300);
+        outline-offset: 2px;
+      }
+    }
   }
 
   &--assistant {
@@ -789,6 +804,35 @@ body .content:has(.agent-root) {
     background: none;
     border: none;
     border-radius: 0;
+  }
+
+  // 工具结果图片（历史回退还原的内嵌 ToolImage）：与 ArtifactList 缩略图同视觉
+  .aentry__result-images {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .aentry__result-thumb-btn {
+    padding: 0;
+    border: none;
+    border-radius: 6px;
+    background: none;
+    line-height: 0;
+    cursor: zoom-in;
+
+    &:focus-visible {
+      outline: 2px solid var(--brand-300);
+      outline-offset: 2px;
+    }
+  }
+
+  .aentry__result-thumb {
+    max-width: 100%;
+    max-height: 140px;
+    object-fit: contain;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
   }
 
   // 工具参数内容预览已改用 StreamBlock 组件（components/agent/StreamBlock）
@@ -2120,4 +2164,24 @@ body .content:has(.agent-root) {
       background: var(--danger-500);
     }
   }
+}
+
+// 放大预览图渲染在 Modal（Radix portal 挂 body）下，必须是顶层选择器
+.aentry__zoom-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  margin: auto;
+}
+
+// 条目图片解码失败占位（用户图/工具图共用；顶层扁平类，气泡内与工具卡内都可挂）
+.aentry__img-error {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 1px dashed var(--danger-400, var(--danger-600));
+  border-radius: 6px;
+  color: var(--danger-700);
+  font-size: 11.5px;
 }

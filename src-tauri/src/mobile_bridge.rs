@@ -133,16 +133,32 @@ fn machine_identity() -> &'static (String, String) {
             .unwrap_or_default()
             .trim()
             .to_string();
-        let host = std::process::Command::new("hostname")
-            .arg("-s")
-            .output()
-            .ok()
-            .and_then(|o| String::from_utf8(o.stdout).ok())
-            .map(|s| s.trim().to_string())
-            .filter(|s| !s.is_empty())
-            .unwrap_or_default();
+        let host = short_hostname();
         (user, host)
     })
+}
+
+/// 短主机名：Windows 优先 `COMPUTERNAME` 环境变量（不 spawn；系统 `hostname`
+/// 命令不支持 `-s`，且是控制台程序，GUI 宿主里会闪黑框）。其余平台沿用
+/// `hostname -s` 截短域名；兜底 spawn 一律 hide_window。
+fn short_hostname() -> String {
+    #[cfg(windows)]
+    if let Some(name) = std::env::var_os("COMPUTERNAME") {
+        let name = name.to_string_lossy().trim().to_string();
+        if !name.is_empty() {
+            return name;
+        }
+    }
+    let mut cmd = std::process::Command::new("hostname");
+    #[cfg(unix)]
+    cmd.arg("-s");
+    crate::proc_util::hide_window(&mut cmd);
+    cmd.output()
+        .ok()
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+        .unwrap_or_default()
 }
 
 // --- 待处置上下文：问题/权限卡片 id → 会话 id（scoped 作答校验归属用） ---

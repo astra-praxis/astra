@@ -1,8 +1,8 @@
-//! 多模态 M5 宿主接线（astra-core/docs/MULTIMODAL_SPEC.md §8/§10）。
+//! 多模态生成宿主接线（astra-core/docs/MULTIMODAL.md §4/§6）。
 //!
 //! 职责边界：生成协议、供应商适配器与任务状态机都在 astra-core
 //! （astra-generation / astra-task / astra-tools::generation_tools），
-//! 本模块只做「宿主适配」（MULTIMODAL_SPEC §3 宿主清单）：
+//! 本模块只做「宿主适配」（astra-core/docs/MULTIMODAL.md §4 宿主职责）：
 //! - 配置与密钥：config.toml 的 [tools.image_gen] + secrets.json 的读写与命令暴露
 //!   （enabled / base_url / api_key / model_id）
 //! - 资源存储实现：[`MediaStore`] 同时实现下载侧 [`AssetStore`]

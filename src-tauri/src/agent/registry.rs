@@ -44,7 +44,7 @@ pub(crate) fn host_tool_policy() -> ToolPolicy {
     // 消耗预算），走 Confirm；工具参数里没有权限入口，父身份只来自
     // ToolContext.run_id
     policy.confirm_tools.push("delegate_task".into());
-    // 付费生成（MULTIMODAL_SPEC §10）：循环层直接放行，付费确认由
+    // 付费生成（astra-core/docs/MULTIMODAL.md §4）：循环层直接放行，付费确认由
     // 工具内部 request_permission 完成（批准仅针对固定请求，换参数
     // 会重新弹窗）——避免循环层 Confirm + 工具内确认双重弹窗。
     policy.allowed_readonly.push("generate_image".into());
@@ -74,6 +74,9 @@ pub(crate) fn build_registry(
         Arc<agent_core::task::GenerationTaskBackend>,
         Arc<dyn agent_core::astra_generation::GenerationProvider>,
     )>,
+    // 生成图片回读（MULTIMODAL.md §4）：task_result 用它把已落盘的
+    // 生成图按 asset_id 归一化内联进 ToolImage。宿主恒传 Some；测试传 None。
+    assets: Option<std::sync::Arc<dyn agent_core::astra_generation::AssetSource>>,
     memory: Option<
         std::sync::Arc<
             astra_memory::cme::engine::MemoryEngine<
@@ -95,9 +98,9 @@ pub(crate) fn build_registry(
         // 账户感知的 config.toml（保存后各会话下次对话自动重建生效）
         .register(crate::extensions::mcp_config_tool::McpConfigRead)
         .register(crate::extensions::mcp_config_tool::McpConfigWrite);
-    let reg = agent_core::task_tools::register(reg, tasks.clone());
-    // 多模态 M5：enabled 且配置完整时注册 generate_image（付费生成，
-    // MULTIMODAL_SPEC §10）；disabled / 缺配置时不注册、不报错。
+    let reg = agent_core::task_tools::register_with_assets(reg, tasks.clone(), assets);
+    // 多模态生成：enabled 且配置完整时注册 generate_image（付费生成，
+    // astra-core/docs/MULTIMODAL.md §4）；disabled / 缺配置时不注册、不报错。
     let reg = match generation {
         Some((backend, provider)) => agent_core::generation_tools::register(
             reg,

@@ -1,4 +1,4 @@
-//! 用户图片输入的宿主侧预处理（多模态 M1，见 astra-core/docs/MULTIMODAL_SPEC.md §5）。
+//! 用户图片输入的宿主侧预处理（多模态图片输入，见 astra-core/docs/MULTIMODAL.md §2）。
 //!
 //! 职责边界：astra-core 负责协议与预算校验（`ImageContent::from_png`、
 //! `Thread::try_send_content`、`validate_images`），归一化在 core 内部是
@@ -6,7 +6,7 @@
 //! 预处理」，本模块在应用层镜像同一套预算，把用户选择的 PNG/JPEG/WebP
 //! 归一化为规范 PNG，交给 `agent_start_run` 组装 `MessageContent::Image`。
 //!
-//! 预算（与 astra-core IMAGES.md 一致，硬安全上限）：
+//! 预算（与 astra-core/docs/MULTIMODAL.md 一致，硬安全上限）：
 //! - 源文件 20 MiB / 24,000,000 像素 / 单边 16,384 px
 //! - 解码器分配上限 128 MiB
 //! - 规范输出单边 1,568 px，PNG ≤ 2 MiB

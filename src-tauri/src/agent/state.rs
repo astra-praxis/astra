@@ -53,7 +53,7 @@ pub struct AgentState {
     /// tasks（kind 路由），协调器在 agent_start_run 按 Run 装配时引用
     /// 同一实例——任务查询/取消跨会话可用，执行真相在 backend。
     pub(crate) subagent_backend: Arc<agent_core::subagent::ChildRunBackend>,
-    /// 多模态 M5（MULTIMODAL_SPEC §10）：generation 栈。backend 在构造期
+    /// 多模态生成（astra-core/docs/MULTIMODAL.md §4）：generation 栈。backend 在构造期
     /// 一次性注册进 tasks；provider 按配置懒构建/懒切换（agent_start_run
     /// 每次 sync，新会话生效），disabled 时工具不注册、不阻塞会话。
     pub(crate) generation: crate::agent_generation::GenerationStack,

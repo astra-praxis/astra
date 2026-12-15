@@ -267,7 +267,7 @@ pub async fn agent_start_run(
         .unwrap_or_else(|e| e.into_inner())
         .insert(session_id.clone(), model_name.clone());
 
-    // 2.6 多模态 M5（MULTIMODAL_SPEC §10）：读取生成配置并按需构建 provider。
+    // 2.6 多模态生成（astra-core/docs/MULTIMODAL.md §4）：读取生成配置并按需构建 provider。
     // enabled 且配置完整 → build_registry 注册 generate_image；
     // disabled / 缺配置 / 构建失败 → None（不注册、不报错、不阻塞会话）。
     // 配置变更只对新会话生效（已开 Thread 的工具集合冻结）。
@@ -456,6 +456,9 @@ pub async fn agent_start_run(
                 Arc::clone(&state.processes),
                 Arc::clone(&state.tasks),
                 generation,
+                // 生成图片回读（MULTIMODAL.md §4）：恒可用，与媒体目录绑定
+                Some(state.generation.media()
+                    as std::sync::Arc<dyn agent_core::astra_generation::AssetSource>),
                 state
                     .memory
                     .read()

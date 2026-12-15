@@ -4,7 +4,7 @@ use std::sync::RwLock;
 use base64::Engine as _;
 
 use agent_core::astra_generation::openai_images::ImageSink;
-use agent_core::astra_generation::{MediaKind, MediaLocation, MediaRef};
+use agent_core::astra_generation::{AssetSource, MediaKind, MediaLocation, MediaRef};
 use agent_core::task::AssetStore;
 use agent_core::Error;
 use async_trait::async_trait;
@@ -194,7 +194,7 @@ impl ImageSink for MediaStore {
     }
 }
 
-// ===== 媒体资产读取/打开（前端预览与系统查看，MULTIMODAL_SPEC §10）=====
+// ===== 媒体资产读取/打开（前端预览与系统查看，astra-core/docs/MULTIMODAL.md §4/§6）=====
 
 /// 预览 data URL 的字节上限：生成图片通常几 MB；超过 20 MiB 的资产仍可
 /// 「打开」查看，但不再内联预览（避免 IPC 大字符串拖慢 WebView）。
@@ -234,6 +234,15 @@ impl MediaStore {
         tokio::fs::read(&path)
             .await
             .map_err(|e| format!("读取媒体资产失败: {e}"))
+    }
+}
+
+/// 让 Runtime 的 task_result 工具能按 asset_id 回读已持久化的生成图片
+/// （归一化后内联进 ToolImage）。复用 read_asset 的路径防护与大小上限。
+#[async_trait]
+impl AssetSource for MediaStore {
+    async fn load(&self, asset_id: &str) -> Result<Vec<u8>, String> {
+        self.read_asset(asset_id).await
     }
 }
 

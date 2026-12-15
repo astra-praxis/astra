@@ -130,7 +130,7 @@ impl PermissionHub {
 /// （Deny 不经此桥，不受影响）。
 ///
 /// 工具内部权限（ToolContext::request_permission，如 generate_image 的付费
-/// 确认，MULTIMODAL_SPEC §10）不经 run_loop 发事件：本层补发一条可见的
+/// 确认，astra-core/docs/MULTIMODAL.md §4）不经 run_loop 发事件：本层补发一条可见的
 /// agent-event Envelope，前端复用既有确认卡渲染与 agent_permission_decide
 /// 回传（同 QuestionBridge 自己发 agent-question 的模式），无需前端改动。
 pub(crate) struct HubBridge {

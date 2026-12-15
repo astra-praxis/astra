@@ -17,15 +17,15 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sha2 = "0.10"
-agent-core = { package = "astra-agent", version = "0.1.1" }
-astra-mcp = "0.1.1"
-astra-process = "0.1.1"
+agent-core = { package = "astra-agent", version = "0.2.0" }
+astra-mcp = "0.2.0"
+astra-process = "0.2.0"
 # 中继传输 + 手机协议 + Entry 投影（与云端守护 astra-daemon 共用同一份实现）
-astra-relay = "0.1.1"
+astra-relay = "0.2.0"
 # 记忆集成：CME 引擎（加密 sqlite）+ agent-core MemoryProvider 适配器。
 # 提炼/召回为确定性规则 + 词法检索；语义通道由宿主 agent 模型按配置注入。
-astra-memory = { version = "0.1.1", features = ["sqlite"] }
-astra-memory-provider = "0.1.1"
+astra-memory = { version = "0.2.0", features = ["sqlite"] }
+astra-memory-provider = "0.2.0"
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"

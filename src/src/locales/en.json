@@ -112,6 +112,7 @@
   "agent.file-changes.view-diff": "View diff",
   "agent.file-preview.cannot-preview-inline": "Cannot preview inline",
   "agent.file-preview.close-preview": "Close preview",
+  "agent.file-preview.close-tab": "Close tab",
   "agent.file-preview.dismiss": "Dismiss",
   "agent.file-preview.drag-to-resize-double-click-to-reset": "Drag to resize · double-click to reset",
   "agent.file-preview.drag-to-resize-the-preview-panel": "Drag to resize the preview panel",

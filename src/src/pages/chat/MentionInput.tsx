@@ -23,6 +23,7 @@ import {
 } from 'react';
 import { MENTION_DETECT_RE } from '@/hooks/useMention';
 import { SLASH_DETECT_RE, type UserSkillLite } from '@/hooks/useSlash';
+import { matchCopiedSelection, type CopiedSelection } from '@/lib/fileCopyRef';
 import FileMentionPopup from './FileMentionPopup';
 import SlashPopup from './SlashPopup';
 import { useT } from '@/lib/i18n';
@@ -52,6 +53,9 @@ interface Props {
    * 由页面复制到 .astra/pastes/ 并返回实际导入列表；空列表表示无可导入文件
    * （截图等图片数据 / 读取失败），降级为普通文本粘贴 */
   onPasteFiles?: () => Promise<{ path: string; name: string; size: number }[]>;
+  /** 预览面板多行复制转引用：剪贴板文本命中最近复制的选区时调用，
+   * 返回「@相对路径:起-止」token（须命中项目文件列表），null 走普通粘贴 */
+  resolveCopiedRef?: (sel: CopiedSelection) => string | null;
 }
 
 /** 粘贴落盘阈值：超过该字符数的粘贴内容改写为文件，避免撑爆输入框与上下文 */
@@ -64,7 +68,10 @@ interface Token {
   chip: 'skill' | 'file' | null;
 }
 
-/** /技能名 仅前缀且须命中已知技能；@文件 任意位置且须命中项目文件，未命中原样保留 */
+/** /技能名 仅前缀且须命中已知技能；@文件 任意位置且须命中项目文件，未命中原样保留；
+ * @文件:起-止 行范围引用（预览面板多行复制转引用的产物）同规则 chip 化 */
+const FILE_REF_RE = /@([\w\u4e00-\u9fff./-]+)(?::\d+(?:-\d+)?)?/;
+
 function tokenize(value: string, skills: UserSkillLite[], fileSet: Set<string>): Token[] {
   const tokens: Token[] = [];
   let plain = '';
@@ -83,7 +90,7 @@ function tokenize(value: string, skills: UserSkillLite[], fileSet: Set<string>):
   }
 
   while (rest) {
-    const m = rest.match(/@([\w\u4e00-\u9fff./-]+)/);
+    const m = rest.match(FILE_REF_RE);
     if (!m) {
       plain += rest;
       break;
@@ -94,8 +101,15 @@ function tokenize(value: string, skills: UserSkillLite[], fileSet: Set<string>):
     const hit = fileSet.has(name) ? name : fileSet.has(bare) ? bare : null;
     if (hit) {
       flush();
-      tokens.push({ text: `@${hit}`, chip: 'file' });
-      rest = rest.slice((m.index ?? 0) + 1 + hit.length);
+      if (hit === name) {
+        // 完整命中（含可选行范围后缀）：整个 token chip 化
+        tokens.push({ text: m[0], chip: 'file' });
+        rest = rest.slice((m.index ?? 0) + m[0].length);
+      } else {
+        // 尾点剔除命中（@a.tsx. → chip @a.tsx）：尾点及后缀留在正文，避免行范围重复
+        tokens.push({ text: `@${hit}`, chip: 'file' });
+        rest = rest.slice((m.index ?? 0) + 1 + hit.length);
+      }
     } else {
       plain += m[0];
       rest = rest.slice((m.index ?? 0) + m[0].length);
@@ -313,7 +327,7 @@ function buildChip(kind: 'skill' | 'file', token: string, removeLabel: string): 
 // ===== 组件 =====
 
 const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput(
-  { value, onChange, files, skills, placeholder, onKeyDown, onSpillPaste, onPasteFiles },
+  { value, onChange, files, skills, placeholder, onKeyDown, onSpillPaste, onPasteFiles, resolveCopiedRef },
   ref,
 ) {
   const t = useT();
@@ -636,6 +650,22 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
     }
   }, []);
 
+  /** 光标处插入 token 文本（粘贴转 @路径:行范围 引用）：经 onChange 回声重建落地为 chip */
+  const insertTokenAtCaret = useCallback((token: string) => {
+    const el = editorRef.current;
+    if (!el) return;
+    const val = serializeEl(el);
+    const sel = window.getSelection();
+    // 粘贴时焦点必在编辑器内；兜底把插入点放末尾，避免插到开头
+    const offset =
+      sel && sel.rangeCount > 0 && el.contains(sel.anchorNode)
+        ? computeCaret(el)
+        : val.length;
+    const next = val.slice(0, offset) + token + val.slice(offset);
+    pendingCaretRef.current = offset + token.length;
+    onChangeRef.current(next);
+  }, []);
+
   const handlePaste = useCallback(
     (e: React.ClipboardEvent<HTMLDivElement>) => {
       e.preventDefault();
@@ -653,6 +683,18 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
         return;
       }
       if (!text) return;
+      // 预览面板多行复制命中 → 转「@相对路径:起-止」引用（token 未命中项目文件时
+      // resolveCopiedRef 返回 null，降级普通粘贴）；优先于超长落盘——文件本来就在
+      if (resolveCopiedRef) {
+        const copied = matchCopiedSelection(text);
+        if (copied) {
+          const token = resolveCopiedRef(copied);
+          if (token) {
+            insertTokenAtCaret(`${token} `);
+            return;
+          }
+        }
+      }
       if (onSpillPaste && text.length >= SPILL_PASTE_CHARS) {
         // 落盘失败（无项目 / 写入报错）时降级回内联插入
         void onSpillPaste(text).then((spilled) => {
@@ -665,7 +707,7 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
       }
       insertPlainText(text);
     },
-    [onSpillPaste, onPasteFiles, insertPlainText],
+    [onSpillPaste, onPasteFiles, resolveCopiedRef, insertPlainText, insertTokenAtCaret],
   );
 
   useImperativeHandle(ref, () => ({

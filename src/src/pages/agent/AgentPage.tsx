@@ -38,8 +38,9 @@ import MentionInput, { type MentionInputHandle } from '../chat/MentionInput';
 import SettingsSheet from '../chat/SettingsSheet';
 import { parseSlashCommand, type UserSkillLite } from '@/hooks/useSlash';
 import FilePreviewPanel from './FilePreviewPanel';
-import { useFilePreviewStore } from '@/stores/filePreview';
+import { useFilePreviewStore, relativeToWorkspace } from '@/stores/filePreview';
 import { activeModelCaps, effectiveAutoCompact } from '@/lib/modelCaps';
+import type { CopiedSelection } from '@/lib/fileCopyRef';
 import { openFilePath } from '@/components/agent/FilePathText';
 
 import './AgentPage.scss';
@@ -122,6 +123,31 @@ export default function AgentPage() {
       cancelled = true;
     };
   }, [projectPath]);
+
+  // ===== 预览面板已打开文件置顶 @ 候选 + 粘贴转行范围引用 =====
+  const previewTabs = useFilePreviewStore((s) => s.tabs);
+  // tabs（绝对路径）→ 相对路径且命中项目文件列表的置顶，其余顺序不变；
+  // 不在项目内 / 列表未收录的 tab 不影响候选（@ 引用须命中列表才能 chip 化）
+  const orderedFiles = useMemo(() => {
+    if (previewTabs.length === 0) return files;
+    const fileSet = new Set(files);
+    const opened = previewTabs
+      .map((abs) => relativeToWorkspace(abs))
+      .filter((rel): rel is string => !!rel && fileSet.has(rel));
+    if (opened.length === 0) return files;
+    const openedSet = new Set(opened);
+    return [...opened, ...files.filter((f) => !openedSet.has(f))];
+  }, [files, previewTabs]);
+
+  /** 预览面板多行复制 → 「@相对路径:起-止」；未命中项目文件列表返回 null 走普通粘贴 */
+  const resolveCopiedRef = useCallback(
+    (sel: CopiedSelection): string | null => {
+      const rel = relativeToWorkspace(sel.path);
+      if (!rel || !files.includes(rel)) return null;
+      return `@${rel}:${sel.startLine}-${sel.endLine}`;
+    },
+    [files],
+  );
 
   // ===== / 技能调用（用户技能库；/技能名 指定技能，后端注入技能内容） =====
   const [skills, setSkills] = useState<UserSkillLite[]>([]);
@@ -1336,10 +1362,11 @@ export default function AgentPage() {
                 ref={composerRef}
                 value={input}
                 onChange={setInput}
-                files={files}
+                files={orderedFiles}
                 skills={skills}
                 onPasteFiles={handlePasteFiles}
                 onSpillPaste={handleSpillPaste}
+                resolveCopiedRef={resolveCopiedRef}
                 placeholder={
                   running
                     ? t('agent.page.agent-is-replying-enter-to-queue-ctrl-en')

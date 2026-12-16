@@ -39,6 +39,84 @@
     }
   }
 
+  // ===== tab 栏：多文件并开，顺序即打开顺序 =====
+  &__tabs {
+    display: flex;
+    flex-shrink: 0;
+    align-items: stretch;
+    gap: 2px;
+    padding: 5px 8px 0;
+    overflow-x: auto;
+    background: var(--bg-surface);
+    border-bottom: 1px solid var(--border-color);
+
+    // 细滚动条：tab 多时不撑高
+    scrollbar-width: thin;
+
+    &::-webkit-scrollbar {
+      height: 4px;
+    }
+
+    &::-webkit-scrollbar-thumb {
+      background: var(--border-color);
+      border-radius: 2px;
+    }
+  }
+
+  &__tab {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 5px;
+    max-width: 160px;
+    padding: 4px 6px 4px 10px;
+    color: var(--text-muted);
+    font-size: 12px;
+    cursor: pointer;
+    user-select: none;
+    border: 1px solid transparent;
+    border-bottom: none;
+    border-radius: 7px 7px 0 0;
+    transition: background 0.12s ease, color 0.12s ease;
+
+    &:hover {
+      color: var(--text-primary);
+      background: var(--bg-surface-soft, var(--bg-surface));
+    }
+
+    &.is-active {
+      color: var(--text-primary);
+      background: var(--bg-body);
+      border-color: var(--border-color);
+    }
+  }
+
+  &__tabname {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__tabx {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    color: var(--text-muted);
+    cursor: pointer;
+    background: none;
+    border: none;
+    border-radius: 4px;
+    opacity: 0.6;
+    transition: background 0.12s ease, opacity 0.12s ease;
+
+    &:hover {
+      opacity: 1;
+      background: var(--bg-surface-soft, var(--bg-surface));
+    }
+  }
+
   &__bar {
     display: flex;
     flex-shrink: 0;
@@ -119,17 +197,99 @@
     font-size: 12.5px;
   }
 
-  // 纯文本直出
-  &__text {
+  // ===== 文本视图：行号 gutter + 按行直出（pre-wrap 可换行，行号与内容同行对齐） =====
+  &__lines {
     flex: 1;
-    padding: 14px 16px;
+    padding: 10px 0 16px;
     overflow: auto;
     color: var(--text-primary);
     font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
     font-size: 12.5px;
     line-height: 1.6;
+    user-select: text;
+  }
+
+  &__lrow {
+    display: flex;
+    align-items: flex-start;
+    min-width: fit-content;
+  }
+
+  &__lineno {
+    flex-shrink: 0;
+    width: 46px;
+    padding-right: 12px;
+    color: var(--text-muted);
+    font-size: 11px;
+    line-height: inherit;
+    text-align: right;
+    user-select: none;
+    opacity: 0.72;
+  }
+
+  &__lcode {
+    flex: 1;
+    min-width: 0;
+    padding-right: 16px;
     white-space: pre-wrap;
     word-break: break-word;
+
+    // 空行保持行高（CSS 注入零宽空格，不进选区/复制）
+    &:empty::after {
+      content: '\200B';
+    }
+  }
+
+  // ===== 代码视图：行号 gutter + hljs 高亮；长行不换行横向滚动保证行对齐 =====
+  &__codewrap {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+    overflow: auto;
+    padding: 10px 0 16px;
+    font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, monospace);
+    font-size: 12.5px;
+    line-height: 1.6;
+  }
+
+  &__gutter {
+    display: flex;
+    flex-shrink: 0;
+    flex-direction: column;
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    padding-right: 12px;
+    background: var(--bg-body);
+    text-align: right;
+    user-select: none;
+
+    // 与 __codepre code 的 padding-top 对齐（首行行号与首行代码同高）
+    padding-top: 8px;
+
+    span {
+      color: var(--text-muted);
+      font-size: 11px;
+      line-height: inherit;
+      opacity: 0.72;
+    }
+  }
+
+  &__codepre {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 0 16px 0 2px;
+    color: var(--text-primary);
+
+    code {
+      padding: 8px 12px;
+      font-family: inherit;
+      font-size: inherit;
+      line-height: inherit;
+      white-space: pre;
+      border-radius: 8px;
+    }
   }
 
   // markdown / 代码高亮：留白后交给全局 .md-content 样式

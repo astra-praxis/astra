@@ -129,11 +129,13 @@ export function toolKindOf(name: string): ToolKind {
 interface UserRef {
   kind: 'skill' | 'file';
   name: string;
+  /** 文件行范围引用（@路径:起-止，预览面板复制转引用）：如 "12-45" */
+  range?: string;
 }
 
 /**
- * 解析用户消息里的 /技能名（前缀，须命中已知技能）与 @文件相对路径（任意位置，须命中项目文件列表），
- * 命中的以 chip 呈现并从正文中移除；未命中的原样保留。
+ * 解析用户消息里的 /技能名（前缀，须命中已知技能）、@文件相对路径（任意位置，须命中项目文件列表）
+ * 及其可选行范围后缀 @路径:起-止；命中的以 chip 呈现并从正文中移除；未命中的原样保留。
  * 历史回放的条目走同一解析，样式一致。
  */
 function parseUserRefs(
@@ -151,13 +153,13 @@ function parseUserRefs(
     body = sm[2] ?? '';
   }
 
-  // @文件路径 token（命中项目文件才提为 chip，否则原样保留）
-  body = body.replace(/@([\w\u4e00-\u9fff./-]+)/g, (full, name: string) => {
+  // @文件路径[:起-止] token（命中项目文件才提为 chip，否则原样保留）
+  body = body.replace(/@([\w\u4e00-\u9fff./-]+)(:\d+(?:-\d+)?)?/g, (full, name: string, range?: string) => {
     // 贪婪匹配可能吞掉句尾点（如 @a.tsx.），去尾点后再比对；命中的 chip 只取文件路径，尾点留在正文
     const bare = name.replace(/\.+$/, '');
     const hit = fileSet.has(name) ? name : fileSet.has(bare) ? bare : null;
     if (!hit) return full;
-    refs.push({ kind: 'file', name: hit });
+    refs.push({ kind: 'file', name: hit, range: range?.slice(1) });
     return name.slice(hit.length);
   });
 
@@ -340,8 +342,8 @@ export const EntryView = memo(function EntryView({
                       <Sparkles size={11} strokeWidth={2} />/{r.name}
                     </span>
                   ) : (
-                    <span key={i} className="aentry__ref aentry__ref--file" title={t('agent.entry.file-name', { name: r.name })}>
-                      <FileText size={11} strokeWidth={2} />{r.name}
+                    <span key={i} className="aentry__ref aentry__ref--file" title={t('agent.entry.file-name', { name: r.range ? `${r.name}:${r.range}` : r.name })}>
+                      <FileText size={11} strokeWidth={2} />{r.name}{r.range ? `:${r.range}` : ''}
                     </span>
                   ),
                 )}

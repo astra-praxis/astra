@@ -112,6 +112,7 @@
   "agent.file-changes.view-diff": "查看差异",
   "agent.file-preview.cannot-preview-inline": "无法内嵌预览",
   "agent.file-preview.close-preview": "关闭预览",
+  "agent.file-preview.close-tab": "关闭标签页",
   "agent.file-preview.dismiss": "关闭提示",
   "agent.file-preview.drag-to-resize-double-click-to-reset": "拖动调整宽度 · 双击重置",
   "agent.file-preview.drag-to-resize-the-preview-panel": "拖动调整预览面板宽度",

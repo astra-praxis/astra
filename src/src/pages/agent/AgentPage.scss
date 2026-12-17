@@ -1388,27 +1388,42 @@ body .content:has(.agent-root) {
     }
   }
 
-  // 粘贴落盘 chip：超长粘贴已写入项目内文件，可移除（不发送）
-  &__spill {
+  // 附件文件 chips（粘贴 / 拖入 / 超长落盘共用）：换行排列的胶囊行
+  &__files {
     display: flex;
-    align-items: center;
+    flex-wrap: wrap;
     gap: 6px;
-    padding: 5px 10px;
-    margin-bottom: 6px;
-    font-size: 11.5px;
-    color: var(--text-secondary);
-    background: var(--bg-body);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
+  }
+
+  // 单个附件胶囊：配色/形状与输入框内 @ 文件 chip（minput__chip--file）一致
+  &__spill {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    max-width: 100%;
+    padding: 3px 8px;
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.5;
+    color: var(--brand-700);
+    background: var(--brand-50);
+    border: 1px solid var(--brand-200);
+    border-radius: 999px;
+    cursor: default;
+    transition: box-shadow 0.12s ease;
+
+    &:hover {
+      box-shadow: 0 0 0 2px var(--brand-100);
+    }
 
     svg {
       flex-shrink: 0;
-      color: var(--brand-500);
+      color: inherit;
     }
 
     span {
-      flex: 1;
       min-width: 0;
+      max-width: 320px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
@@ -1417,18 +1432,15 @@ body .content:has(.agent-root) {
     button {
       display: inline-flex;
       align-items: center;
-      justify-content: center;
-      width: 20px;
-      height: 20px;
       padding: 0;
-      color: var(--text-secondary);
+      color: inherit;
       background: transparent;
       border: none;
-      border-radius: 5px;
+      opacity: 0.5;
       cursor: pointer;
 
       &:hover {
-        background: color-mix(in srgb, var(--border-color) 60%, transparent);
+        opacity: 1;
       }
     }
   }

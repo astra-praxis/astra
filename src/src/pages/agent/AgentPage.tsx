@@ -1383,54 +1383,57 @@ export default function AgentPage() {
                   ))}
                 </div>
               )}
-              {/* 粘贴落盘 chip：超长粘贴已写入项目文件，发送时正文只带「先读后处理」指令 */}
-              {spill && (
-                <div className="agent-dock__spill" role="status">
-                  <FileText size={13} strokeWidth={1.8} />
-                  <span
-                    title={spill.path}
-                    className="agent-dock__spill-path"
-                    onClick={() => openFilePath(spill.path)}
-                  >
-                    {t('agent.page.pasted-content-saved-as-name-kb-kb-the-a', {
-                      name: spill.path.split(/[\\/]/).pop() ?? spill.path,
-                      kb: Math.max(1, Math.round(spill.size / 1024)),
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setSpill(null)}
-                    aria-label={t('agent.page.remove-pasted-file')}
-                    title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
-                  >
-                    <X size={12} strokeWidth={1.8} />
-                  </button>
+              {/* 附件文件 chips（粘贴 / 拖入 / 超长落盘共用）：外观与输入框内 @ 文件 chip 一致 */}
+              {(spill || pastedFiles.length > 0) && (
+                <div className="agent-dock__files">
+                  {spill && (
+                    <div className="agent-dock__spill" role="status">
+                      <FileText size={11} strokeWidth={2} />
+                      <span
+                        title={t('agent.page.pasted-content-saved-as-name-kb-kb-the-a', {
+                          name: spill.path.split(/[\\/]/).pop() ?? spill.path,
+                          kb: Math.max(1, Math.round(spill.size / 1024)),
+                        })}
+                        className="agent-dock__spill-path"
+                        onClick={() => openFilePath(spill.path)}
+                      >
+                        {spill.path.split(/[\\/]/).pop() ?? spill.path}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setSpill(null)}
+                        aria-label={t('agent.page.remove-pasted-file')}
+                        title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
+                      >
+                        <X size={10} strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  )}
+                  {pastedFiles.map((f) => (
+                    <div key={f.path} className="agent-dock__spill" role="status">
+                      <FileText size={11} strokeWidth={2} />
+                      <span
+                        title={t('agent.page.pasted-file-name-kb-kb-the-agent-reads-i', {
+                          name: f.name,
+                          kb: Math.max(1, Math.round(f.size / 1024)),
+                        })}
+                        className="agent-dock__spill-path"
+                        onClick={() => openFilePath(f.path)}
+                      >
+                        {f.name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPastedFiles((prev) => prev.filter((p) => p.path !== f.path))}
+                        aria-label={t('agent.page.remove-pasted-file')}
+                        title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
+                      >
+                        <X size={10} strokeWidth={2.5} />
+                      </button>
+                    </div>
+                  ))}
                 </div>
               )}
-              {/* 粘贴文件 chip：系统剪贴板文件已复制到粘贴目录，发送时正文只带「先读后处理」指令 */}
-              {pastedFiles.map((f) => (
-                <div key={f.path} className="agent-dock__spill" role="status">
-                  <FileText size={13} strokeWidth={1.8} />
-                  <span
-                    title={f.path}
-                    className="agent-dock__spill-path"
-                    onClick={() => openFilePath(f.path)}
-                  >
-                    {t('agent.page.pasted-file-name-kb-kb-the-agent-reads-i', {
-                      name: f.name,
-                      kb: Math.max(1, Math.round(f.size / 1024)),
-                    })}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setPastedFiles((prev) => prev.filter((p) => p.path !== f.path))}
-                    aria-label={t('agent.page.remove-pasted-file')}
-                    title={t('agent.page.remove-the-file-stays-in-astra-pastes-an')}
-                  >
-                    <X size={12} strokeWidth={1.8} />
-                  </button>
-                </div>
-              ))}
               <MentionInput
                 ref={composerRef}
                 value={input}

@@ -182,7 +182,6 @@
   "agent.page.failed-to-attach-event-listener-error": "Failed to attach event listener: {error}",
   "agent.page.failed-to-choose-folder-error": "Failed to choose folder: {error}",
   "agent.page.failed-to-import-pasted-files-error": "Failed to import pasted files: {error}",
-  "agent.page.drop-files-to-attach": "Drop to attach files (multiple supported)",
   "agent.page.failed-to-open-editor-error": "Failed to open editor: {error}",
   "agent.page.failed-to-open-folder-error": "Failed to open folder: {error}",
   "agent.page.failed-to-save-pasted-content-error": "Failed to save pasted content: {error}",

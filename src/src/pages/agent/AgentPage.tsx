@@ -247,8 +247,7 @@ export default function AgentPage() {
 
   // ===== 拖拽文件导入（OS 级拖拽 → Tauri webview 事件，支持一次多个）=====
   // 与粘贴文件共用 pastedFiles 暂存与发送链路；拖入的是文件本体，无需复制到粘贴目录。
-  // 目录与不可访问的路径经 file_meta 校验过滤；命中即整页高亮提示，松开即附加
-  const [dropHint, setDropHint] = useState(false);
+  // 目录与不可访问的路径经 file_meta 校验过滤；整窗皆为目标区域，无视觉浮层
   const handleDroppedPaths = useCallback(
     async (paths: string[]) => {
       if (paths.length === 0) return;
@@ -278,15 +277,7 @@ export default function AgentPage() {
     let unlisten: (() => void) | null = null;
     void getCurrentWebview()
       .onDragDropEvent((event) => {
-        if (event.payload.type === 'enter') {
-          // 空 paths = 非 OS 文件拖拽（如外部文本拖拽），不接管提示
-          if (event.payload.paths.length > 0) setDropHint(true);
-        } else if (event.payload.type === 'drop') {
-          setDropHint(false);
-          void handleDroppedPaths(event.payload.paths);
-        } else if (event.payload.type === 'leave') {
-          setDropHint(false);
-        }
+        if (event.payload.type === 'drop') void handleDroppedPaths(event.payload.paths);
       })
       .then((fn) => {
         if (cancelled) fn();
@@ -1155,12 +1146,6 @@ export default function AgentPage() {
   // ===== 渲染 =====
   return (
     <div className="agent-root" data-agent-theme={agentTheme}>
-      {/* 文件拖入整页高亮浮层（OS 文件拖拽不经过 HTML5 事件，pointer-events:none 不拦 drop） */}
-      {dropHint && (
-        <div className="agent-drop-overlay" role="status">
-          <span className="agent-drop-overlay__hint">{t('agent.page.drop-files-to-attach')}</span>
-        </div>
-      )}
       {/* 右列：对话流 */}
       <div className="agent-col">
         <div

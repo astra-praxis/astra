@@ -182,7 +182,6 @@
   "agent.page.failed-to-attach-event-listener-error": "事件监听失败：{error}",
   "agent.page.failed-to-choose-folder-error": "选择文件夹失败: {error}",
   "agent.page.failed-to-import-pasted-files-error": "导入粘贴文件失败：{error}",
-  "agent.page.drop-files-to-attach": "松开以添加文件（支持一次拖入多个）",
   "agent.page.failed-to-open-editor-error": "打开编辑器失败: {error}",
   "agent.page.failed-to-open-folder-error": "打开文件夹失败: {error}",
   "agent.page.failed-to-save-pasted-content-error": "粘贴内容落盘失败：{error}",

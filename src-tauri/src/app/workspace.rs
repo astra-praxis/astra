@@ -430,6 +430,31 @@ pub(crate) fn create_project(
         sub_projects: scan_sub_projects(&project_dir),
     })
 }
+
+/// 拖拽附件导入用的文件元信息：路径/文件名/字节大小/是否目录。
+/// 不存在或不可访问时返回 Err，由前端静默过滤
+#[derive(Debug, Serialize)]
+pub(crate) struct FileMeta {
+    path: String,
+    name: String,
+    size: u64,
+    is_dir: bool,
+}
+
+/// 查询单个路径的文件元信息（Agent 对话框拖拽文件导入）
+#[tauri::command]
+pub(crate) fn file_meta(path: String) -> Result<FileMeta, String> {
+    let meta = fs::metadata(&path).map_err(|e| format!("读取文件信息失败: {}", e))?;
+    Ok(FileMeta {
+        name: Path::new(&path)
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_else(|| path.clone()),
+        size: meta.len(),
+        is_dir: meta.is_dir(),
+        path,
+    })
+}
 // ===== 测试 =====
 
 #[cfg(test)]

@@ -250,6 +250,31 @@ body .content:has(.agent-root) {
   flex-shrink: 0;
 }
 
+// 文件拖入整页高亮浮层：OS 文件拖到窗口任意处即显示，松开即附加到对话
+.agent-drop-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none; // 不拦截 drop，事件仍由 webview 层接
+  background: var(--accent-bg);
+  border: 2px dashed var(--accent);
+  border-radius: 14px;
+
+  &__hint {
+    padding: 10px 18px;
+    border-radius: 12px;
+    background: var(--bg-surface);
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-size: 13px;
+    font-weight: 600;
+    box-shadow: 0 4px 24px var(--shadow-md);
+  }
+}
+
 .agent-entries {
   flex: 1;
   overflow-y: auto;

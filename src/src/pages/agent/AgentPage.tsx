@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
 import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 import { invoke } from '@tauri-apps/api/core';
+import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { openWithDefaultApp, openWithEditor } from '@/lib/openService';
 import { ArrowRight, ChevronDown, CircleAlert, FileText, FolderOpen, FolderTree, GripVertical, Loader2, Pencil, Play, Plus, RotateCcw, Trash, X } from 'lucide-react';
@@ -243,6 +244,59 @@ export default function AgentPage() {
       return [];
     }
   }, [projectPath, setError, t]);
+
+  // ===== 拖拽文件导入（OS 级拖拽 → Tauri webview 事件，支持一次多个）=====
+  // 与粘贴文件共用 pastedFiles 暂存与发送链路；拖入的是文件本体，无需复制到粘贴目录。
+  // 目录与不可访问的路径经 file_meta 校验过滤；命中即整页高亮提示，松开即附加
+  const [dropHint, setDropHint] = useState(false);
+  const handleDroppedPaths = useCallback(
+    async (paths: string[]) => {
+      if (paths.length === 0) return;
+      const metas = await Promise.all(
+        paths.map(async (p) => {
+          try {
+            return await invoke<{ path: string; name: string; size: number; is_dir: boolean }>('file_meta', { path: p });
+          } catch {
+            return null; // 路径不存在/不可访问，跳过
+          }
+        }),
+      );
+      const valid = metas.filter((m): m is { path: string; name: string; size: number; is_dir: boolean } => m != null && !m.is_dir);
+      if (valid.length === 0) return;
+      setPastedFiles((prev) => {
+        const next = [...prev];
+        for (const f of valid) {
+          if (!next.some((p) => p.path === f.path)) next.push({ path: f.path, name: f.name, size: f.size });
+        }
+        return next;
+      });
+    },
+    [],
+  );
+  useEffect(() => {
+    let cancelled = false;
+    let unlisten: (() => void) | null = null;
+    void getCurrentWebview()
+      .onDragDropEvent((event) => {
+        if (event.payload.type === 'enter') {
+          // 空 paths = 非 OS 文件拖拽（如外部文本拖拽），不接管提示
+          if (event.payload.paths.length > 0) setDropHint(true);
+        } else if (event.payload.type === 'drop') {
+          setDropHint(false);
+          void handleDroppedPaths(event.payload.paths);
+        } else if (event.payload.type === 'leave') {
+          setDropHint(false);
+        }
+      })
+      .then((fn) => {
+        if (cancelled) fn();
+        else unlisten = fn;
+      });
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
+  }, [handleDroppedPaths]);
 
   /** 发送前组装粘贴文件：正文换为「先读文件再处理指令」，并取走暂存列表。
    *  displaySuffix 追加到会话气泡展示文本，保留粘贴的可见痕迹 */
@@ -1101,6 +1155,12 @@ export default function AgentPage() {
   // ===== 渲染 =====
   return (
     <div className="agent-root" data-agent-theme={agentTheme}>
+      {/* 文件拖入整页高亮浮层（OS 文件拖拽不经过 HTML5 事件，pointer-events:none 不拦 drop） */}
+      {dropHint && (
+        <div className="agent-drop-overlay" role="status">
+          <span className="agent-drop-overlay__hint">{t('agent.page.drop-files-to-attach')}</span>
+        </div>
+      )}
       {/* 右列：对话流 */}
       <div className="agent-col">
         <div

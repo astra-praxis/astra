@@ -335,6 +335,7 @@ pub fn run() {
             app::workspace::list_project_files,
             app::workspace::list_dir_entries,
             app::workspace::create_project,
+            app::workspace::file_meta,
             app::settings::get_settings,
             app::settings::get_effective_language,
             app::settings::save_settings,

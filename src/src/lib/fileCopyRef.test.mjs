@@ -57,3 +57,19 @@ test('match: 未记录时返回 null；清除后同文也不匹配', () => {
   setCopiedSelection(null);
   assert.equal(matchCopiedSelection('const a = 1;\nconst b = 2;'), null);
 });
+
+test('match: 剪贴板尾部多换行不影响匹配（WebKit 复制块级选区会追加尾换行）', () => {
+  setCopiedSelection(sel());
+  assert.ok(matchCopiedSelection('const a = 1;\nconst b = 2;\n'));
+});
+
+test('match: 块间换行差异不影响匹配（选区 toString 与剪贴板序列化不一致）', () => {
+  setCopiedSelection(sel());
+  assert.ok(matchCopiedSelection('const a = 1;const b = 2;'));
+  assert.ok(matchCopiedSelection('const a = 1;\r\nconst b = 2;\r\n'));
+});
+
+test('match: 空白差异不掩盖内容差异', () => {
+  setCopiedSelection(sel());
+  assert.equal(matchCopiedSelection('const a = 2;\nconst b = 2;'), null);
+});

@@ -24,10 +24,9 @@ import { setCopiedSelection } from '@/lib/fileCopyRef';
 import { useT } from '@/lib/i18n';
 import {
   AppWindow,
-  FileCode,
-  FileImage,
+  ChevronRight,
   FileText,
-  FileVideoCamera,
+  Folder,
   RotateCw,
   TriangleAlert,
   X,
@@ -36,13 +35,23 @@ import MarkdownMessage from '../chat/MarkdownMessage';
 import { useFilePreviewStore, FILE_PREVIEW_WIDTH } from '@/stores/filePreview';
 import './FilePreviewPanel.scss';
 
-interface PreviewPayload {
-  kind: 'text' | 'markdown' | 'code' | 'image' | 'video' | 'pdf' | 'unsupported';
+interface PreviewDirEntry {
+  name: string;
+  path: string;
+  is_dir: boolean;
+  size: number;
+  previewable: boolean;
+  thumbable: boolean;
+}
+
+export interface PreviewPayload {
+  kind: 'text' | 'markdown' | 'code' | 'image' | 'video' | 'pdf' | 'directory' | 'unsupported';
   text: string | null;
   data_url: string | null;
   lang: string | null;
   mime: string;
   size: number;
+  entries: PreviewDirEntry[] | null;
 }
 
 /** data URL → blob URL（PDF 的 data URL 在 webview iframe 里渲染不稳，blob 化最可靠） */
@@ -57,19 +66,75 @@ function dataUrlToBlobUrl(dataUrl: string): string {
   return URL.createObjectURL(new Blob([bytes], { type: mime }));
 }
 
-function fmtSize(size: number): string {
-  if (size >= 1024 * 1024) return `${(size / 1024 / 1024).toFixed(1)} MB`;
-  if (size >= 1024) return `${(size / 1024).toFixed(1)} KB`;
-  return `${size} B`;
-}
+/** kind → 回退卡片图标（保留：fallback 卡片仍在用） */
 
-/** kind → 工具条/回退卡片/tab 图标 */
-function kindIcon(kind: PreviewPayload['kind']) {
-  if (kind === 'image') return FileImage;
-  if (kind === 'video') return FileVideoCamera;
-  if (kind === 'code') return FileCode;
-  if (kind === 'unsupported') return TriangleAlert;
-  return FileText;
+/**
+ * 目录视图：卡片网格展示一级条目。
+ * - 目录卡：Folder 图标，点击切 tab 进入该目录
+ * - 图片文件卡：惰性加载真实缩略图（preview_file_thumb，≤256px）
+ * - 其他可预览文件卡：类型图标，点击打开预览；不可预览的置灰但可切 tab 看回退卡片
+ * 加载失败的单卡降级为图标态，不影响整体网格。
+ */
+function DirectoryView({ entries, onOpen }: { entries: PreviewDirEntry[]; onOpen: (path: string) => void }) {
+  const t = useT();
+  const [thumbs, setThumbs] = useState<Record<string, string | 'error'>>({});
+
+  useEffect(() => {
+    // 惰性串行加载缩略图：避免大目录一次并发几十个 invoke
+    let cancelled = false;
+    const queue = entries.filter((e) => e.thumbable && !thumbs[e.path]);
+    (async () => {
+      for (const e of queue) {
+        if (cancelled) return;
+        try {
+          const url = await invoke<string>('preview_file_thumb', { path: e.path });
+          if (cancelled) return;
+          setThumbs((m) => ({ ...m, [e.path]: url }));
+        } catch {
+          if (cancelled) return;
+          setThumbs((m) => ({ ...m, [e.path]: 'error' }));
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [entries]);
+
+  const fmtSize = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : n >= 1024 ? `${(n / 1024).toFixed(1)} KB` : `${n} B`);
+
+  return (
+    <div className="file-preview__grid">
+      {entries.map((e) => {
+        const thumb = thumbs[e.path];
+        return (
+          <button
+            key={e.path}
+            type="button"
+            className={`file-preview__card${e.is_dir ? ' is-dir' : ''}`}
+            title={e.path}
+            onClick={() => onOpen(e.path)}
+          >
+            <span className="file-preview__cardthumb">
+              {e.is_dir ? (
+                <Folder size={26} strokeWidth={1.5} />
+              ) : e.thumbable && thumb && thumb !== 'error' ? (
+                <img src={thumb} alt={e.name} loading="lazy" />
+              ) : (
+                <FileText size={22} strokeWidth={1.5} />
+              )}
+            </span>
+            <span className="file-preview__cardname">{e.name}</span>
+            <span className="file-preview__cardmeta">
+              {e.is_dir ? t('agent.file-preview.folder') : fmtSize(e.size)}
+            </span>
+          </button>
+        );
+      })}
+      {entries.length === 0 && <div className="file-preview__gridempty">{t('agent.file-preview.empty-folder')}</div>}
+    </div>
+  );
 }
 
 /**
@@ -209,57 +274,48 @@ export default function FilePreviewPanel() {
     }
   }, [state.payload]);
 
-  useEffect(() => {
-    const onCopy = (e: ClipboardEvent) => {
-      const textSel = textZoneRef.current;
-      const codeSel = codeZoneRef.current;
-      const zone: HTMLElement | null = textSel ?? codeSel;
-      const sel = window.getSelection();
+  /**
+   * 把当前 DOM 选区换算成复制记录（仅多行）。返回 true = 选区在正文区内已处理；
+   * false = 选区与正文无关（调用方决定是否清栏）。
+   */
+  const recordSelection = useCallback(
+    (sel: Selection): boolean => {
+      const textZone = textZoneRef.current;
+      const codeZone = codeZoneRef.current;
+      const zone: HTMLElement | null = textZone ?? codeZone;
       if (
         !zone ||
-        !sel ||
         sel.rangeCount === 0 ||
         sel.isCollapsed ||
         !zone.contains(sel.anchorNode) ||
         !zone.contains(sel.focusNode)
       ) {
-        // 预览文本视图之外的复制：清除陈旧记录，避免后续粘贴误转引用
-        setCopiedSelection(null);
-        return;
+        return false;
       }
       const full = zoneTextRef.current;
-      if (!full) {
-        setCopiedSelection(null);
-        return;
-      }
+      if (!full) return false;
       const r = sel.getRangeAt(0);
       let startLine = -1;
       let endLine = -1;
-      if (textSel) {
+      if (textZone) {
         // 文本视图：锚点/焦点所在行即起止行（行 div 带 data-line）
-        const a = lineOfRow(textSel, r.startContainer);
-        const b = lineOfRow(textSel, r.endContainer);
-        if (a === -1 || b === -1) {
-          setCopiedSelection(null);
-          return;
-        }
+        const a = lineOfRow(textZone, r.startContainer);
+        const b = lineOfRow(textZone, r.endContainer);
+        if (a === -1 || b === -1) return false;
         startLine = Math.min(a, b);
         endLine = Math.max(a, b);
-      } else if (codeSel) {
+      } else if (codeZone) {
         // 代码视图：选区端点换算为全文偏移再数换行
-        const s = offsetInCode(codeSel, r, false);
-        const en = offsetInCode(codeSel, r, true);
-        if (s < 0 || en < 0) {
-          setCopiedSelection(null);
-          return;
-        }
+        const s = offsetInCode(codeZone, r, false);
+        const en = offsetInCode(codeZone, r, true);
+        if (s < 0 || en < 0) return false;
         startLine = full.slice(0, Math.min(s, en)).split('\n').length;
         endLine = startLine + full.slice(Math.min(s, en), Math.max(s, en)).split('\n').length - 1;
       }
       if (endLine <= startLine) {
-        // 仅多行复制转引用；单行复制清除记录按普通文本走
+        // 仅多行选区转引用；单行选区清除记录按普通文本走
         setCopiedSelection(null);
-        return;
+        return true;
       }
       setCopiedSelection({
         path: activePath,
@@ -268,17 +324,38 @@ export default function FilePreviewPanel() {
         endLine,
         at: Date.now(),
       });
-      // 不拦截默认行为：用户照常拿到复制的文本
+      return true;
+    },
+    [activePath],
+  );
+
+  // copy 监听：正文区内刷新记录；区外复制清除陈旧记录，避免后续粘贴误转引用。
+  // 不拦截默认行为：用户照常拿到复制的文本
+  useEffect(() => {
+    const onCopy = () => {
+      const sel = window.getSelection();
+      if (!sel || !recordSelection(sel)) setCopiedSelection(null);
     };
     document.addEventListener('copy', onCopy, true);
     return () => document.removeEventListener('copy', onCopy, true);
-  }, [activePath]);
+  }, [recordSelection]);
+
+  // selectionchange 兑底：拖选/双击选区落定即记录，不依赖 copy 事件是否触发
+  //（WKWebView 里 Cmd+C 走原生菜单时 DOM copy 事件不保证派发）；折叠/区外
+  // 选区不动记录——清栏只由 copy 监听负责（粘贴前聚焦输入框会先折叠选区）
+  useEffect(() => {
+    const onSelChange = () => {
+      const sel = window.getSelection();
+      if (sel) recordSelection(sel);
+    };
+    document.addEventListener('selectionchange', onSelChange);
+    return () => document.removeEventListener('selectionchange', onSelChange);
+  }, [recordSelection]);
 
   // 拖拽分隔条调宽（与 LinkPreviewPanel 同款交互）
   const resizeRef = useRefOfResize(width, setWidth);
 
   const payload = state.payload;
-  const Icon = kindIcon(payload?.kind ?? 'text');
 
   return (
     <aside className="file-preview" style={{ width }}>
@@ -332,34 +409,24 @@ export default function FilePreviewPanel() {
               </div>
             );
           })}
+          <div className="file-preview__btns">
+            <button type="button" onClick={reload} title={t('agent.file-preview.refresh')} aria-label={t('agent.file-preview.refresh')}>
+              <RotateCw size={13} strokeWidth={2} />
+            </button>
+            <button
+              type="button"
+              onClick={handleOpenWithDefaultApp}
+              title={t('agent.file-preview.open-with-default-app')}
+              aria-label={t('agent.file-preview.open-with-default-app')}
+            >
+              <AppWindow size={13} strokeWidth={2} />
+            </button>
+            <button type="button" onClick={close} title={t('agent.file-preview.close-preview')} aria-label={t('agent.file-preview.close-preview')}>
+              <X size={14} strokeWidth={2} />
+            </button>
+          </div>
         </div>
       )}
-
-      <div className="file-preview__bar">
-        <div className="file-preview__addr" title={activePath}>
-          <Icon size={12} strokeWidth={1.8} />
-          <span className="file-preview__name">{name}</span>
-          {payload ? (
-            <span className="file-preview__size">{fmtSize(payload.size)}</span>
-          ) : null}
-        </div>
-        <div className="file-preview__btns">
-          <button type="button" onClick={reload} title={t('agent.file-preview.refresh')} aria-label={t('agent.file-preview.refresh')}>
-            <RotateCw size={13} strokeWidth={2} />
-          </button>
-          <button
-            type="button"
-            onClick={handleOpenWithDefaultApp}
-            title={t('agent.file-preview.open-with-default-app')}
-            aria-label={t('agent.file-preview.open-with-default-app')}
-          >
-            <AppWindow size={13} strokeWidth={2} />
-          </button>
-          <button type="button" onClick={close} title={t('agent.file-preview.close-preview')} aria-label={t('agent.file-preview.close-preview')}>
-            <X size={14} strokeWidth={2} />
-          </button>
-        </div>
-      </div>
 
       {openError ? (
         <div className="file-preview__hint" role="alert">
@@ -430,6 +497,13 @@ export default function FilePreviewPanel() {
               ) : (
                 <div className="file-preview__loading">{t('agent.file-preview.loading')}</div>
               )
+            ) : null}
+
+            {payload.kind === 'directory' && payload.entries ? (
+              <DirectoryView
+                entries={payload.entries}
+                onOpen={(p) => useFilePreviewStore.getState().openFile(p)}
+              />
             ) : null}
 
             {payload.kind === 'unsupported' ? (

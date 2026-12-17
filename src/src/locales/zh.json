@@ -114,6 +114,8 @@
   "agent.file-preview.close-preview": "关闭预览",
   "agent.file-preview.close-tab": "关闭标签页",
   "agent.file-preview.dismiss": "关闭提示",
+  "agent.file-preview.empty-folder": "空目录",
+  "agent.file-preview.folder": "文件夹",
   "agent.file-preview.drag-to-resize-double-click-to-reset": "拖动调整宽度 · 双击重置",
   "agent.file-preview.drag-to-resize-the-preview-panel": "拖动调整预览面板宽度",
   "agent.file-preview.failed-to-open-with-the-default-app-erro": "默认应用打开失败：{error}",

@@ -28,6 +28,7 @@ import {
   X,
 } from 'lucide-react';
 import MarkdownMessage from '../chat/MarkdownMessage';
+import { rangeRefLabel } from '../chat/MentionInput';
 import { StreamBlock } from '@/components/agent/StreamBlock';
 import { languageForPath } from '@/components/agent/monacoLanguages';
 import { ArtifactList } from '@/components/agent/ArtifactList';
@@ -343,7 +344,7 @@ export const EntryView = memo(function EntryView({
                     </span>
                   ) : (
                     <span key={i} className="aentry__ref aentry__ref--file" title={t('agent.entry.file-name', { name: r.range ? `${r.name}:${r.range}` : r.name })}>
-                      <FileText size={11} strokeWidth={2} />{r.name}{r.range ? `:${r.range}` : ''}
+                      <FileText size={11} strokeWidth={2} />{r.range ? rangeRefLabel(`@${r.name}:${r.range}`) : r.name}
                     </span>
                   ),
                 )}

@@ -7,8 +7,10 @@
  *
  * 零 import：保持可被 node:test（vm realm）直接加载。
  * 正确性靠三重守卫，不追求跨应用溯源：
- * - 文本完全一致（复制其他内容会覆盖记录，面板外的应用内复制由
- *   面板的 document capture 监听清除）
+ * - 内容一致（选区 toString 与剪贴板 text/plain 的空白序列化在引擎间不一致：
+ *   块级行容器的换行增删、尾部换行、CRLF——逐字节比对会漏配，故比对前
+ *   剥除全部空白只比非空白内容；记录只可能来自面板正文区，且面板外
+ *   复制会清栏，误配风险可忽略）
  * - 仅多行选区生效（单行复制按普通文本粘贴）
  * - 5 分钟过期（切到别的应用复制粘贴的陈旧记录不误伤）
  */
@@ -36,14 +38,19 @@ export function setCopiedSelection(sel: CopiedSelection | null): void {
   copied = sel;
 }
 
+/** 比对前剥除全部空白：免疫选区 toString 与剪贴板序列化的空白差异（见文件头） */
+function stripWs(s: string): string {
+  return s.replace(/\s+/g, '');
+}
+
 /**
- * 粘贴时匹配：剪贴板文本与最近记录的多行选区一致时返回记录，
+ * 粘贴时匹配：剪贴板文本与最近记录的多行选区内容一致（剥空白后比对）时返回记录，
  * 否则返回 null（走普通粘贴）。
  */
 export function matchCopiedSelection(text: string): CopiedSelection | null {
   if (!copied) return null;
   if (copied.endLine <= copied.startLine) return null;
   if (Date.now() - copied.at > COPY_REF_TTL_MS) return null;
-  if (copied.text !== text) return null;
+  if (stripWs(copied.text) !== stripWs(text)) return null;
   return copied;
 }

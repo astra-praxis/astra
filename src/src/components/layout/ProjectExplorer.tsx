@@ -102,12 +102,24 @@ export default function ProjectExplorer() {
                 title={e.path}
                 role="button"
                 tabIndex={0}
-                onClick={() => (e.is_dir ? toggle(e.path) : pickFile(e.path))}
+                onClick={() => {
+                  if (e.is_dir) {
+                    // 目录：树内展开/收起 + 在预览面板打开目录卡片视图
+                    toggle(e.path);
+                    useFilePreviewStore.getState().openFile(e.path);
+                  } else {
+                    pickFile(e.path);
+                  }
+                }}
                 onKeyDown={(ev) => {
                   if (ev.key === 'Enter') {
                     ev.preventDefault();
-                    if (e.is_dir) toggle(e.path);
-                    else pickFile(e.path);
+                    if (e.is_dir) {
+                      toggle(e.path);
+                      useFilePreviewStore.getState().openFile(e.path);
+                    } else {
+                      pickFile(e.path);
+                    }
                   }
                 }}
               >

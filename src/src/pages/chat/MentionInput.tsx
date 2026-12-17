@@ -54,8 +54,11 @@ interface Props {
    * （截图等图片数据 / 读取失败），降级为普通文本粘贴 */
   onPasteFiles?: () => Promise<{ path: string; name: string; size: number }[]>;
   /** 预览面板多行复制转引用：剪贴板文本命中最近复制的选区时调用，
-   * 返回「@相对路径:起-止」token（须命中项目文件列表），null 走普通粘贴 */
+   * 返回「@相对路径:起-止」token，null 走普通粘贴 */
   resolveCopiedRef?: (sel: CopiedSelection) => string | null;
+  /** 选区记录兜底：多行粘贴文本直接与打开的预览 tab 内容做序列匹配（异步），
+   * 命中返回「@相对路径:起-止」token；null / 未传时继续后续粘贴流程 */
+  resolvePastedTextRef?: (text: string) => Promise<string | null>;
 }
 
 /** 粘贴落盘阈值：超过该字符数的粘贴内容改写为文件，避免撑爆输入框与上下文 */
@@ -71,6 +74,15 @@ interface Token {
 /** /技能名 仅前缀且须命中已知技能；@文件 任意位置且须命中项目文件，未命中原样保留；
  * @文件:起-止 行范围引用（预览面板多行复制转引用的产物）同规则 chip 化 */
 const FILE_REF_RE = /@([\w\u4e00-\u9fff./-]+)(?::\d+(?:-\d+)?)?/;
+
+/** 行范围引用 chip 的展示名：文件名(起-止)，如 FilePreviewPanel.tsx(12-45)。
+ * 底层 token 仍是 @完整路径:起-止，展示层缩短不影响发送与解析 */
+export function rangeRefLabel(token: string): string | null {
+  const m = token.match(/^@(.+):(\d+(?:-\d+)?)$/);
+  if (!m) return null;
+  const base = m[1].split('/').pop() ?? m[1];
+  return `${base}(${m[2]})`;
+}
 
 function tokenize(value: string, skills: UserSkillLite[], fileSet: Set<string>): Token[] {
   const tokens: Token[] = [];
@@ -319,7 +331,9 @@ function buildChip(kind: 'skill' | 'file', token: string, removeLabel: string): 
   chip.className = `${CHIP_CLASS} ${CHIP_CLASS}--${kind}`;
   chip.contentEditable = 'false';
   chip.dataset.token = token;
-  const label = token.replace(/^[@/]/, '');
+  const short = kind === 'file' ? rangeRefLabel(token) : null;
+  if (short) chip.title = token;
+  const label = short ?? token.replace(/^[@/]/, '');
   chip.innerHTML = `${CHIP_ICONS[kind]}<span class="${CHIP_CLASS}-label">${label}</span><span class="${CHIP_CLASS}-x" role="button" aria-label="${removeLabel}">${CHIP_X_SVG}</span>`;
   return chip;
 }
@@ -327,7 +341,7 @@ function buildChip(kind: 'skill' | 'file', token: string, removeLabel: string): 
 // ===== 组件 =====
 
 const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput(
-  { value, onChange, files, skills, placeholder, onKeyDown, onSpillPaste, onPasteFiles, resolveCopiedRef },
+  { value, onChange, files, skills, placeholder, onKeyDown, onSpillPaste, onPasteFiles, resolveCopiedRef, resolvePastedTextRef },
   ref,
 ) {
   const t = useT();
@@ -695,6 +709,30 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
           }
         }
       }
+      // 选区记录在 WKWebView 里可能缺失（Cmd+C 走原生菜单 copy 事件不保证派发）：
+      // 多行文本直接与打开的预览 tab 内容序列匹配，命中同样转为行范围引用；
+      // 异步读文件后回填插入点，未命中时在 then 内走原有落盘/内联流程
+      if (resolvePastedTextRef && text.includes('\n')) {
+        void resolvePastedTextRef(text).then((token) => {
+          if (token) {
+            editorRef.current?.focus();
+            insertTokenAtCaret(`${token} `);
+            return;
+          }
+          if (onSpillPaste && text.length >= SPILL_PASTE_CHARS) {
+            // 落盘失败（无项目 / 写入报错）时降级回内联插入
+            void onSpillPaste(text).then((spilled) => {
+              if (!spilled) {
+                editorRef.current?.focus();
+                insertPlainText(text);
+              }
+            });
+            return;
+          }
+          insertPlainText(text);
+        });
+        return;
+      }
       if (onSpillPaste && text.length >= SPILL_PASTE_CHARS) {
         // 落盘失败（无项目 / 写入报错）时降级回内联插入
         void onSpillPaste(text).then((spilled) => {
@@ -707,7 +745,7 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
       }
       insertPlainText(text);
     },
-    [onSpillPaste, onPasteFiles, resolveCopiedRef, insertPlainText, insertTokenAtCaret],
+    [onSpillPaste, onPasteFiles, resolveCopiedRef, resolvePastedTextRef, insertPlainText, insertTokenAtCaret],
   );
 
   useImperativeHandle(ref, () => ({

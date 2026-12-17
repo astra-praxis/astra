@@ -37,10 +37,11 @@ import { useLangStore, useT } from '@/lib/i18n';
 import MentionInput, { type MentionInputHandle } from '../chat/MentionInput';
 import SettingsSheet from '../chat/SettingsSheet';
 import { parseSlashCommand, type UserSkillLite } from '@/hooks/useSlash';
-import FilePreviewPanel from './FilePreviewPanel';
+import FilePreviewPanel, { type PreviewPayload } from './FilePreviewPanel';
 import { useFilePreviewStore, relativeToWorkspace } from '@/stores/filePreview';
 import { activeModelCaps, effectiveAutoCompact } from '@/lib/modelCaps';
 import type { CopiedSelection } from '@/lib/fileCopyRef';
+import { findLineRange } from '@/lib/pasteLineMatch';
 import { openFilePath } from '@/components/agent/FilePathText';
 
 import './AgentPage.scss';
@@ -139,15 +140,36 @@ export default function AgentPage() {
     return [...opened, ...files.filter((f) => !openedSet.has(f))];
   }, [files, previewTabs]);
 
-  /** 预览面板多行复制 → 「@相对路径:起-止」；未命中项目文件列表返回 null 走普通粘贴 */
-  const resolveCopiedRef = useCallback(
-    (sel: CopiedSelection): string | null => {
-      const rel = relativeToWorkspace(sel.path);
-      if (!rel || !files.includes(rel)) return null;
-      return `@${rel}:${sel.startLine}-${sel.endLine}`;
-    },
-    [files],
-  );
+  /** 预览面板多行复制 → 「@相对路径:起-止」；能解析出工作区内相对路径即可——
+   *  文件能被打开预览就有权转引用（dist/build 等不在 @ 候选列表的文件也一样） */
+  const resolveCopiedRef = useCallback((sel: CopiedSelection): string | null => {
+    const rel = relativeToWorkspace(sel.path);
+    return rel ? `@${rel}:${sel.startLine}-${sel.endLine}` : null;
+  }, []);
+
+  /**
+   * 选区记录兜底：多行粘贴文本直接与打开的预览 tab 内容做序列匹配。
+   * 复制侧记录在 WKWebView 里不可靠（原生菜单 copy 事件不保证派发、
+   * 选区 toString 与剪贴板序列化空白不一致），粘贴侧反查是确定性路径。
+   * 活动 tab 优先，命中即返回「@相对路径:起-止」；仅匹配 text/code 视图。
+   */
+  const resolvePastedTextRef = useCallback(async (text: string): Promise<string | null> => {
+    const { tabs, activePath } = useFilePreviewStore.getState();
+    const ordered = [activePath, ...tabs.filter((p) => p !== activePath)].filter(Boolean);
+    for (const p of ordered) {
+      try {
+        const payload = await invoke<PreviewPayload>('preview_read_file', { path: p });
+        if ((payload.kind !== 'text' && payload.kind !== 'code') || !payload.text) continue;
+        const range = findLineRange(payload.text, text);
+        if (!range) continue;
+        const rel = relativeToWorkspace(p);
+        if (rel) return `@${rel}:${range.start}-${range.end}`;
+      } catch {
+        // 读取失败（文件已删/权限）：跳过该 tab
+      }
+    }
+    return null;
+  }, []);
 
   // ===== / 技能调用（用户技能库；/技能名 指定技能，后端注入技能内容） =====
   const [skills, setSkills] = useState<UserSkillLite[]>([]);
@@ -161,8 +183,14 @@ export default function AgentPage() {
       });
   }, []);
 
-  // 气泡内 @文件 chip 解析用的文件集合（files 变化时重建）
-  const fileSet = useMemo(() => new Set(files), [files]);
+  // 气泡/输入框 @文件 chip 解析用的文件集合：@ 候选列表 + 打开的预览 tab。
+  // 后者让不在候选列表的文件（dist/build 等跳过目录、超候选上限）复制转引用
+  // 也能 chip 化——能打开预览的文件就是合法引用目标
+  const openedRels = useMemo(
+    () => previewTabs.map(relativeToWorkspace).filter((rel): rel is string => !!rel),
+    [previewTabs],
+  );
+  const fileSet = useMemo(() => new Set([...files, ...openedRels]), [files, openedRels]);
 
   // 输入框（contenteditable chip 编辑器，@/ 弹层与 tag 渲染均内聚在组件内）
   const composerRef = useRef<MentionInputHandle | null>(null);
@@ -1367,6 +1395,7 @@ export default function AgentPage() {
                 onPasteFiles={handlePasteFiles}
                 onSpillPaste={handleSpillPaste}
                 resolveCopiedRef={resolveCopiedRef}
+                resolvePastedTextRef={resolvePastedTextRef}
                 placeholder={
                   running
                     ? t('agent.page.agent-is-replying-enter-to-queue-ctrl-en')

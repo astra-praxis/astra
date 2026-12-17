@@ -114,6 +114,8 @@
   "agent.file-preview.close-preview": "Close preview",
   "agent.file-preview.close-tab": "Close tab",
   "agent.file-preview.dismiss": "Dismiss",
+  "agent.file-preview.empty-folder": "Empty folder",
+  "agent.file-preview.folder": "Folder",
   "agent.file-preview.drag-to-resize-double-click-to-reset": "Drag to resize · double-click to reset",
   "agent.file-preview.drag-to-resize-the-preview-panel": "Drag to resize the preview panel",
   "agent.file-preview.failed-to-open-with-the-default-app-erro": "Failed to open with the default app: {error}",

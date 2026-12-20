@@ -21,6 +21,9 @@ design/mascot/source/preview/
 # 闭源官方中继服务器（含生产域名/部署脚本），不随开源仓库发布
 /relay/
 
+# 竞品分析参考仓库（OpenCode Rune / OpenTUI 等浅克隆），仅本地阅读
+/rival-analysis/
+
 # 本地环境与备份文件
 .env
 .env.*

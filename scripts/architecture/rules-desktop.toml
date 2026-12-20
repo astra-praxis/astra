@@ -1,0 +1,12 @@
+# Architecture Guard 规则 — astra 桌面端（src-tauri）
+#
+# src-tauri 是单 crate workspace，无 crate 分层可言：
+# 不配置 [layers] 时，check.py 自动跳过分层 / coverage 检查，
+# 只执行循环依赖（单 crate 下恒过，保留以防未来拆分）+ ratchet。
+
+[rules]
+allow_same_layer = true
+
+[ratchet]
+max_file_lines = 800
+max_struct_fields = 30

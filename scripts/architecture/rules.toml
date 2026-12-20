@@ -1,0 +1,33 @@
+# Architecture Guard 规则 — astra-core workspace
+#
+# [layers] 的键顺序即层级顺序（从底层到顶层），解析器保序。
+# 约束：crate 只能依赖更低层；同层依赖默认允许（allow_same_layer）。
+# 新增 crate 必须在 [layers] 声明，否则 coverage 检查直接失败——
+# 未声明的 crate 无法绕过分层规则。
+
+[rules]
+allow_same_layer = true
+
+[layers]
+# L0 基础层：零内部依赖（错误、事件、本地环境、记忆存储抽象、进程）
+foundation = ["astra-error", "astra-events", "astra-local", "astra-memory", "astra-process"]
+# L1 领域层：数据模型、技能、权限
+domain = ["astra-model", "astra-skill", "astra-permission"]
+# L2 逻辑层：生成、任务编排
+logic = ["astra-generation", "astra-task"]
+# L3 能力层：工具系统、MCP
+capability = ["astra-tools", "astra-mcp"]
+# L4 运行时聚合层
+runtime = ["astra-runtime"]
+# L5 适配器层：挂在 runtime 之上的持久化 / 中继 / 记忆提供方
+adapters = ["astra-memory-provider", "astra-relay", "astra-store-sqlite"]
+# L6 应用装配层：配置、工作区
+app = ["astra-config", "astra-workspace"]
+# L7 可执行入口：agent 主程序、CLI、守护进程
+bins = ["astra-agent", "astra-cli", "astra-daemon"]
+
+[ratchet]
+# 硬上限只约束基线之外的新文件 / 新结构体；
+# 基线内的存量条目按「只降不升」约束（见 baseline.json）。
+max_file_lines = 800
+max_struct_fields = 30

@@ -1,0 +1,29 @@
+name: Architecture Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  architecture-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      # 桌面端 src-tauri：分层无关（单 crate），跑循环依赖 + ratchet
+      - name: Guard src-tauri (desktop)
+        run: |
+          python3 scripts/architecture/check.py \
+            --workspace src-tauri \
+            --rules scripts/architecture/rules-desktop.toml \
+            --baseline scripts/architecture/baseline-desktop.json
+
+      # astra-core 仓库同步本目录后，可参照 src-tauri 一节加对应 job：
+      # 规则用 rules.toml + baseline.json，workspace 指向仓库根。

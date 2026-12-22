@@ -1042,6 +1042,7 @@ async fn memory_collection_real_model_run() {
     );
 
     // Run 收尾（与 observe spawn 相同的共用提交路径）。
+    let history_db = threads_dir.path().join("agent_threads.sqlite3");
     let force = commit_collected_memory(
         &engine,
         collector1,
@@ -1049,6 +1050,9 @@ async fn memory_collection_real_model_run() {
         bound_project.as_deref(),
         prompt1,
         1_800_000_000_000,
+        None,
+        Some(&history_db),
+        None,
         None,
     )
     .await;
@@ -1209,6 +1213,9 @@ async fn memory_collection_real_model_run() {
         bound_project.as_deref(),
         prompt2,
         1_800_000_100_000,
+        None,
+        Some(&history_db),
+        None,
         None,
     )
     .await;

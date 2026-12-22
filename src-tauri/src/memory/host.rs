@@ -37,11 +37,15 @@ const DEFAULT_SEARCH_LIMIT: usize = 50;
 
 pub struct MemoryHost {
     engine: Arc<MemoryEngine<CmeSqliteStore>>,
+    /// Phase 2.3 原子演进事务句柄（与 engine 共享同一加密 SQLite WAL 库，不引入第二套库）。
+    evolution_store: Arc<crate::memory::evolution::EvolutionTxStore>,
     provider: Arc<CmeMemoryProvider<CmeSqliteStore>>,
     db_path: PathBuf,
     /// 语义确认通道（docs/13 W2）：Some = 宿主 agent LLM 逐条裁决待确认
     /// 的 supersedes 意图；None = 意图留在队列里，永不自动建链（保守）。
     supersede_reviewer: Option<std::sync::Arc<dyn SupersedeReviewer>>,
+    /// Phase 2.1 三层记忆协调的第二层 LLM 语义裁决器（复用现有 Agent 模型通道）。
+    reconciliation_judge: Option<std::sync::Arc<dyn crate::memory::reconcile::ReconciliationJudge>>,
 }
 
 /// 记忆引擎初始化选项（lib.rs setup 按 settings.json 组装）。
@@ -57,6 +61,8 @@ pub struct MemoryInitOptions {
     /// 语义确认通道的实体（docs/13 W2）：Some = 宿主 agent LLM 裁决待确认
     /// 的 supersedes 意图（确认才建链，拒绝/失败都保守并存）；None = 不裁决。
     pub supersede_reviewer: Option<Box<dyn SupersedeReviewer>>,
+    /// Phase 2.1 三层记忆协调的 LLM 语义裁决器；None = 走保守规则降级。
+    pub reconciliation_judge: Option<Box<dyn crate::memory::reconcile::ReconciliationJudge>>,
 }
 
 impl MemoryHost {
@@ -74,6 +80,10 @@ impl MemoryHost {
         let db_path = dir.join(DB_FILE);
         let store =
             CmeSqliteStore::open(&db_path, &key).map_err(|e| format!("open memory store: {e}"))?;
+        let evolution_store = Arc::new(
+            crate::memory::evolution::EvolutionTxStore::open(&db_path, &key)
+                .map_err(|e| format!("open memory evolution tx store: {e}"))?,
+        );
         let engine = MemoryEngine::new(store);
         let engine = match options.agent_summary_client {
             Some(client) => {
@@ -97,13 +107,22 @@ impl MemoryHost {
         if supersede_reviewer.is_some() {
             eprintln!("[memory] agent supersede reviewer enabled");
         }
+        let reconciliation_judge = options.reconciliation_judge.map(|j| {
+            std::sync::Arc::from(j)
+                as std::sync::Arc<dyn crate::memory::reconcile::ReconciliationJudge>
+        });
+        if reconciliation_judge.is_some() {
+            eprintln!("[memory] agent reconciliation judge enabled");
+        }
         let engine = Arc::new(engine);
         let provider = Arc::new(CmeMemoryProvider::new(Arc::clone(&engine)));
         Ok(Self {
             engine,
+            evolution_store,
             provider,
             db_path,
             supersede_reviewer,
+            reconciliation_judge,
         })
     }
 
@@ -120,6 +139,18 @@ impl MemoryHost {
     /// 语义确认通道（Run 收尾的 resolve 用）；None = 不裁决，意图留队。
     pub(crate) fn supersede_reviewer(&self) -> Option<std::sync::Arc<dyn SupersedeReviewer>> {
         self.supersede_reviewer.clone()
+    }
+
+    /// Phase 2.1 三层记忆协调的 LLM 语义裁决器；None = 保守降级。
+    pub(crate) fn reconciliation_judge(
+        &self,
+    ) -> Option<std::sync::Arc<dyn crate::memory::reconcile::ReconciliationJudge>> {
+        self.reconciliation_judge.clone()
+    }
+
+    /// Phase 2.3 原子演进事务句柄（与 engine 共享同一加密 CME SQLite 库）。
+    pub(crate) fn evolution_store(&self) -> Arc<crate::memory::evolution::EvolutionTxStore> {
+        Arc::clone(&self.evolution_store)
     }
 
     pub fn db_path(&self) -> &Path {
@@ -557,6 +588,65 @@ impl SupersedeReviewer for HostSupersedeReviewer {
         let parsed: Out = serde_json::from_str(stripped)
             .map_err(|e| MemoryError::Storage(format!("supersede output not valid JSON: {e}")))?;
         Ok(parsed.supersede)
+    }
+}
+
+// ===== Phase 2.1 三层记忆协调 LLM 语义裁决器（复用现有 Agent 模型通道）=====
+
+/// `ReconciliationJudge` 的宿主实现：单次批量评估新候选与多条召回旧记忆的语义关系。
+/// 任何失败（无可用 provider / HTTP 错误 / JSON 解析失败）都返回 Err，由协调层平滑降级。
+pub struct HostReconciliationJudge {
+    app: AppHandle,
+    model_ref: Option<String>,
+    http: reqwest::Client,
+}
+
+impl HostReconciliationJudge {
+    pub fn new(app: AppHandle, model_ref: Option<String>) -> Self {
+        Self {
+            app,
+            model_ref,
+            http: reqwest::Client::builder()
+                .timeout(Duration::from_secs(60))
+                .build()
+                .unwrap_or_default(),
+        }
+    }
+}
+
+#[async_trait::async_trait]
+impl crate::memory::reconcile::ReconciliationJudge for HostReconciliationJudge {
+    async fn judge_batch(
+        &self,
+        request: &crate::memory::reconcile::JudgeBatchRequest,
+    ) -> Result<Vec<crate::memory::reconcile::LlmMemoryJudgment>, String> {
+        let (base_url, api_key, model) = pick_provider_for(&self.app, self.model_ref.as_deref())?;
+        let payload = serde_json::to_string_pretty(request)
+            .map_err(|e| format!("serialize judge request: {e}"))?;
+        let prompt = format!(
+            "以下是新候选记忆、双方历史原话证据以及多条可能相关的旧记忆（JSON）：\n{payload}\n\n\
+请逐条判断新候选与每条旧记忆之间的真实语义关系，输出严格 JSON 数组（不要 markdown 代码块、不要任何额外文字）：\n\
+[{{\"memory_id\": \"旧记忆id\", \"relation\": \"supports|contradicts|refines|supersedes|unrelated\", \"action\": \"keep|add_evidence|refine|supersede|request_confirmation\", \"same_subject\": true, \"old_position\": \"旧立场简述\", \"new_position\": \"新立场简述\", \"explicit_change\": false, \"evidence_ids\": [\"真实消息ID\"], \"reason\": \"简明理由\"}}]\n\
+严格规则：\n\
+1. 仅仅提及同一实体或讨论风险/背景不算冲突或取代（relation=unrelated, action=keep）\n\
+2. 疑问、试探、假设语气一律 relation=unrelated, action=keep\n\
+3. 只有当用户原话明确改变了旧决策/旧事实时才允许 relation=supersedes, action=supersede, explicit_change=true\n\
+4. 立场存在矛盾但未明确宣布取代时用 relation=contradicts, action=request_confirmation\n\
+5. evidence_ids 只能填写输入证据中真实存在的 message_id，优先引用 role=user 的原话，不得编造 ID"
+        );
+        let text = chat_completion(
+            &self.http,
+            &base_url,
+            &api_key,
+            &model,
+            "你是 Astra 的记忆语义协调器，负责判断新候选与旧记忆的真实语义关系，只输出严格 JSON 数组。",
+            &prompt,
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+        let stripped = strip_json_fence(&text);
+        serde_json::from_str::<Vec<crate::memory::reconcile::LlmMemoryJudgment>>(stripped)
+            .map_err(|e| format!("reconciliation judge output not valid JSON: {e}"))
     }
 }
 

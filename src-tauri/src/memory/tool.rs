@@ -283,6 +283,208 @@ impl AgentTool for MemoryForgetTool {
     }
 }
 
+// ===== recall_history =====
+
+/// 跨会话原话检索工具：直接查询 `agent_threads.sqlite3` 里的历史消息投影与 FTS5 索引，
+/// 回查权威 `messages` 表返回原始消息与相邻上下文。只读，不依赖 `astra-memory` CME 开关。
+pub struct RecallHistoryTool {
+    db_path: std::path::PathBuf,
+}
+
+impl RecallHistoryTool {
+    pub fn new(db_path: std::path::PathBuf) -> Self {
+        Self { db_path }
+    }
+}
+
+fn format_ts_utc(ms: i64) -> String {
+    if ms <= 0 {
+        return "unknown".to_owned();
+    }
+    chrono::DateTime::<chrono::Utc>::from_timestamp_millis(ms)
+        .map(|dt| dt.format("%Y-%m-%d %H:%M UTC").to_string())
+        .unwrap_or_else(|| ms.to_string())
+}
+
+#[async_trait::async_trait]
+impl AgentTool for RecallHistoryTool {
+    fn name(&self) -> &str {
+        "recall_history"
+    }
+    fn description(&self) -> &str {
+        "检索过去对话中的原始消息原话（支持中文、英文与代码标识符，跨会话查询并附带相邻上下文）。\
+         当用户问「我之前说过什么」「上次我们讨论的 XX 方案原话」「查一下之前聊过的某个文件名/函数/报错」\
+         或 memory_search 摘要不够具体需要核对原话时使用。结果来自真实消息历史，不是 AI 摘要"
+    }
+    fn parameters_schema(&self) -> Value {
+        json!({
+            "type": "object",
+            "required": ["query"],
+            "properties": {
+                "query": {
+                    "type": "string",
+                    "description": "检索关键词（支持中文、英文、文件名、函数名；3 个及以上字符走全文索引，1-2 个字符走最近 5000 条有限扫描）"
+                },
+                "scope": {
+                    "type": "string",
+                    "enum": ["project", "all"],
+                    "description": "检索范围：project=仅当前项目作用域（默认，无项目时为纯聊天作用域）；all=跨全部项目"
+                },
+                "role": {
+                    "type": "string",
+                    "enum": ["user", "assistant"],
+                    "description": "可选，仅检索用户原话（user）或助手回复（assistant）"
+                },
+                "since_days": {
+                    "type": "integer",
+                    "description": "可选，仅检索最近 N 天内的消息（>= 1）"
+                },
+                "until_ms": {
+                    "type": "integer",
+                    "description": "可选，截止时间戳（UNIX 毫秒），用于翻页或缩小短词扫描时间范围"
+                },
+                "limit": {
+                    "type": "integer",
+                    "description": "返回条数上限（1-20，默认 5）"
+                },
+                "context_window": {
+                    "type": "integer",
+                    "description": "每条命中消息前后各附带的相邻消息数（0-3，默认 1）"
+                }
+            }
+        })
+    }
+    fn category(&self) -> ToolCategory {
+        ToolCategory::External
+    }
+    fn risk(&self) -> ToolRisk {
+        ToolRisk::Low
+    }
+    async fn call(&self, args: Value, ctx: &ToolContext) -> Result<ToolOutput> {
+        let query_text = args
+            .get("query")
+            .and_then(Value::as_str)
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .ok_or_else(|| Error::tool("recall_history", "query 不能为空"))?
+            .to_owned();
+
+        let scope = args
+            .get("scope")
+            .and_then(Value::as_str)
+            .unwrap_or("project");
+        let project_id = match scope {
+            "all" => None,
+            _ => Some(scope_key(ctx).unwrap_or_default()),
+        };
+
+        let role = match args.get("role").and_then(Value::as_str) {
+            Some("user") => Some("user".to_owned()),
+            Some("assistant") => Some("assistant".to_owned()),
+            _ => None,
+        };
+
+        let since_ms = args
+            .get("since_days")
+            .and_then(Value::as_u64)
+            .filter(|&d| d > 0)
+            .map(|days| {
+                let now_ms = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map(|d| d.as_millis() as i64)
+                    .unwrap_or(0);
+                now_ms.saturating_sub((days as i64).saturating_mul(86_400_000))
+            });
+
+        let until_ms = args.get("until_ms").and_then(Value::as_i64);
+        let limit = limit_from(&args);
+        let context_window = args
+            .get("context_window")
+            .and_then(Value::as_u64)
+            .map(|n| (n as usize).min(3))
+            .unwrap_or(1);
+
+        let req = crate::memory::history_index::HistoryQuery {
+            query: query_text,
+            project_id: project_id.clone(),
+            role,
+            since_ms,
+            until_ms,
+            limit,
+            context_window,
+        };
+        let db_path = self.db_path.clone();
+        let result = tokio::task::spawn_blocking(move || {
+            crate::memory::history_index::search_history(&db_path, &req)
+        })
+        .await
+        .map_err(|e| Error::tool("recall_history", format!("检索任务执行失败: {e}")))?
+        .map_err(|e| Error::tool("recall_history", e))?;
+
+        let scope_desc = match &project_id {
+            None => "全部项目".to_owned(),
+            Some(p) if p.is_empty() => "纯聊天作用域".to_owned(),
+            Some(p) => format!("当前项目作用域（{p}）"),
+        };
+
+        let cap_notice = if result.scan_capped {
+            let cursor_hint = result
+                .oldest_scanned_ts_ms
+                .map(|ts| format!("（建议下一页传入 until_ms={}）", ts.saturating_sub(1)))
+                .unwrap_or_default();
+            format!(
+                "\n[注意] 1-2 字符短词检索已触及最近 {} 条扫描上限（本次扫描 {} 条），未覆盖更早历史；如需更早记录，请传入 until_ms 缩小时间范围{}，或改用 3 个及以上字符的关键词走全文索引。",
+                crate::memory::history_index::SHORT_QUERY_SCAN_CAP,
+                result.scanned_count,
+                cursor_hint
+            )
+        } else {
+            String::new()
+        };
+
+        if result.hits.is_empty() {
+            return Ok(ToolOutput::from(format!(
+                "在{scope_desc}的历史对话中未找到相关原话。可尝试更换关键词，或将 scope 设为 \"all\" 跨项目检索。{cap_notice}"
+            )));
+        }
+
+        let mut blocks = Vec::with_capacity(result.hits.len());
+        for (idx, hit) in result.hits.iter().enumerate() {
+            let mut lines = Vec::new();
+            let proj = if hit.project_id.is_empty() {
+                "无项目"
+            } else {
+                hit.project_id.as_str()
+            };
+            lines.push(format!(
+                "[{}] 会话「{}」(thread={}, project={}, seq={}, time={}, ts_ms={}) [{}]:",
+                idx + 1,
+                hit.thread_title,
+                hit.thread_id,
+                proj,
+                hit.seq,
+                format_ts_utc(hit.created_at),
+                hit.created_at,
+                hit.role,
+            ));
+            for c in &hit.context_before {
+                lines.push(format!("  [上文 seq={} {}] {}", c.seq, c.role, c.text));
+            }
+            lines.push(format!("  >>> 原话: {}", hit.text));
+            for c in &hit.context_after {
+                lines.push(format!("  [下文 seq={} {}] {}", c.seq, c.role, c.text));
+            }
+            blocks.push(lines.join("\n"));
+        }
+
+        Ok(ToolOutput::from(format!(
+            "在{scope_desc}中找到 {} 条历史原话（按相关性/时间排序）：\n\n{}{cap_notice}",
+            result.hits.len(),
+            blocks.join("\n\n")
+        )))
+    }
+}
+
 // ===== 注册 =====
 
 /// 记忆可用（MemoryHost 初始化成功）时注册记忆工具；memory-off 时一个都
@@ -294,6 +496,14 @@ pub fn register(
     reg.register(MemoryRememberTool::new(Arc::clone(&engine)))
         .register(MemorySearchTool::new(Arc::clone(&engine)))
         .register(MemoryForgetTool::new(engine))
+}
+
+/// 注册跨会话原话检索工具（复用 `agent_threads.sqlite3`，不依赖 CME 记忆开关）。
+pub fn register_history(
+    reg: agent_core::ToolRegistry,
+    db_path: std::path::PathBuf,
+) -> agent_core::ToolRegistry {
+    reg.register(RecallHistoryTool::new(db_path))
 }
 
 #[cfg(test)]
@@ -429,5 +639,70 @@ mod tests {
             .await
             .unwrap_err();
         assert!(err.to_string().contains("id 不能为空"));
+    }
+
+    #[tokio::test]
+    async fn recall_history_tool_roundtrip_and_scope() {
+        use agent_core::astra_store_sqlite::SqliteThreadStore;
+        use agent_core::{ChatMessage, MessageContent, Role, ThreadRecord, ThreadStore};
+
+        static SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let n = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let dir = std::env::temp_dir().join(format!("astra-hist-tool-{}-{n}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db = dir.join("agent_threads.sqlite3");
+
+        let store = SqliteThreadStore::open(&db).await.unwrap();
+        store
+            .create(ThreadRecord {
+                id: "s1".into(),
+                title: "历史原话测试".into(),
+                created_at: 0,
+                updated_at: 0,
+                metadata: serde_json::Map::new(),
+                thinking_enabled: None,
+                thinking_effort: None,
+            })
+            .await
+            .unwrap();
+        store
+            .append_message(
+                &"s1".into(),
+                ChatMessage {
+                    role: Role::User,
+                    content: vec![MessageContent::text("我们确定采用 FTS5 trigram 原话索引")],
+                },
+            )
+            .await
+            .unwrap();
+        store.close().await;
+
+        let reg = register_history(agent_core::ToolRegistry::default(), db.clone());
+        assert!(reg.get("recall_history").is_some());
+
+        let tool = RecallHistoryTool::new(db);
+        // 无 ui_sessions 绑定时 project_id 为 ""，纯聊天上下文可直接检索并自动触发按需补齐
+        let out = tool
+            .call(
+                json!({"query": "FTS5 trigram", "scope": "project"}),
+                &test_ctx(None),
+            )
+            .await
+            .unwrap();
+        assert!(
+            out.content.contains("FTS5 trigram 原话索引"),
+            "got: {}",
+            out.content
+        );
+
+        // 空 query 拒绝
+        let err = tool
+            .call(json!({"query": "  "}), &test_ctx(None))
+            .await
+            .unwrap_err();
+        assert!(err.to_string().contains("query 不能为空"));
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

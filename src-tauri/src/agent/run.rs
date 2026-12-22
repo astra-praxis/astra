@@ -467,10 +467,15 @@ pub async fn agent_start_run(
                 state
                     .memory
                     .read()
-                    .unwrap()
+                    .unwrap_or_else(|e| e.into_inner())
                     .as_ref()
                     .map(|m| m.engine().clone()),
                 fs_tracking,
+            );
+            // 跨会话原话检索工具：直接复用 agent_threads.sqlite3，不依赖 CME 记忆开关。
+            registry = crate::memory::tool::register_history(
+                registry,
+                directory.join("agent_threads.sqlite3"),
             );
             // 子 Agent 委托（SUBAGENT_SPEC §2）：协调器在此装配。注册表快照
             // 取 MCP attach 之前的基础集——子注册表 = 快照克隆并移除
@@ -639,6 +644,8 @@ pub async fn agent_start_run(
     let memory_read = state.memory.read().unwrap_or_else(|e| e.into_inner());
     let observe_engine = memory_read.as_ref().map(|m| m.engine().clone());
     let observe_reviewer = memory_read.as_ref().and_then(|m| m.supersede_reviewer());
+    let observe_judge = memory_read.as_ref().and_then(|m| m.reconciliation_judge());
+    let observe_store = memory_read.as_ref().map(|m| m.evolution_store());
     drop(memory_read);
     let observe_text = user_text.clone();
     let observe_project = bound_project.clone();
@@ -689,6 +696,7 @@ pub async fn agent_start_run(
                 .duration_since(std::time::UNIX_EPOCH)
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
+            let history_db = log_dir.as_ref().map(|d| d.join("agent_threads.sqlite3"));
             commit_collected_memory(
                 &engine,
                 collector,
@@ -697,6 +705,9 @@ pub async fn agent_start_run(
                 &observe_text,
                 now_ms,
                 observe_reviewer.as_deref(),
+                history_db.as_deref(),
+                observe_judge.as_deref(),
+                observe_store.as_deref(),
             )
             .await;
         }

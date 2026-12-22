@@ -162,6 +162,7 @@ fn inject_faults(host: &mut AgentThreads, errors: &PersistenceErrors) -> Arc<Fau
     host.store = Some(Arc::new(ReportingStore {
         inner: faults.clone(),
         errors: errors.clone(),
+        history_db: None,
     }));
     faults
 }

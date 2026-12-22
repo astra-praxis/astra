@@ -74,9 +74,18 @@ pub(crate) fn init_memory_host(app: &tauri::AppHandle) {
     let supersede_reviewer = if settings.memory_agent_summary {
         Some(Box::new(crate::memory::host::HostSupersedeReviewer::new(
             app.clone(),
-            summary_ref,
+            summary_ref.clone(),
         ))
             as Box<dyn astra_memory::cme::consolidate::SupersedeReviewer>)
+    } else {
+        None
+    };
+    let reconciliation_judge = if settings.memory_agent_summary {
+        Some(Box::new(crate::memory::host::HostReconciliationJudge::new(
+            app.clone(),
+            summary_ref,
+        ))
+            as Box<dyn crate::memory::reconcile::ReconciliationJudge>)
     } else {
         None
     };
@@ -88,6 +97,7 @@ pub(crate) fn init_memory_host(app: &tauri::AppHandle) {
                     agent_summary_client,
                     agent_extraction_client,
                     supersede_reviewer,
+                    reconciliation_judge,
                 },
             ) {
                 Ok(host) => {

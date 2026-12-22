@@ -59,6 +59,8 @@ pub(crate) fn host_tool_policy() -> ToolPolicy {
     policy.allowed_readonly.push("memory_search".into());
     policy.allowed_readonly.push("memory_remember".into());
     policy.allowed_readonly.push("memory_forget".into());
+    // 跨会话原话检索：纯只读，无副作用，直接 Allow。
+    policy.allowed_readonly.push("recall_history".into());
     policy
 }
 

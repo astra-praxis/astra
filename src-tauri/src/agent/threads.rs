@@ -19,6 +19,9 @@ pub type PersistenceErrors = Arc<Mutex<HashMap<String, String>>>;
 pub struct ReportingStore {
     inner: Arc<dyn ThreadStore>,
     pub errors: PersistenceErrors,
+    /// `agent_threads.sqlite3` 路径，用于写入后快速同步跨会话历史全文索引。
+    /// 快速路径失败仅记日志，绝不影响主写入结果；漏写消息由下次检索前按高水位增量补齐。
+    history_db: Option<std::path::PathBuf>,
 }
 
 impl ReportingStore {
@@ -50,7 +53,31 @@ impl ThreadStore for ReportingStore {
         id: &String,
         message: ChatMessage,
     ) -> agent_core::Result<MessageRecord> {
-        self.observe_write(id, self.inner.append_message(id, message).await)
+        let result = self.observe_write(id, self.inner.append_message(id, message).await);
+        if let (Ok(rec), Some(db_path)) = (&result, &self.history_db) {
+            let db = db_path.clone();
+            let tid = rec.thread_id.clone();
+            let mid = rec.id.clone();
+            let seq = rec.seq;
+            let msg = rec.message.clone();
+            let created_at = rec.created_at;
+            match tokio::task::spawn_blocking(move || {
+                crate::memory::history_index::index_message_fast(
+                    &db, &tid, &mid, seq, &msg, created_at,
+                )
+            })
+            .await
+            {
+                Ok(Ok(_)) => {}
+                Ok(Err(e)) => {
+                    app_log!(warn, "history_index", "fast index append failed: {e}");
+                }
+                Err(e) => {
+                    app_log!(warn, "history_index", "fast index append join failed: {e}");
+                }
+            }
+        }
+        result
     }
     async fn messages(&self, id: &String) -> agent_core::Result<Vec<MessageRecord>> {
         self.inner.messages(id).await
@@ -59,10 +86,46 @@ impl ThreadStore for ReportingStore {
         // Write operation: observe for persistence-error accounting so the
         // host gate treats a failed rewind like any other failed write
         // (CHECKPOINT_SPEC §7 restore coordinator relies on this).
-        self.observe_write(id, self.inner.rewind_messages_to(id, seq).await)
+        let result = self.observe_write(id, self.inner.rewind_messages_to(id, seq).await);
+        if let (Ok(()), Some(db_path)) = (&result, &self.history_db) {
+            let db = db_path.clone();
+            let tid = id.clone();
+            match tokio::task::spawn_blocking(move || {
+                crate::memory::history_index::rewind_thread(&db, &tid, seq)
+            })
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => {
+                    app_log!(warn, "history_index", "fast index rewind failed: {e}");
+                }
+                Err(e) => {
+                    app_log!(warn, "history_index", "fast index rewind join failed: {e}");
+                }
+            }
+        }
+        result
     }
     async fn delete(&self, id: &String) -> agent_core::Result<()> {
-        self.observe_write(id, self.inner.delete(id).await)
+        let result = self.observe_write(id, self.inner.delete(id).await);
+        if let (Ok(()), Some(db_path)) = (&result, &self.history_db) {
+            let db = db_path.clone();
+            let tid = id.clone();
+            match tokio::task::spawn_blocking(move || {
+                crate::memory::history_index::delete_thread(&db, &tid)
+            })
+            .await
+            {
+                Ok(Ok(())) => {}
+                Ok(Err(e)) => {
+                    app_log!(warn, "history_index", "fast index delete failed: {e}");
+                }
+                Err(e) => {
+                    app_log!(warn, "history_index", "fast index delete join failed: {e}");
+                }
+            }
+        }
+        result
     }
     async fn list(&self, query: ThreadQuery) -> agent_core::Result<Vec<ThreadRecord>> {
         self.inner.list(query).await
@@ -100,6 +163,7 @@ impl AgentThreads {
             self.store = Some(Arc::new(ReportingStore {
                 inner: Arc::new(inner),
                 errors,
+                history_db: Some(path.clone()),
             }));
             // Same database file, separate tables (spec §9). Opened once per
             // process; a failure here is fatal for checkpoint features.

@@ -79,26 +79,61 @@ impl MemoryRunCollector {
         }
     }
 
+    /// 返回采集到的最后一条助手最终回答文本（用于反查 `messages.id`）。
+    fn last_assistant_text(&self) -> Option<&str> {
+        self.collected
+            .iter()
+            .rev()
+            .find(|(role, _, _)| *role == astra_memory::cme::compactor::MessageRole::Assistant)
+            .map(|(_, content, _)| content.as_str())
+    }
+
     /// 组装 ingest 消息：用户输入在前，采集到的运行事件随后。id 用事件
     /// event_id（重放稳定）；空则回退到时间序合成 id。
+    /// Production path is `into_messages_with_ids`; this wrapper is test-only.
+    #[cfg(test)]
     pub(crate) fn into_messages(
         self,
         user_text: &str,
         now_ms: u64,
     ) -> Vec<astra_memory::cme::compactor::ConversationMessage> {
+        self.into_messages_with_ids(user_text, now_ms, None, None)
+    }
+
+    /// 组装 ingest 消息，并优先携带权威 `agent_threads.sqlite3.messages.id`
+    /// （解析不到时优雅回退到 `u_{now_ms}` / `event_id`）。
+    pub(crate) fn into_messages_with_ids(
+        self,
+        user_text: &str,
+        now_ms: u64,
+        real_user_id: Option<String>,
+        real_assistant_id: Option<String>,
+    ) -> Vec<astra_memory::cme::compactor::ConversationMessage> {
         let mut messages: Vec<astra_memory::cme::compactor::ConversationMessage> = Vec::new();
         let text = user_text.trim();
         if !text.is_empty() {
             messages.push(astra_memory::cme::compactor::ConversationMessage {
-                id: format!("u_{now_ms}"),
+                id: real_user_id.unwrap_or_else(|| format!("u_{now_ms}")),
                 thread_id: String::new(), // ingest 按 session 盖章
                 role: astra_memory::cme::compactor::MessageRole::User,
                 content: text.to_owned(),
                 created_at: now_ms as i64,
             });
         }
-        for (role, content, event_id) in self.collected {
-            let id = if event_id.is_empty() {
+        let last_assistant_idx = self.collected.iter().rposition(|(role, _, _)| {
+            *role == astra_memory::cme::compactor::MessageRole::Assistant
+        });
+        let mut real_assistant_id = real_assistant_id;
+        for (idx, (role, content, event_id)) in self.collected.into_iter().enumerate() {
+            let id = if Some(idx) == last_assistant_idx {
+                if let Some(real_id) = real_assistant_id.take() {
+                    real_id
+                } else if event_id.is_empty() {
+                    format!("{now_ms}_{}", messages.len())
+                } else {
+                    event_id
+                }
+            } else if event_id.is_empty() {
                 format!("{now_ms}_{}", messages.len())
             } else {
                 event_id
@@ -115,11 +150,107 @@ impl MemoryRunCollector {
     }
 }
 
+/// 从 `ChatMessage` JSON 中提取纯文本内容与角色（只用于反查真实 `messages.id`）。
+fn extract_chat_message_text(raw_json: &str) -> Option<(agent_core::Role, String)> {
+    let msg: agent_core::ChatMessage = serde_json::from_str(raw_json).ok()?;
+    let mut parts = Vec::new();
+    for block in &msg.content {
+        if let agent_core::MessageContent::Text { text } = block {
+            let trimmed = text.trim();
+            if !trimmed.is_empty() {
+                parts.push(trimmed);
+            }
+        }
+    }
+    if parts.is_empty() {
+        return None;
+    }
+    Some((msg.role, parts.join("\n")))
+}
+
+/// 只读反查当前会话在 `agent_threads.sqlite3.messages` 中最新写入的用户消息与助手消息真实 ID。
+/// 找不到、表不存在或打开失败时静默返回 `(None, None)`，绝不阻塞记忆提交。
+fn resolve_real_message_ids(
+    history_db: &std::path::Path,
+    thread_id: &str,
+    user_text: &str,
+    assistant_text: Option<&str>,
+) -> (Option<String>, Option<String>) {
+    let user_trimmed = user_text.trim();
+    let assistant_prefix = assistant_text
+        .map(|s| s.trim().strip_suffix("…[truncated]").unwrap_or(s.trim()))
+        .filter(|s| !s.is_empty());
+    if user_trimmed.is_empty() && assistant_prefix.is_none() {
+        return (None, None);
+    }
+
+    let Ok(conn) = rusqlite::Connection::open_with_flags(
+        history_db,
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    ) else {
+        return (None, None);
+    };
+    let Ok(mut stmt) = conn.prepare(
+        "SELECT id, message FROM messages WHERE thread_id = ?1 ORDER BY seq DESC LIMIT 12",
+    ) else {
+        return (None, None);
+    };
+    let Ok(rows) = stmt.query_map(rusqlite::params![thread_id], |row| {
+        Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
+    }) else {
+        return (None, None);
+    };
+
+    let mut real_user_id: Option<String> = None;
+    let mut real_assistant_id: Option<String> = None;
+
+    for row in rows.flatten() {
+        let (id, raw_json) = row;
+        let Some((role, extracted)) = extract_chat_message_text(&raw_json) else {
+            continue;
+        };
+        if role == agent_core::Role::User
+            && real_user_id.is_none()
+            && !user_trimmed.is_empty()
+            && (extracted == user_trimmed
+                || extracted.ends_with(user_trimmed)
+                || extracted.contains(user_trimmed))
+        {
+            real_user_id = Some(id);
+        } else if role == agent_core::Role::Assistant
+            && real_assistant_id.is_none()
+            && assistant_prefix.is_some()
+        {
+            let prefix = assistant_prefix.unwrap();
+            if extracted == prefix
+                || extracted.starts_with(prefix)
+                || prefix.starts_with(&extracted)
+            {
+                real_assistant_id = Some(id);
+            }
+        }
+        let user_done = user_trimmed.is_empty() || real_user_id.is_some();
+        let assistant_done = assistant_prefix.is_none() || real_assistant_id.is_some();
+        if user_done && assistant_done {
+            break;
+        }
+    }
+
+    (real_user_id, real_assistant_id)
+}
+
 /// Run 结束后的记忆提交（observe spawn 与真实 Run 测试共用）：登记采集
 /// 消息进 CME 待处理队列，含优先级线索时立即压缩提炼；有待确认的
 /// supersedes 意图且语义确认通道可用时，逐条裁决建链（docs/13 W2）。
+///
+/// 当提供 `history_db`（`agent_threads.sqlite3`）时：
+/// 1. 优先反查本轮用户/助手消息在权威 `messages` 表中的真实 ID，写入 CME provenance；
+/// 2. 在 `ingest` 之前执行 Phase 2.1 只读记忆协调观察（`reconcile_candidate`），
+///    仅记录结构化观察日志，不修改 `cme_memories`。
+///
 /// 任何失败只记日志：记忆故障永不阻断 agent（D21）。返回是否走了立即
 /// 处理路径（priority gate 触发），测试用于断言。
+#[allow(clippy::too_many_arguments)]
 pub(crate) async fn commit_collected_memory(
     engine: &std::sync::Arc<
         astra_memory::cme::engine::MemoryEngine<astra_memory::cme::store_sqlite::CmeSqliteStore>,
@@ -130,11 +261,127 @@ pub(crate) async fn commit_collected_memory(
     user_text: &str,
     now_ms: u64,
     reviewer: Option<&dyn astra_memory::cme::consolidate::SupersedeReviewer>,
+    history_db: Option<&std::path::Path>,
+    judge: Option<&dyn crate::memory::reconcile::ReconciliationJudge>,
+    evolution_store: Option<&crate::memory::evolution::EvolutionTxStore>,
 ) -> bool {
     if let Err(error) = engine.set_thread_scope(session_id, project).await {
         crate::elog!("[memory] cme set_thread_scope failed (session {session_id}): {error}");
     }
-    let messages = collector.into_messages(user_text, now_ms);
+
+    let (real_user_id, real_assistant_id) = match history_db.filter(|p| p.exists()) {
+        Some(db) => {
+            let db_path = db.to_path_buf();
+            let tid = session_id.to_owned();
+            let utext = user_text.to_owned();
+            let atext = collector.last_assistant_text().map(str::to_owned);
+            let ids = tokio::task::spawn_blocking(move || {
+                resolve_real_message_ids(&db_path, &tid, &utext, atext.as_deref())
+            })
+            .await
+            .unwrap_or((None, None));
+
+            // Phase 2.1 三层只读观察：在写入新记忆前检查本轮用户输入与已有记忆的关系。
+            let trimmed_user = user_text.trim();
+            if !trimmed_user.is_empty() {
+                let candidate = astra_memory::cme::model::MemoryCandidate {
+                    content: trimmed_user.to_owned(),
+                    kind: astra_memory::cme::model::MemoryKind::Decision,
+                    source_thread_id: session_id.to_owned(),
+                    source_message_ids: ids.0.clone().into_iter().collect(),
+                    project_id: project.map(str::to_owned),
+                    confidence: 0.5,
+                    relations: Vec::new(),
+                    supersedes_entity: None,
+                };
+                let report = crate::memory::reconcile::reconcile_candidate(
+                    engine, db, &candidate, "user", judge,
+                )
+                .await;
+                for item in &report.items {
+                    if item.relation != crate::memory::reconcile::MemoryRelation::Unrelated
+                        || !item.missing_source_ids.is_empty()
+                    {
+                        crate::app_log!(
+                            info,
+                            "memory_reconcile",
+                            "session={} memory_id={} relation={:?} action={:?} used_llm={} verified={} downgraded={} evidence={} missing_sources={} reason={}",
+                            session_id,
+                            item.memory_id,
+                            item.relation,
+                            item.action,
+                            item.used_llm_judge,
+                            item.candidate_evidence_verified,
+                            item.downgraded_by_guard,
+                            item.evidence.len(),
+                            item.missing_source_ids.len(),
+                            item.reason
+                        );
+                        crate::elog!(
+                            "[memory][reconcile] session={} memory_id={} relation={:?} action={:?} used_llm={} verified={} downgraded={} evidence={} missing_sources={} reason={}",
+                            session_id,
+                            item.memory_id,
+                            item.relation,
+                            item.action,
+                            item.used_llm_judge,
+                            item.candidate_evidence_verified,
+                            item.downgraded_by_guard,
+                            item.evidence.len(),
+                            item.missing_source_ids.len(),
+                            item.reason
+                        );
+                    }
+                }
+                if let Some(tx_store) = evolution_store {
+                    let outcome = crate::memory::evolution::apply_reconciliation_report(
+                        engine,
+                        tx_store,
+                        db,
+                        &report,
+                        session_id,
+                        "user",
+                        now_ms as i64,
+                    )
+                    .await;
+                    if outcome.evidence_added > 0
+                        || outcome.evolved > 0
+                        || outcome.idempotent_noop > 0
+                        || outcome.concurrent_conflict > 0
+                        || outcome.skipped_ambiguous > 0
+                        || outcome.blocked_by_guard > 0
+                    {
+                        crate::app_log!(
+                            info,
+                            "memory_evolution",
+                            "session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
+                            session_id,
+                            outcome.evidence_added,
+                            outcome.evolved,
+                            outcome.idempotent_noop,
+                            outcome.concurrent_conflict,
+                            outcome.skipped_ambiguous,
+                            outcome.blocked_by_guard
+                        );
+                        crate::elog!(
+                            "[memory][evolution] session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
+                            session_id,
+                            outcome.evidence_added,
+                            outcome.evolved,
+                            outcome.idempotent_noop,
+                            outcome.concurrent_conflict,
+                            outcome.skipped_ambiguous,
+                            outcome.blocked_by_guard
+                        );
+                    }
+                }
+            }
+            ids
+        }
+        None => (None, None),
+    };
+
+    let messages =
+        collector.into_messages_with_ids(user_text, now_ms, real_user_id, real_assistant_id);
     if messages.is_empty() {
         return false;
     }
@@ -311,6 +558,246 @@ mod tests {
             serde_json::from_str::<Value>(line)
                 .unwrap_or_else(|e| panic!("truncated line leaked into tail read: {line:?} ({e})"));
         }
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn resolve_real_message_ids_handles_skill_wrapper_and_truncated_assistant() {
+        use agent_core::astra_store_sqlite::SqliteThreadStore;
+        use agent_core::{ChatMessage, MessageContent, Role, ThreadRecord, ThreadStore};
+
+        let dir = temp_dir();
+        let db = dir.join("agent_threads.sqlite3");
+        let store = SqliteThreadStore::open(&db).await.unwrap();
+        store
+            .create(ThreadRecord {
+                id: "sess-wrap".into(),
+                title: "wrapper test".into(),
+                created_at: 0,
+                updated_at: 0,
+                metadata: serde_json::Map::new(),
+                thinking_enabled: None,
+                thinking_effort: None,
+            })
+            .await
+            .unwrap();
+        let u = store
+            .append_message(
+                &"sess-wrap".into(),
+                ChatMessage {
+                    role: Role::User,
+                    content: vec![MessageContent::text(
+                        "【用户通过 /demo 指定了技能】\n\n---\n\n用户任务：决定统一使用 SQLite",
+                    )],
+                },
+            )
+            .await
+            .unwrap();
+        let long_reply = "A".repeat(2500);
+        let a = store
+            .append_message(
+                &"sess-wrap".into(),
+                ChatMessage {
+                    role: Role::Assistant,
+                    content: vec![MessageContent::text(long_reply.clone())],
+                },
+            )
+            .await
+            .unwrap();
+        store.close().await;
+
+        let truncated_reply = truncate_for_memory(&long_reply, 2000);
+        let (uid, aid) = resolve_real_message_ids(
+            &db,
+            "sess-wrap",
+            "决定统一使用 SQLite",
+            Some(&truncated_reply),
+        );
+        assert_eq!(uid.as_deref(), Some(u.id.as_str()));
+        assert_eq!(aid.as_deref(), Some(a.id.as_str()));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn commit_collected_memory_uses_real_message_ids_when_history_db_present() {
+        use agent_core::astra_store_sqlite::SqliteThreadStore;
+        use agent_core::{ChatMessage, MessageContent, Role, ThreadRecord, ThreadStore};
+        use astra_memory::cme::engine::MemoryEngine;
+        use astra_memory::cme::model::{MemoryCandidate, MemoryKind};
+        use astra_memory::cme::store_sqlite::CmeSqliteStore;
+
+        let dir = temp_dir();
+        let history_db = dir.join("agent_threads.sqlite3");
+        let store = SqliteThreadStore::open(&history_db).await.unwrap();
+        store
+            .create(ThreadRecord {
+                id: "sess-real-id".into(),
+                title: "真实 ID 测试".into(),
+                created_at: 0,
+                updated_at: 0,
+                metadata: serde_json::Map::new(),
+                thinking_enabled: None,
+                thinking_effort: None,
+            })
+            .await
+            .unwrap();
+        let user_text = "我们决定：Astra 暂时不开发 Computer Use。";
+        let m_user = store
+            .append_message(
+                &"sess-real-id".into(),
+                ChatMessage {
+                    role: Role::User,
+                    content: vec![MessageContent::text(user_text)],
+                },
+            )
+            .await
+            .unwrap();
+        let reply_text = "明白，已记录暂时不开发 Computer Use 的决定。";
+        let m_assistant = store
+            .append_message(
+                &"sess-real-id".into(),
+                ChatMessage {
+                    role: Role::Assistant,
+                    content: vec![MessageContent::text(reply_text)],
+                },
+            )
+            .await
+            .unwrap();
+        store.close().await;
+
+        let cme_db = dir.join("memory-cme.sqlite");
+        let engine = std::sync::Arc::new(MemoryEngine::new(
+            CmeSqliteStore::open(&cme_db, &[5u8; 32]).unwrap(),
+        ));
+        let mut collector = MemoryRunCollector::new();
+        collector.observe(&Envelope {
+            schema_version: agent_core::events::EVENT_SCHEMA_VERSION,
+            event_id: "evt-assistant-1".into(),
+            timestamp: 1_700_000_000_000,
+            session_id: "sess-real-id".into(),
+            run_id: "run-1".into(),
+            sequence: 1,
+            event: agent_core::RunEvent::RunCompleted {
+                final_text: reply_text.into(),
+            },
+        });
+
+        let forced = commit_collected_memory(
+            &engine,
+            collector,
+            "sess-real-id",
+            Some("astra"),
+            user_text,
+            1_700_000_000_000,
+            None,
+            Some(&history_db),
+            None,
+            None,
+        )
+        .await;
+        assert!(forced, "决策线索应触发立即提炼");
+
+        // 1. CME 持久化记忆的 source_message_ids 必须携带真实 messages.id（而非合成 u_*）
+        let hits = engine
+            .recall_in_scope(Some("astra"), "Computer Use", 5)
+            .await
+            .unwrap();
+        assert!(!hits.is_empty(), "应提炼出 Computer Use 决策记忆");
+        let mem = &hits[0].memory;
+        assert!(
+            mem.source_message_ids.contains(&m_user.id),
+            "source_message_ids 应包含真实用户消息 ID {}，实际为 {:?}",
+            m_user.id,
+            mem.source_message_ids
+        );
+        assert!(
+            mem.source_message_ids
+                .iter()
+                .all(|id| !id.starts_with("u_")),
+            "不应再写入合成 u_* ID：{:?}",
+            mem.source_message_ids
+        );
+
+        // 2. 后续 Phase 2.1 reconcile_candidate 直查 messages.id 必须命中 direct_id，无缺失 ID
+        let cand = MemoryCandidate {
+            content: "现在可以正式开始研究 Computer Use 了".into(),
+            kind: MemoryKind::Decision,
+            source_thread_id: "sess-real-id-2".into(),
+            source_message_ids: Vec::new(),
+            project_id: Some("astra".into()),
+            confidence: 0.9,
+            relations: Vec::new(),
+            supersedes_entity: None,
+        };
+        let report = crate::memory::reconcile::reconcile_candidate(
+            &engine,
+            &history_db,
+            &cand,
+            "user",
+            None,
+        )
+        .await;
+        assert_eq!(report.items.len(), 1);
+        assert!(
+            report.items[0].missing_source_ids.is_empty(),
+            "携带真实 ID 后不应存在缺失来源：{:?}",
+            report.items[0].missing_source_ids
+        );
+        assert!(
+            report.items[0]
+                .evidence
+                .iter()
+                .any(|e| e.origin == "direct_id" && e.message_id == m_user.id),
+            "应通过 direct_id 命中真实原话证据"
+        );
+        // 顺带验证 assistant 消息 ID 也能正确解析
+        let (_, aid) =
+            resolve_real_message_ids(&history_db, "sess-real-id", user_text, Some(reply_text));
+        assert_eq!(aid.as_deref(), Some(m_assistant.id.as_str()));
+
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn commit_collected_memory_falls_back_gracefully_without_history_db() {
+        use astra_memory::cme::engine::MemoryEngine;
+        use astra_memory::cme::store_sqlite::CmeSqliteStore;
+
+        let dir = temp_dir();
+        let cme_db = dir.join("memory-cme.sqlite");
+        let engine = std::sync::Arc::new(MemoryEngine::new(
+            CmeSqliteStore::open(&cme_db, &[6u8; 32]).unwrap(),
+        ));
+        let collector = MemoryRunCollector::new();
+        let forced = commit_collected_memory(
+            &engine,
+            collector,
+            "sess-no-db",
+            Some("astra"),
+            "我们决定：测试环境使用内存配置。",
+            1_700_000_000_123,
+            None,
+            None,
+            None,
+            None,
+        )
+        .await;
+        assert!(forced);
+
+        let hits = engine
+            .recall_in_scope(Some("astra"), "内存配置", 5)
+            .await
+            .unwrap();
+        assert!(!hits.is_empty());
+        assert!(
+            hits[0]
+                .memory
+                .source_message_ids
+                .contains(&"u_1700000000123".to_owned()),
+            "无 history_db 时应优雅回退到合成 ID u_<now_ms>"
+        );
 
         let _ = fs::remove_dir_all(&dir);
     }

@@ -107,17 +107,17 @@ pub async fn run_command(
     let stdout = child.stdout.take();
     let stderr = child.stderr.take();
 
-    // 读取 stdout（异步，编码感知流式解码）
+    // 读取 stdout（阻塞式解码放到 blocking 线程池，不占用 tokio async worker）
     let app_stdout = app.clone();
-    let stdout_handle = tokio::spawn(async move {
+    let stdout_handle = tokio::task::spawn_blocking(move || {
         if let Some(stdout) = stdout {
             pump_stream(stdout, app_stdout, "command-stdout");
         }
     });
 
-    // 读取 stderr（异步，独立解码状态）
+    // 读取 stderr（独立解码状态，放到 blocking 线程池）
     let app_stderr = app.clone();
-    let stderr_handle = tokio::spawn(async move {
+    let stderr_handle = tokio::task::spawn_blocking(move || {
         if let Some(stderr) = stderr {
             pump_stream(stderr, app_stderr, "command-stderr");
         }
@@ -158,11 +158,12 @@ pub async fn run_command(
             Ok(None) => {
                 // 还在运行，检查超时
                 if start.elapsed() > timeout {
-                    // 先杀整棵树（npm → node → …），再兜底杀直接子进程
+                    // 先杀整棵树（npm → node → …），再兜底杀直接子进程并回收避免僵尸进程
                     if let Some(group) = &group {
                         group.kill();
                     }
                     let _ = child.kill();
+                    let _ = child.wait();
                     app_log!(
                         error,
                         "command",

@@ -79,7 +79,7 @@ pub(crate) fn list_skills() -> Result<Vec<SkillCard>, String> {
         });
     }
 
-    skills.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    skills.sort_by_key(|a| a.name.to_lowercase());
     Ok(skills)
 }
 
@@ -137,9 +137,12 @@ pub(crate) fn update_skill(path: String) -> Result<String, String> {
     }
 }
 
+/// Per-skill update result: (skill name, Ok(stdout) | Err(reason)).
+type SkillUpdateResults = Vec<(String, Result<String, String>)>;
+
 /// 更新所有 Skills（通过 npx skills update -g）
 #[tauri::command]
-pub(crate) fn update_all_skills() -> Result<Vec<(String, Result<String, String>)>, String> {
+pub(crate) fn update_all_skills() -> Result<SkillUpdateResults, String> {
     let home = dirs::home_dir().ok_or_else(|| i18n::t("skills.home-missing", &[]))?;
     let skills_dir = home.join(".agents").join("skills");
 

@@ -381,7 +381,12 @@ pub async fn agent_start_run(
             // 项目绑定：core 的 recall 恒传 scope=None（冻结接口），这里用
             // ProjectBoundProvider 把本次 Run 的项目绑定进搜索范围
             // （全局偏好 + 本项目记忆），项目私有记忆不会跨项目串线。
-            if let Some(memory) = state.memory.read().unwrap().as_ref() {
+            if let Some(memory) = state
+                .memory
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+            {
                 config.memory = Some(Arc::new(astra_memory_provider::ProjectBoundProvider::new(
                     memory.provider(),
                     bound_project.clone(),
@@ -566,14 +571,14 @@ pub async fn agent_start_run(
                     )
                     .await
                 {
-                    eprintln!(
+                    crate::elog!(
                         "[checkpoint] auto before_turn failed (session {session_id}): {error}"
                     );
                 }
             }
             // 快照存储不可用只损失回退能力，不阻断发送
             Err(error) => {
-                eprintln!("[checkpoint] store unavailable (session {session_id}): {error}")
+                crate::elog!("[checkpoint] store unavailable (session {session_id}): {error}")
             }
         }
     }
@@ -631,7 +636,7 @@ pub async fn agent_start_run(
     // 助手最终回答和已完成的工具结果 ingest 进 CME 待处理队列，达到阈值时
     // 压缩会话并提炼长期记忆。提炼是确定性规则，无模型调用；异步 spawn，
     // 不阻塞 Run 结束路径。任何失败只记日志：记忆故障永不阻断 agent（D21）。
-    let memory_read = state.memory.read().unwrap();
+    let memory_read = state.memory.read().unwrap_or_else(|e| e.into_inner());
     let observe_engine = memory_read.as_ref().map(|m| m.engine().clone());
     let observe_reviewer = memory_read.as_ref().and_then(|m| m.supersede_reviewer());
     drop(memory_read);

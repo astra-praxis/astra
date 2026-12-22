@@ -4,7 +4,6 @@ use serde::Serialize;
 use tauri::{AppHandle, State};
 
 use super::session_store;
-use super::sessions::AgentSession;
 use super::*;
 // ===== ChangeSet 查询（FileChanges 卡片：宿主提供事实，前端渲染）=====
 
@@ -81,7 +80,7 @@ fn tracker_for(
 }
 
 /// 取会话绑定的项目根：优先当前加载的 Thread；历史会话（未加载）回退到
-/// agent_sessions.json 里的 project_path，使 diff/restore 对旧会话可用。
+/// SQLite `ui_sessions` 表里的 project_path，使 diff/restore 对旧会话可用。
 async fn project_root_of(
     state: &AgentState,
     app: &AppHandle,
@@ -97,18 +96,16 @@ async fn project_root_of(
             return Ok(root);
         }
     }
-    let path = session_store::ensure_json_file(app, "agent_sessions.json", "创建会话记录文件")?;
-    let sessions = session_store::read_json_vec::<AgentSession>(&path);
-    sessions
-        .iter()
-        .find(|s| s.id == session_id)
-        .and_then(|s| {
-            if s.project_path.is_empty() {
-                None
-            } else {
-                Some(std::path::PathBuf::from(&s.project_path))
-            }
-        })
+    let data_dir = crate::app::accounts::data_dir(app)?;
+    let sid = session_id.to_owned();
+    let project_path = tokio::task::spawn_blocking(move || {
+        session_store::get_session_project_path(&data_dir, &sid)
+    })
+    .await
+    .map_err(|e| format!("会话存储任务异常: {e}"))??;
+    project_path
+        .filter(|p| !p.is_empty())
+        .map(std::path::PathBuf::from)
         .ok_or_else(|| "会话未加载或未绑定项目目录".to_owned())
 }
 

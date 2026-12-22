@@ -152,7 +152,7 @@ fn write_servers(path: &std::path::Path, action: &str, args: Value) -> Result<To
 
     Ok(ToolOutput::from(format!(
         "{summary}。配置文件：{}。\
-         注意：MCP 工具集合在会话创建时冻结，请让用户新开会话后即可使用新 server。",
+         配置已保存：各会话在下一次对话时会自动检测 config.toml 变化并重新装配 MCP 工具，无需新建会话。",
         path.display()
     )))
 }

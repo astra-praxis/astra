@@ -34,6 +34,33 @@ pub(crate) fn client_builder_for(url: &str) -> reqwest::ClientBuilder {
     }
 }
 
+/// 进程级复用的 HTTP 客户端（带默认连接/请求超时，按本机回环 / 远端分开复用连接池）。
+/// 需要自定义超时或非默认配置的调用方仍可使用 `client_builder_for(url)`。
+pub(crate) fn client_for(url: &str) -> &'static reqwest::Client {
+    use std::sync::OnceLock;
+    use std::time::Duration;
+
+    if is_loopback_url(url) {
+        static LOOPBACK: OnceLock<reqwest::Client> = OnceLock::new();
+        LOOPBACK.get_or_init(|| {
+            client_builder_for("http://127.0.0.1")
+                .connect_timeout(Duration::from_secs(15))
+                .timeout(Duration::from_secs(60))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new())
+        })
+    } else {
+        static REMOTE: OnceLock<reqwest::Client> = OnceLock::new();
+        REMOTE.get_or_init(|| {
+            client_builder_for("https://example.com")
+                .connect_timeout(Duration::from_secs(15))
+                .timeout(Duration::from_secs(60))
+                .build()
+                .unwrap_or_else(|_| reqwest::Client::new())
+        })
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

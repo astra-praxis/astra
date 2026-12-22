@@ -107,10 +107,8 @@ pub async fn agent_tasks_running(
             // Shell 已经由 ProcessManager 展示；Internal 不面向用户
             _ => continue,
         };
-        let elapsed_secs = (crate::agent::session_store::unix_timestamp()
-            .saturating_sub(view.created_at_ms)
-            / 1000)
-            .max(0);
+        let elapsed_secs =
+            crate::agent::session_store::unix_timestamp().saturating_sub(view.created_at_ms) / 1000;
         // 子 Agent：用 backend 执行真相里的 external_id（= child_run_id）查
         // 实时活动快照（v1.5 可观测性：子事件被吞，仅保留最新一步；v1.6 加
         // parent_tool_call_id 供前端精确卡片关联）

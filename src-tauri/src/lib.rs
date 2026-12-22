@@ -19,6 +19,7 @@ mod skills;
 
 // 非 panic 版 eprintln!：stderr 写失败（如冷切换后死管道 EPIPE）时静默。
 // eprintln! 写失败会 panic；若发生在 panic hook 内则二次 panic 直接 abort。
+#[macro_export]
 macro_rules! elog {
     ($($arg:tt)*) => {{
         use std::io::Write;
@@ -263,10 +264,11 @@ pub fn run() {
             let quit_item = MenuItem::with_id(app, "quit", "退出", true, Some("CmdOrCtrl+Q"))?;
             let menu = Menu::with_items(app, &[&show_item, &separator, &quit_item])?;
 
-            let _tray = TrayIconBuilder::new()
-                .icon(app.default_window_icon().unwrap().clone())
-                .tooltip("Astra")
-                .menu(&menu)
+            let mut tray_builder = TrayIconBuilder::new().tooltip("Astra").menu(&menu);
+            if let Some(icon) = app.default_window_icon() {
+                tray_builder = tray_builder.icon(icon.clone());
+            }
+            let _tray = tray_builder
                 .on_menu_event(|app, event| match event.id.as_ref() {
                     "show" => {
                         if let Some(window) = app.get_webview_window("main") {
@@ -321,7 +323,7 @@ pub fn run() {
                         );
                     }
                 }
-                tauri::WindowEvent::Destroyed { .. } => {
+                tauri::WindowEvent::Destroyed => {
                     app_log!(info, "window", "destroyed: label={}", window.label());
                 }
                 _ => {}

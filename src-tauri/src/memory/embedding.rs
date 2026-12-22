@@ -1,4 +1,3 @@
-use reqwest::Client;
 use serde::{Deserialize, Serialize};
 use tauri::AppHandle;
 
@@ -67,8 +66,8 @@ pub async fn embed_text(
         "input": texts,
     });
 
-    // 发送请求
-    let client = Client::new();
+    // 发送请求（复用连接池、带超时且本机端点绕过系统代理）
+    let client = crate::net_util::client_for(&url);
     let mut request = client.post(&url).header("Content-Type", "application/json");
 
     if !api_key.is_empty() {

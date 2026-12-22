@@ -8,12 +8,14 @@
 //! - `frontend_log` 命令：前端错误上报通道（全局 error / 页面 catch）
 
 use std::fs::OpenOptions;
-use std::io::Write;
-use std::path::PathBuf;
+use std::io::{Read, Seek, SeekFrom, Write};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 
 static LOG_PATH: Mutex<Option<PathBuf>> = Mutex::new(None);
+static LOG_WRITE_LOCK: Mutex<()> = Mutex::new(());
 const MAX_LOG_SIZE: u64 = 5 * 1024 * 1024;
+const TAIL_READ_MAX_BYTES: u64 = 1024 * 1024;
 
 /// setup 阶段初始化日志文件路径；超限时轮转旧文件。
 pub(crate) fn init(dir: &std::path::Path) {
@@ -35,7 +37,7 @@ fn timestamp() -> String {
         .to_string()
 }
 
-/// 追加一条 JSONL 日志。任何失败静默丢弃。
+/// 追加一条 JSONL 日志，运行期超限时自动轮转为 `astra.log.old`。任何失败静默丢弃。
 pub(crate) fn log(level: &str, feature: &str, message: &str) {
     let path = match LOG_PATH.lock().ok().and_then(|g| g.clone()) {
         Some(p) => p,
@@ -47,9 +49,57 @@ pub(crate) fn log(level: &str, feature: &str, message: &str) {
     let line = format!(
         "{{\"ts\":\"{ts}\",\"level\":\"{level}\",\"feature\":\"{feature}\",\"msg\":\"{esc}\"}}\n"
     );
+    let _guard = LOG_WRITE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    if let Ok(meta) = std::fs::metadata(&path) {
+        if meta.len() > MAX_LOG_SIZE {
+            let _ = std::fs::rename(&path, path.with_file_name("astra.log.old"));
+        }
+    }
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(&path) {
         let _ = f.write_all(line.as_bytes());
     }
+}
+
+/// 从文件尾部读取最多 `max_bytes` 字节，再提取最后 `limit` 行（旧→新）。
+/// 避免大日志文件被 `read_to_string` 整文件读入内存；从中间 seek 时会丢弃首条截断行。
+pub(crate) fn read_tail_lines(
+    path: &Path,
+    limit: usize,
+    max_bytes: u64,
+) -> std::io::Result<Vec<String>> {
+    let mut file = match std::fs::File::open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(e) => return Err(e),
+    };
+    let len = file.metadata()?.len();
+    if len == 0 || limit == 0 {
+        return Ok(Vec::new());
+    }
+    let start = len.saturating_sub(max_bytes);
+    if start > 0 {
+        file.seek(SeekFrom::Start(start))?;
+    }
+    let mut buf = Vec::with_capacity((len - start) as usize);
+    file.read_to_end(&mut buf)?;
+    let text = String::from_utf8_lossy(&buf);
+    let body = if start > 0 {
+        match text.find('\n') {
+            Some(pos) => &text[pos + 1..],
+            None => "",
+        }
+    } else {
+        text.as_ref()
+    };
+    let mut lines: Vec<String> = body
+        .lines()
+        .rev()
+        .filter(|l| !l.is_empty())
+        .take(limit)
+        .map(str::to_string)
+        .collect();
+    lines.reverse();
+    Ok(lines)
 }
 
 fn json_escape(s: &str) -> String {
@@ -91,15 +141,8 @@ pub(crate) fn read_recent_logs(
 ) -> Result<Vec<String>, String> {
     let dir = crate::app::accounts::data_dir(&app)?;
     let path = dir.join("astra.log");
-    let text = match std::fs::read_to_string(&path) {
-        Ok(text) => text,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
-        Err(e) => return Err(format!("读取日志失败: {e}")),
-    };
     let limit = limit.unwrap_or(200).clamp(1, 2000);
-    let mut lines: Vec<String> = text.lines().rev().take(limit).map(str::to_string).collect();
-    lines.reverse();
-    Ok(lines)
+    read_tail_lines(&path, limit, TAIL_READ_MAX_BYTES).map_err(|e| format!("读取日志失败: {e}"))
 }
 
 #[cfg(test)]

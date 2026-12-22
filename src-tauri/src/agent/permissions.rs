@@ -167,11 +167,14 @@ pub(crate) fn resolve_arg_path(
     raw: &str,
     project_root: Option<&std::path::Path>,
 ) -> Option<std::path::PathBuf> {
-    let expanded = if raw == "~" || raw.starts_with("~/") {
-        let home = std::env::var_os("HOME")?;
-        let rest = raw.strip_prefix("~").unwrap_or("");
-        let rest = rest.strip_prefix('/').unwrap_or("");
-        std::path::PathBuf::from(home).join(rest)
+    let expanded = if raw == "~" || raw.starts_with("~/") || raw.starts_with("~\\") {
+        let home = dirs::home_dir()?;
+        let rest = raw.strip_prefix('~').unwrap_or("");
+        let rest = rest
+            .strip_prefix('/')
+            .or_else(|| rest.strip_prefix('\\'))
+            .unwrap_or("");
+        home.join(rest)
     } else {
         std::path::PathBuf::from(raw)
     };

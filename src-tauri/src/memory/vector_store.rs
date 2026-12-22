@@ -1,4 +1,4 @@
-use rusqlite::{params, Connection};
+use rusqlite::{params, types::ValueRef, Connection};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -49,9 +49,12 @@ pub fn open_db_at(db_path: &std::path::Path) -> Result<Connection, String> {
     }
     let conn = Connection::open(db_path).map_err(|e| format!("打开向量数据库失败: {}", e))?;
 
-    // 初始化表结构
+    // 初始化表结构与并发参数
     conn.execute_batch(
         "
+        PRAGMA journal_mode = WAL;
+        PRAGMA busy_timeout = 5000;
+
         CREATE TABLE IF NOT EXISTS project_chunks (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             project_path TEXT NOT NULL,
@@ -87,6 +90,36 @@ pub fn open_db(app: &AppHandle) -> Result<Connection, String> {
     open_db_at(&db_path)
 }
 
+// ===== 向量编解码（小端 f32 BLOB，兼容旧版 JSON TEXT）=====
+
+fn encode_embedding(embedding: &[f32]) -> Vec<u8> {
+    let mut buf = Vec::with_capacity(embedding.len() * 4);
+    for &v in embedding {
+        buf.extend_from_slice(&v.to_le_bytes());
+    }
+    buf
+}
+
+fn decode_embedding(val: ValueRef<'_>) -> Option<Vec<f32>> {
+    match val {
+        ValueRef::Blob(bytes) => {
+            if bytes.len() % 4 != 0 {
+                return None;
+            }
+            let mut out = Vec::with_capacity(bytes.len() / 4);
+            for chunk in bytes.as_chunks::<4>().0 {
+                out.push(f32::from_le_bytes([chunk[0], chunk[1], chunk[2], chunk[3]]));
+            }
+            Some(out)
+        }
+        ValueRef::Text(text) => {
+            let s = std::str::from_utf8(text).ok()?;
+            serde_json::from_str::<Vec<f32>>(s).ok()
+        }
+        _ => None,
+    }
+}
+
 // ===== 写入 =====
 
 /// 存储一批代码分块及其向量（核心逻辑，接受连接）
@@ -114,10 +147,9 @@ pub fn store_chunks_conn(
     )
     .map_err(|e| format!("删除旧分块失败: {}", e))?;
 
-    // 插入新分块
+    // 插入新分块（使用小端 f32 BLOB 降低空间和反序列化开销）
     for (chunk_index, content, embedding) in chunks {
-        let embedding_json =
-            serde_json::to_string(embedding).map_err(|e| format!("序列化向量失败: {}", e))?;
+        let embedding_blob = encode_embedding(embedding);
 
         tx.execute(
             "INSERT INTO project_chunks
@@ -128,7 +160,7 @@ pub fn store_chunks_conn(
                 file_path,
                 *chunk_index,
                 content,
-                embedding_json,
+                embedding_blob,
                 now
             ],
         )
@@ -160,78 +192,111 @@ pub fn store_chunks(
     store_chunks_conn(&conn, &project_path, &file_path, &chunks)
 }
 
-/// 删除整个项目的索引（重新索引时使用）
-#[tauri::command]
-pub fn delete_project_index(app: AppHandle, project_path: String) -> Result<usize, String> {
-    let conn = open_db(&app)?;
-    let count = conn
+/// 删除整个项目的索引（同时清理分块和已索引文件哈希记录，确保重新索引不会跳过未改文件）
+pub fn delete_project_index_conn(conn: &Connection, project_path: &str) -> Result<usize, String> {
+    let tx = conn
+        .unchecked_transaction()
+        .map_err(|e| format!("开启事务失败: {}", e))?;
+    let count = tx
         .execute(
             "DELETE FROM project_chunks WHERE project_path = ?1",
             params![project_path],
         )
         .map_err(|e| format!("删除项目索引失败: {}", e))?;
+    tx.execute(
+        "DELETE FROM indexed_files WHERE project_path = ?1",
+        params![project_path],
+    )
+    .map_err(|e| format!("清理已索引文件记录失败: {}", e))?;
+    tx.commit().map_err(|e| format!("提交事务失败: {}", e))?;
     Ok(count)
+}
+
+/// 删除整个项目的索引（重新索引时使用）
+#[tauri::command]
+pub fn delete_project_index(app: AppHandle, project_path: String) -> Result<usize, String> {
+    let conn = open_db(&app)?;
+    delete_project_index_conn(&conn, &project_path)
 }
 
 // ===== 检索 =====
 
 /// 相似度检索（核心逻辑，接受连接）
 ///
-/// 在指定项目的向量索引中，查找与查询向量最相似的 Top-K 分块。
+/// 两阶段检索：先只扫描 id 与向量算 Top-K，再按 id 回查正文，避免把全项目代码正文一次加载到内存。
 pub fn search_similar_conn(
     conn: &Connection,
     project_path: &str,
     query_embedding: &[f32],
     top_k: usize,
 ) -> Result<Vec<SearchResult>, String> {
-    let top_k = top_k.max(1).min(50);
+    let top_k = top_k.clamp(1, 50);
 
     let mut stmt = conn
         .prepare(
-            "SELECT project_path, file_path, chunk_index, content, embedding
+            "SELECT id, embedding
              FROM project_chunks
              WHERE project_path = ?1",
         )
         .map_err(|e| format!("查询失败: {}", e))?;
 
-    let rows = stmt
-        .query_map(params![project_path], |row| {
+    let mut scored: Vec<(f32, i64)> = Vec::new();
+    let mut rows = stmt
+        .query(params![project_path])
+        .map_err(|e| format!("读取检索结果失败: {}", e))?;
+
+    while let Some(row) = rows
+        .next()
+        .map_err(|e| format!("遍历检索结果失败: {}", e))?
+    {
+        let id: i64 = match row.get(0) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        let emb_val = match row.get_ref(1) {
+            Ok(v) => v,
+            Err(_) => continue,
+        };
+        if let Some(embedding) = decode_embedding(emb_val) {
+            let score = cosine_similarity(query_embedding, &embedding);
+            scored.push((score, id));
+        }
+    }
+    drop(rows);
+    drop(stmt);
+
+    // 按相似度降序并截断到 Top-K
+    scored.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
+    scored.truncate(top_k);
+
+    // 第二阶段：只回查 Top-K 分块的正文
+    let mut detail_stmt = conn
+        .prepare(
+            "SELECT project_path, file_path, chunk_index, content
+             FROM project_chunks
+             WHERE id = ?1",
+        )
+        .map_err(|e| format!("准备回查语句失败: {}", e))?;
+
+    let mut results = Vec::with_capacity(scored.len());
+    for (score, id) in scored {
+        if let Ok((project, file, idx, content)) = detail_stmt.query_row(params![id], |row| {
             Ok((
                 row.get::<_, String>(0)?,
                 row.get::<_, String>(1)?,
                 row.get::<_, i64>(2)?,
                 row.get::<_, String>(3)?,
-                row.get::<_, String>(4)?,
             ))
-        })
-        .map_err(|e| format!("读取检索结果失败: {}", e))?;
-
-    // 计算每个分块的相似度
-    let mut results: Vec<(f32, String, String, i64, String)> = Vec::new();
-    for row in rows {
-        if let Ok((project, file, idx, content, emb_json)) = row {
-            if let Ok(embedding) = serde_json::from_str::<Vec<f32>>(&emb_json) {
-                let score = cosine_similarity(query_embedding, &embedding);
-                results.push((score, project, file, idx, content));
-            }
+        }) {
+            results.push(SearchResult {
+                project_path: project,
+                file_path: file,
+                chunk_index: idx as usize,
+                content,
+                score,
+            });
         }
     }
-
-    // 按相似度降序
-    results.sort_by(|a, b| b.0.partial_cmp(&a.0).unwrap_or(std::cmp::Ordering::Equal));
-
-    // 取 Top-K
-    let results: Vec<SearchResult> = results
-        .into_iter()
-        .take(top_k)
-        .map(|(score, project, file, idx, content)| SearchResult {
-            project_path: project,
-            file_path: file,
-            chunk_index: idx as usize,
-            content,
-            score,
-        })
-        .collect();
 
     Ok(results)
 }
@@ -293,14 +358,12 @@ pub fn get_index_stats(app: AppHandle) -> Result<IndexStats, String> {
         })
         .map_err(|e| format!("读取统计失败: {}", e))?;
 
-    for row in rows {
-        if let Ok((project_path, chunks, files)) = row {
-            projects.push(ProjectStats {
-                project_path,
-                chunks: chunks as usize,
-                files: files as usize,
-            });
-        }
+    for (project_path, chunks, files) in rows.flatten() {
+        projects.push(ProjectStats {
+            project_path,
+            chunks: chunks as usize,
+            files: files as usize,
+        });
     }
 
     Ok(IndexStats {
@@ -486,5 +549,49 @@ mod tests {
         // 相似度最高的应该是 chunk 5、6、7 附近（降序）
         assert!(results[0].score >= results[1].score);
         assert!(results[1].score >= results[2].score);
+    }
+
+    #[test]
+    fn test_delete_project_index_clears_indexed_files() {
+        let conn = temp_db();
+        store_chunks_conn(
+            &conn,
+            "/proj",
+            "main.rs",
+            &[(0, "fn main() {}".to_string(), vec![1.0, 0.0])],
+        )
+        .unwrap();
+        conn.execute(
+            "INSERT INTO indexed_files (project_path, file_path, file_hash, updated_at) VALUES (?1, ?2, ?3, ?4)",
+            params!["/proj", "main.rs", "abc123", 1i64],
+        )
+        .unwrap();
+
+        let deleted = delete_project_index_conn(&conn, "/proj").unwrap();
+        assert_eq!(deleted, 1);
+
+        let remaining_files: i64 = conn
+            .query_row(
+                "SELECT COUNT(*) FROM indexed_files WHERE project_path = ?1",
+                params!["/proj"],
+                |r| r.get(0),
+            )
+            .unwrap();
+        assert_eq!(remaining_files, 0);
+    }
+
+    #[test]
+    fn test_search_reads_legacy_json_embeddings() {
+        let conn = temp_db();
+        conn.execute(
+            "INSERT INTO project_chunks (project_path, file_path, chunk_index, content, embedding, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params!["/proj", "legacy.rs", 0i64, "legacy chunk", "[1.0, 0.0]", 1i64],
+        )
+        .unwrap();
+
+        let results = search_similar_conn(&conn, "/proj", &[1.0, 0.0], 5).unwrap();
+        assert_eq!(results.len(), 1);
+        assert_eq!(results[0].file_path, "legacy.rs");
+        assert!((results[0].score - 1.0).abs() < 1e-6);
     }
 }

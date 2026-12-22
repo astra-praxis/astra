@@ -115,12 +115,26 @@ pub fn backoff_secs(fails: u32) -> u64 {
     exp.min(300)
 }
 
+/// 常量时间字符串比较（避免认证令牌 / 哈希校验泄露时序信息）
+pub fn constant_time_eq(a: &str, b: &str) -> bool {
+    let ab = a.as_bytes();
+    let bb = b.as_bytes();
+    if ab.len() != bb.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (&x, &y) in ab.iter().zip(bb.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
 /// 校验 secret 在 key 列表中的合法性：找到对应 hash 且未撤销未过期。
 /// 返回命中 key 的克隆（供调用方更新 last_used / 取 scope）
 pub fn validate_in_list(keys: &[BridgeKey], secret: &str, now_ms: u64) -> Option<BridgeKey> {
     let hash = hash_secret(secret);
     keys.iter()
-        .find(|k| k.key_hash == hash && k.usable(now_ms))
+        .find(|k| constant_time_eq(&k.key_hash, &hash) && k.usable(now_ms))
         .cloned()
 }
 

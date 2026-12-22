@@ -130,10 +130,10 @@ fn is_indexable_file(path: &Path) -> bool {
     if !CODE_EXTENSIONS.contains(&ext.as_str()) {
         return false;
     }
-    let size_ok = fs::metadata(path)
+
+    fs::metadata(path)
         .map(|m| m.len() <= MAX_FILE_SIZE)
-        .unwrap_or(false);
-    size_ok
+        .unwrap_or(false)
 }
 
 // ===== 分块 =====
@@ -164,13 +164,16 @@ fn chunk_content(content: &str, chunk_size: usize, overlap: usize) -> Vec<String
     chunks
 }
 
-/// 计算文件内容哈希（用于变更检测，无需密码学强度）
+/// 计算文件内容哈希（SHA-256 截断前 16 位 hex，跨 Rust 版本稳定）
 fn hash_content(content: &str) -> String {
-    use std::collections::hash_map::DefaultHasher;
-    use std::hash::{Hash, Hasher};
-    let mut hasher = DefaultHasher::new();
-    content.hash(&mut hasher);
-    format!("{:016x}", hasher.finish())
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(content.as_bytes());
+    let mut out = String::with_capacity(16);
+    for b in &digest[..8] {
+        use std::fmt::Write;
+        let _ = write!(&mut out, "{b:02x}");
+    }
+    out
 }
 
 // ===== Tauri 命令 =====
@@ -210,9 +213,8 @@ pub async fn index_project(
         },
     )
     .await
-    .map(|summary| {
+    .inspect(|summary| {
         let _ = app.emit("index-done", summary.clone());
-        summary
     })
 }
 
@@ -270,15 +272,15 @@ where
     let mut files_indexed = 0;
     let mut files_skipped = 0;
     let mut chunks_indexed = 0;
-    let mut done = 0;
     let mut cancelled = false;
 
-    for file in &files {
+    for (processed, file) in files.iter().enumerate() {
         if cancel_flag.load(Ordering::SeqCst) {
             cancelled = true;
             break;
         }
-        done += 1;
+        // done counts the file currently being processed (1-based)
+        let done = processed + 1;
 
         let rel_path = file
             .strip_prefix(project)

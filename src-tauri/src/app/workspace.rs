@@ -112,11 +112,10 @@ pub(crate) async fn scan_workspace(path: String) -> Result<Vec<ProjectCard>, Str
                 continue;
             }
 
-            // 检查 README.md
+            // 检查 README.md（只读扫描绝不静默写盘；无 README 时直接使用文件夹名）
             let readme_path = entry_path.join("README.md");
             let has_readme = readme_path.exists();
 
-            // 无 README 的项目会自动补建 README.md（首次扫描会写文件）
             let project_name = if has_readme {
                 match fs::read_to_string(&readme_path) {
                     Ok(content) => content
@@ -130,11 +129,6 @@ pub(crate) async fn scan_workspace(path: String) -> Result<Vec<ProjectCard>, Str
                     Err(_) => folder_name.clone(),
                 }
             } else {
-                let readme_content =
-                    format!("# {}\n\nThis is the {} project.", folder_name, folder_name);
-                if let Err(e) = fs::write(&readme_path, &readme_content) {
-                    eprintln!("创建 README.md 失败: {}", e);
-                }
                 folder_name.clone()
             };
 
@@ -146,7 +140,7 @@ pub(crate) async fn scan_workspace(path: String) -> Result<Vec<ProjectCard>, Str
             });
         }
 
-        projects.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+        projects.sort_by_key(|a| a.name.to_lowercase());
         app_log!(
             info,
             "workspace",
@@ -220,26 +214,49 @@ pub(crate) async fn agent_read_project_file(
         if !target_canon.is_file() {
             return Err(format!("不是文件: {}", path));
         }
+        use std::io::Read;
         const MAX_READ: usize = 256 * 1024;
-        let bytes = std::fs::read(&target_canon).map_err(|e| format!("读取失败: {e}"))?;
+        let total_size = std::fs::metadata(&target_canon)
+            .map(|m| m.len())
+            .map_err(|e| format!("读取文件信息失败: {e}"))?;
+        let file = std::fs::File::open(&target_canon).map_err(|e| format!("读取失败: {e}"))?;
+        // 限长读取（MAX_READ + 1 字节即可判断是否截断），防止超大文件直接读进内存导致 OOM
+        let mut bytes = Vec::with_capacity((total_size as usize).min(MAX_READ + 1));
+        file.take((MAX_READ + 1) as u64)
+            .read_to_end(&mut bytes)
+            .map_err(|e| format!("读取失败: {e}"))?;
+        let truncated = bytes.len() > MAX_READ;
+        if truncated {
+            bytes.truncate(MAX_READ);
+        }
         // 剥 UTF-8 BOM 再转文本
         let body = bytes
             .strip_prefix([0xEF, 0xBB, 0xBF].as_slice())
             .unwrap_or(&bytes);
-        match String::from_utf8(body.to_vec()) {
-            Ok(text) => {
-                if bytes.len() > MAX_READ {
-                    let cut = String::from_utf8_lossy(&body[..body.len().min(MAX_READ)]);
-                    Ok(format!(
-                        "{}\n\n…（已截断，全文 {} KB，用 Agent 的 read_file 查看完整内容）",
-                        cut,
-                        bytes.len() / 1024
-                    ))
-                } else {
-                    Ok(text)
+        // 含 NUL 字节大概率为二进制文件，直接拒绝
+        if body.contains(&0) {
+            return Err(format!("二进制/非 UTF-8 文件，手机端不支持预览: {}", path));
+        }
+        if truncated {
+            // 截断点可能落在多字节 UTF-8 字符中间：按有效前缀切齐，避免误判为二进制
+            let valid_len = match std::str::from_utf8(body) {
+                Ok(_) => body.len(),
+                Err(e) if e.error_len().is_none() => e.valid_up_to(),
+                Err(_) => {
+                    return Err(format!("二进制/非 UTF-8 文件，手机端不支持预览: {}", path));
                 }
-            }
-            Err(_) => Err(format!("二进制/非 UTF-8 文件，手机端不支持预览: {}", path)),
+            };
+            let cut = &body[..valid_len];
+            let text = std::str::from_utf8(cut)
+                .map_err(|_| format!("二进制/非 UTF-8 文件，手机端不支持预览: {}", path))?;
+            Ok(format!(
+                "{}\n\n…（已截断，全文 {} KB，用 Agent 的 read_file 查看完整内容）",
+                text,
+                total_size / 1024
+            ))
+        } else {
+            String::from_utf8(body.to_vec())
+                .map_err(|_| format!("二进制/非 UTF-8 文件，手机端不支持预览: {}", path))
         }
     })
     .await
@@ -344,7 +361,7 @@ pub(crate) fn scan_sub_projects(project_dir: &Path) -> Vec<SubProject> {
         });
     }
 
-    subs.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    subs.sort_by_key(|a| a.name.to_lowercase());
     subs
 }
 

@@ -54,12 +54,3 @@ pub(crate) fn astra_config_path() -> Result<PathBuf, String> {
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建 astra home 失败: {e}"))?;
     Ok(dir.join("config.toml"))
 }
-
-/// 把字符串数组序列化为 TOML 数组字面量（extensions.rs 写段共用）
-pub(crate) fn toml_array(values: &[String]) -> String {
-    values
-        .iter()
-        .map(|v| format!("\"{}\"", v.replace('\\', "\\\\").replace('"', "\\\"")))
-        .collect::<Vec<_>>()
-        .join(", ")
-}

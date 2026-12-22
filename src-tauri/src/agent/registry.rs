@@ -62,6 +62,7 @@ pub(crate) fn host_tool_policy() -> ToolPolicy {
     policy
 }
 
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn build_registry(
     session_id: &str,
     project_root: Option<&PathBuf>,
@@ -131,60 +132,38 @@ pub(crate) fn build_registry(
         Some(engine) => crate::memory::tool::register(reg, engine),
         None => reg,
     };
-    match project_root {
-        Some(root) => {
-            // fs 工具共享同一 FileStateCache（read 基线对 edit/write 生效，
-            // 官方 register_with_cache 的设计意图）并挂接变更追踪；降级时
-            // 保持旧路径：各自 register（内部各建缓存）。
-            let reg = if let Some((cache, _tracker)) = &fs_tracking {
-                let texts: agent_core::SharedTextPack = Arc::new(agent_core::TextPack::default());
-                let reg = agent_core::fs_basic::register_with_cache(
-                    reg,
-                    root,
-                    cache.clone(),
-                    texts.clone(),
-                );
-                agent_core::fs_tools::register_with_cache(reg, root, cache.clone(), texts)
-            } else {
-                let reg = agent_core::fs_basic::register(reg, root);
-                agent_core::fs_tools::register(reg, root)
-            };
-            let reg = agent_core::doc_tools::register(reg, root);
-            let reg = agent_core::shell_tool::register(reg, root);
-            // Background task management (dev servers / watchers): manager is
-            // host-owned and shared across sessions, so tasks outlive a chat.
-            // Spawned processes are adopted into the unified task runtime
-            // (TASK_SPEC §六: same TaskManager as task_status/task_result).
-            let reg = agent_core::shell_background::register(reg, root, processes, Some(tasks));
-            // fs_tools（Zed 移植）：搜索/编辑/移动类（已在上方按共享缓存注册）
-            reg
-        }
+    // 纯聊天（无项目根）时仍授予文件与 Shell 工具，以用户主目录为根；
+    // 权限策略与工具装配流程与项目模式完全一致。
+    let fallback_home;
+    let effective_root: &PathBuf = match project_root {
+        Some(root) => root,
         None => {
-            // Pure chat (no project): still grant file/shell tools, rooted at
-            // the user's home directory, so the assistant can read/write/run
-            // things outside any project. Permission dispositions are identical
-            // to project mode (reads Allow, writes/shell Confirm); paths are
-            // validated against home instead of a project root.
-            let home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
-            let reg = if let Some((cache, _tracker)) = &fs_tracking {
-                let texts: agent_core::SharedTextPack = Arc::new(agent_core::TextPack::default());
-                let reg = agent_core::fs_basic::register_with_cache(
-                    reg,
-                    &home,
-                    cache.clone(),
-                    texts.clone(),
-                );
-                agent_core::fs_tools::register_with_cache(reg, &home, cache.clone(), texts)
-            } else {
-                let reg = agent_core::fs_basic::register(reg, &home);
-                agent_core::fs_tools::register(reg, &home)
-            };
-            let reg = agent_core::doc_tools::register(reg, &home);
-            let reg = agent_core::shell_tool::register(reg, &home);
-            let reg = agent_core::shell_background::register(reg, &home, processes, Some(tasks));
-            reg
+            fallback_home = dirs::home_dir().unwrap_or_else(|| PathBuf::from("."));
+            &fallback_home
         }
-    }
+    };
+    // fs 工具共享同一 FileStateCache（read 基线对 edit/write 生效）并挂接变更追踪；
+    // 降级时保持旧路径：各自 register（内部各建缓存）。
+    let reg = if let Some((cache, _tracker)) = &fs_tracking {
+        let texts: agent_core::SharedTextPack = Arc::new(agent_core::TextPack::default());
+        let reg = agent_core::fs_basic::register_with_cache(
+            reg,
+            effective_root,
+            cache.clone(),
+            texts.clone(),
+        );
+        agent_core::fs_tools::register_with_cache(reg, effective_root, cache.clone(), texts)
+    } else {
+        let reg = agent_core::fs_basic::register(reg, effective_root);
+        agent_core::fs_tools::register(reg, effective_root)
+    };
+    let reg = agent_core::doc_tools::register(reg, effective_root);
+    let reg = agent_core::shell_tool::register(reg, effective_root);
+    // Background task management (dev servers / watchers): manager is
+    // host-owned and shared across sessions, so tasks outlive a chat.
+    // Spawned processes are adopted into the unified task runtime
+    // (TASK_SPEC §六: same TaskManager as task_status/task_result).
+    agent_core::shell_background::register(reg, effective_root, processes, Some(tasks))
 }
 
 /// MCP 扩展装配（MCP_SPEC §14 宿主清单）：读账户感知的

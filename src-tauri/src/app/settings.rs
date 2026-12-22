@@ -99,34 +99,38 @@ pub(crate) fn effective_language(app: &tauri::AppHandle) -> &'static str {
 }
 
 /// 系统语言（只区分中 / 英）：环境变量 → macOS 本地化偏好 → 兜底中文。
+/// 启动后进程级缓存，避免每次读写设置都重复 spawn `defaults` 子进程。
 fn system_language() -> &'static str {
-    for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(raw) = std::env::var(key) {
-            let v = raw.to_ascii_lowercase();
-            if v.starts_with("zh") {
-                return "zh";
-            }
-            if v.starts_with("en") {
-                return "en";
-            }
-        }
-    }
-    // GUI 应用从 Finder 启动时通常没有 LANG，读系统偏好更可靠
-    if cfg!(target_os = "macos") {
-        if let Ok(out) = std::process::Command::new("defaults")
-            .args(["read", "-g", "AppleLocale"])
-            .output()
-        {
-            let v = String::from_utf8_lossy(&out.stdout).to_ascii_lowercase();
-            if v.contains("zh") {
-                return "zh";
-            }
-            if v.contains("en") {
-                return "en";
+    static CACHED: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    CACHED.get_or_init(|| {
+        for key in ["LC_ALL", "LC_MESSAGES", "LANG"] {
+            if let Ok(raw) = std::env::var(key) {
+                let v = raw.to_ascii_lowercase();
+                if v.starts_with("zh") {
+                    return "zh";
+                }
+                if v.starts_with("en") {
+                    return "en";
+                }
             }
         }
-    }
-    "zh"
+        // GUI 应用从 Finder 启动时通常没有 LANG，读系统偏好更可靠
+        if cfg!(target_os = "macos") {
+            if let Ok(out) = std::process::Command::new("defaults")
+                .args(["read", "-g", "AppleLocale"])
+                .output()
+            {
+                let v = String::from_utf8_lossy(&out.stdout).to_ascii_lowercase();
+                if v.contains("zh") {
+                    return "zh";
+                }
+                if v.contains("en") {
+                    return "en";
+                }
+            }
+        }
+        "zh"
+    })
 }
 
 /// 运行时文案包（agent-core / astra-local）：工具错误、权限拒绝、总结 prompt 等。
@@ -227,30 +231,53 @@ pub(crate) fn workspace_roots(app: &tauri::AppHandle) -> Vec<std::path::PathBuf>
 }
 // ===== 命令：保存设置 =====
 
+/// 仅持久化纯 UI 状态字段到 `ui-state.json`，采用临时文件 + rename 原子替换。
+fn write_ui_state(app: &tauri::AppHandle, settings: &AppSettings) -> Result<(), String> {
+    let path = get_settings_path(app)?;
+    let ui = serde_json::json!({
+        "editor": &settings.editor,
+        "workspaces": &settings.workspaces,
+        "active_workspace": &settings.active_workspace,
+        "language": &settings.language,
+    });
+    let json = serde_json::to_string_pretty(&ui).map_err(|e| format!("序列化设置失败: {}", e))?;
+    let tmp_name = format!(
+        "ui-state.{}.{}.tmp",
+        std::process::id(),
+        uuid::Uuid::new_v4().simple()
+    );
+    let tmp_path = path.with_file_name(tmp_name);
+    if let Err(e) = fs::write(&tmp_path, json) {
+        app_log!(
+            error,
+            "settings",
+            "write_ui_state: write tmp failed {}: {}",
+            tmp_path.display(),
+            e
+        );
+        return Err(format!("写入设置文件失败: {}", e));
+    }
+    if let Err(e) = fs::rename(&tmp_path, &path) {
+        let _ = fs::remove_file(&tmp_path);
+        app_log!(
+            error,
+            "settings",
+            "write_ui_state: rename failed {}: {}",
+            path.display(),
+            e
+        );
+        return Err(format!("保存设置文件失败: {}", e));
+    }
+    Ok(())
+}
+
 #[tauri::command]
 pub(crate) fn save_settings(app: tauri::AppHandle, settings: AppSettings) -> Result<(), String> {
     // 语言可能变了：同步宿主侧文案语言（命令错误串等）
     crate::app::i18n::set_language(resolve_language(settings.language.as_deref()));
 
     // 1) 纯 UI 状态 → ui-state.json（只写 UI 字段，不把工具配置落进来）
-    let path = get_settings_path(&app)?;
-    let ui = serde_json::json!({
-        "editor": settings.editor,
-        "workspaces": settings.workspaces,
-        "active_workspace": settings.active_workspace,
-        "language": settings.language,
-    });
-    let json = serde_json::to_string_pretty(&ui).map_err(|e| format!("序列化设置失败: {}", e))?;
-    fs::write(&path, json).map_err(|e| {
-        app_log!(
-            error,
-            "settings",
-            "save_settings: write failed {}: {}",
-            path.display(),
-            e
-        );
-        format!("写入设置文件失败: {}", e)
-    })?;
+    write_ui_state(&app, &settings)?;
 
     // 2) 搜索与记忆 → config.toml（单一事实源）
     save_tool_config(&settings)?;
@@ -350,9 +377,7 @@ pub(crate) fn add_workspace(
     if settings.active_workspace.is_none() {
         settings.active_workspace = Some(path.clone());
     }
-    let save_path = get_settings_path(&app)?;
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
-    fs::write(&save_path, json).map_err(|e| e.to_string())?;
+    write_ui_state(&app, &settings)?;
     app_log!(info, "settings", "add_workspace ok: {} ({})", name, path);
     Ok(settings)
 }
@@ -364,9 +389,7 @@ pub(crate) fn remove_workspace(app: tauri::AppHandle, path: String) -> Result<Ap
     if settings.active_workspace.as_ref() == Some(&path) {
         settings.active_workspace = settings.workspaces.first().map(|w| w.path.clone());
     }
-    let save_path = get_settings_path(&app)?;
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
-    fs::write(&save_path, json).map_err(|e| e.to_string())?;
+    write_ui_state(&app, &settings)?;
     app_log!(info, "settings", "remove_workspace ok: {}", path);
     Ok(settings)
 }
@@ -387,9 +410,7 @@ pub(crate) fn set_active_workspace(
         return Err("工作空间不存在".to_string());
     }
     settings.active_workspace = Some(path.clone());
-    let save_path = get_settings_path(&app)?;
-    let json = serde_json::to_string_pretty(&settings).map_err(|e| e.to_string())?;
-    fs::write(&save_path, json).map_err(|e| e.to_string())?;
+    write_ui_state(&app, &settings)?;
     app_log!(info, "settings", "set_active_workspace ok: {}", path);
     Ok(settings)
 }

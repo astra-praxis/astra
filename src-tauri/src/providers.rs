@@ -244,6 +244,7 @@ pub fn list_providers(_app: AppHandle) -> Result<Vec<ProviderConfig>, String> {
 }
 
 #[tauri::command]
+#[allow(clippy::too_many_arguments)]
 pub fn save_provider(
     app: AppHandle,
     id: Option<String>,
@@ -446,7 +447,7 @@ pub async fn fetch_provider_models(
     kind: Option<ProviderKind>,
 ) -> Result<Vec<ModelInfo>, String> {
     // 日志只记 base_url 与 kind，严禁包含 api_key
-    let kind_val = kind.clone().unwrap_or_default();
+    let kind_val = kind.unwrap_or_default();
     app_log!(
         info,
         "providers",
@@ -545,9 +546,7 @@ async fn try_get_models_list(
         format!("{base}/models")
     };
 
-    let client = crate::net_util::client_builder_for(&url)
-        .build()
-        .map_err(|e| format!("/models 客户端创建失败: {}", e))?;
+    let client = crate::net_util::client_for(&url);
     let mut request = client.get(&url);
     match kind {
         // 同时发两种认证头：官方 Anthropic 认 x-api-key（忽略 Authorization），
@@ -590,9 +589,7 @@ async fn try_probe_models_via_chat(
         format!("{}/chat/completions", base_url)
     };
 
-    let client = crate::net_util::client_builder_for(&url)
-        .build()
-        .map_err(|e| format!("chat/completions 客户端创建失败: {}", e))?;
+    let client = crate::net_util::client_for(&url);
     // 故意使用非法模型名，期望网关返回包含可用模型列表的错误响应
     let payload = serde_json::json!({
         "model": "__probe_invalid_model__",

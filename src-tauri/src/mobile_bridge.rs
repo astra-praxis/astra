@@ -23,6 +23,7 @@
 //! - 限速：认证失败按 IP 指数退避封禁（持久 key 给了暴力枚举无限时间）
 //! - scope 强制执行：scoped 连接的 hello / HTTP / 事件转发 / WS 命令都在本层
 //!   按绑定会话过滤，不依赖手机端 UI 隐藏
+//!
 //! 手机页面是浏览器打开的静态 HTML（本模块内嵌），无需安装任何 App。
 
 use std::collections::HashMap;
@@ -107,6 +108,8 @@ fn record_live(kind: &str, payload: &Value) {
     } else if kind == "run-settled" {
         if let Some(entry) = map.get_mut(sid) {
             entry.settled = true;
+            // Run 已结算，释放缓存事件避免长驻内存
+            entry.events.clear();
         }
     }
 }
@@ -312,12 +315,22 @@ fn auth_blocked_remaining(ip: IpAddr) -> Option<u64> {
     None
 }
 
+const IP_GUARDS_CAP: usize = 1024;
+
 fn auth_failure(ip: IpAddr) {
     if let Ok(mut map) = ip_guards().lock() {
+        let now = Instant::now();
+        if !map.contains_key(&ip) && map.len() >= IP_GUARDS_CAP {
+            // 先清理已过期的 IP 记录，防止异常流量导致表无限增长
+            map.retain(|_, g| g.blocked_until.is_some_and(|u| u > now));
+            if map.len() >= IP_GUARDS_CAP {
+                map.clear();
+            }
+        }
         let fails = map.entry(ip).or_default();
         fails.fails = fails.fails.saturating_add(1);
         let secs = crate::mobile_keys::backoff_secs(fails.fails);
-        fails.blocked_until = Some(Instant::now() + std::time::Duration::from_secs(secs));
+        fails.blocked_until = Some(now + std::time::Duration::from_secs(secs));
     }
 }
 
@@ -383,7 +396,7 @@ fn resolve_auth_creds(
     }
     // 2. Bearer / query：短期凭证（临时 token）或持久 key secret
     if let Some(cred) = bearer.or(query_token) {
-        if cred == temp_token {
+        if crate::mobile_keys::constant_time_eq(cred, temp_token) {
             auth_success(ip);
             return Ok(AuthCtx::all());
         }
@@ -949,17 +962,15 @@ async fn api_ticket(
 }
 
 /// 会话元数据列表（不带 entries；按更新时间倒序，与桌面 list_agent_sessions 一致）
-fn session_metas(app: &AppHandle) -> Result<Vec<Value>, String> {
-    let path = crate::agent::session_store::ensure_json_file(
-        app,
-        "agent_sessions.json",
-        "创建会话记录文件",
-    )?;
-    let mut sessions: Vec<crate::agent::sessions::AgentSession> =
-        crate::agent::session_store::read_json_vec(&path);
-    sessions.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
-    Ok(sessions
-        .iter()
+async fn session_metas(app: &AppHandle) -> Result<Vec<Value>, String> {
+    let data_dir = crate::app::accounts::data_dir(app)?;
+    let metas = tokio::task::spawn_blocking(move || {
+        crate::agent::session_store::list_session_metas(&data_dir)
+    })
+    .await
+    .map_err(|e| format!("会话存储任务异常: {e}"))??;
+    Ok(metas
+        .into_iter()
         .map(|s| {
             json!({
                 "id": s.id,
@@ -986,7 +997,7 @@ async fn api_sessions(
         Err(resp) => return resp,
     };
     // scoped 只能看到绑定的会话（本层强制，不依赖手机端 UI）
-    let metas = match session_metas(&shared.app) {
+    let metas = match session_metas(&shared.app).await {
         Ok(v) => v,
         Err(e) => return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     };
@@ -1022,17 +1033,27 @@ async fn api_session_detail(
         )
             .into_response();
     }
-    let path = match crate::agent::session_store::ensure_json_file(
-        &shared.app,
-        "agent_sessions.json",
-        "创建会话记录文件",
-    ) {
-        Ok(p) => p,
+    let data_dir = match crate::app::accounts::data_dir(&shared.app) {
+        Ok(d) => d,
         Err(e) => return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
     };
-    let sessions: Vec<crate::agent::sessions::AgentSession> =
-        crate::agent::session_store::read_json_vec(&path);
-    match sessions.into_iter().find(|s| s.id == id) {
+    let sid = id.clone();
+    let session = match tokio::task::spawn_blocking(move || {
+        crate::agent::session_store::get_session(&data_dir, &sid)
+    })
+    .await
+    {
+        Ok(Ok(s)) => s,
+        Ok(Err(e)) => return (axum::http::StatusCode::INTERNAL_SERVER_ERROR, e).into_response(),
+        Err(e) => {
+            return (
+                axum::http::StatusCode::INTERNAL_SERVER_ERROR,
+                format!("会话存储任务异常: {e}"),
+            )
+                .into_response()
+        }
+    };
+    match session {
         Some(s) => axum::Json(json!({
             "id": s.id,
             "title": s.title,
@@ -1181,6 +1202,7 @@ async fn ws_connection(socket: axum::extract::ws::WebSocket, shared: BridgeShare
         })
         .collect::<Vec<_>>();
     let sessions = session_metas(&shared.app)
+        .await
         .unwrap_or_default()
         .into_iter()
         .filter(|m| {

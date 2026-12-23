@@ -124,7 +124,9 @@ dependencies = [
 
 [[package]]
 name = "astra-agent"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1b63a2ead33f32041106684ed397ff653803321c74ba730439fdc7c96c4713b3"
 dependencies = [
  "astra-config",
  "astra-generation",
@@ -135,7 +137,9 @@ dependencies = [
 
 [[package]]
 name = "astra-config"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4b3d7aa53aee3a3b6fc1e46a1ea32ade605437ed54154c0f1b7b8fd06140d375"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -162,14 +166,18 @@ dependencies = [
 
 [[package]]
 name = "astra-error"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ec617ae065d74a386345e9e06f0aa8da32ae9603c57244a4a34a0ae345b2f3e0"
 dependencies = [
  "thiserror 2.0.21",
 ]
 
 [[package]]
 name = "astra-events"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "41e4bd9b9a290de332d33ad266a783a31d92bd8c7c62a69aa5e624a66266424e"
 dependencies = [
  "serde",
  "serde_json",
@@ -177,7 +185,9 @@ dependencies = [
 
 [[package]]
 name = "astra-generation"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0dc501966f91666bd627d08f537d33f46e9800d2b90a0564786f9cc1b9f48f5"
 dependencies = [
  "astra-error",
  "astra-model",
@@ -192,11 +202,15 @@ dependencies = [
 
 [[package]]
 name = "astra-local"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f72c0f284adb97f6ea9e7ea80b59bd640a86e095f6834910a1d2de85cd9effc"
 
 [[package]]
 name = "astra-mcp"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d8c41084f4977ce46ab37652aeba426e003e5817de7080c0f9e07010f966ec"
 dependencies = [
  "astra-error",
  "astra-process",
@@ -242,7 +256,9 @@ dependencies = [
 
 [[package]]
 name = "astra-model"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ac6bb5edd64398ead1158dba631db3d236cf2822caaa0479c48e5376926045a0"
 dependencies = [
  "astra-error",
  "async-trait",
@@ -259,7 +275,9 @@ dependencies = [
 
 [[package]]
 name = "astra-permission"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d4b7bdde4cb0dfdf18d6024f5a1df38a7c1753ac5406c0860564daea0071c64d"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -273,7 +291,9 @@ dependencies = [
 
 [[package]]
 name = "astra-process"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "bf6ae60560ffa6db0d753783ed29ee5d7948736af0f7bef0a64619cebca0077b"
 dependencies = [
  "encoding_rs",
  "libc",
@@ -285,7 +305,9 @@ dependencies = [
 
 [[package]]
 name = "astra-relay"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b24cd86cf6f04c4c2df83efafa5aa1c07a6ff1df2de02a4f19ec86a19b4ab050"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -304,7 +326,9 @@ dependencies = [
 
 [[package]]
 name = "astra-runtime"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6cab6e726e3d5872ad5e789325adf7c6e17a1058ab3318cc8890f42be44e59ae"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -325,7 +349,9 @@ dependencies = [
 
 [[package]]
 name = "astra-skill"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "194b1c2a4b3ab3b81ebca3d230b5ee2ff213c8afb2b96e10fc1a5a76461c519a"
 dependencies = [
  "astra-error",
  "serde",
@@ -334,7 +360,9 @@ dependencies = [
 
 [[package]]
 name = "astra-store-sqlite"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7782d06d67df547cb00a3c8fc6e652890d3a57f1541b7f30712e3e85f5e687a"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -351,7 +379,9 @@ dependencies = [
 
 [[package]]
 name = "astra-task"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2756167a671a12b5882bbeb11330f45ff811fefcb6acfc45bbb3d38b4723945b"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -366,7 +396,9 @@ dependencies = [
 
 [[package]]
 name = "astra-tools"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94a7af096307d196d386c388d77135c53b4b921009f58f4d9386cbc6d88fbfbe"
 dependencies = [
  "astra-error",
  "astra-events",
@@ -408,7 +440,9 @@ dependencies = [
 
 [[package]]
 name = "astra-workspace"
-version = "0.3.0"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f28f4d4e1fb2f19c1e6101bbc93101c7fd67daaf1b6e6b790c57f548ff97dbc4"
 dependencies = [
  "astra-error",
  "astra-process",

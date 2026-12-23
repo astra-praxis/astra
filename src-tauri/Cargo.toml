@@ -23,11 +23,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 sha2 = "0.10"
-agent-core = { package = "astra-agent", version = "0.3.0" }
-astra-mcp = "0.3.0"
-astra-process = "0.3.0"
+agent-core = { package = "astra-agent", version = "0.3.1" }
+astra-mcp = "0.3.1"
+astra-process = "0.3.1"
 # 中继传输 + 手机协议 + Entry 投影（与云端守护 astra-daemon 共用同一份实现）
-astra-relay = "0.3.0"
+astra-relay = "0.3.1"
 # 记忆集成：CME 引擎（加密 sqlite）+ agent-core MemoryProvider 适配器。
 # 提炼/召回为确定性规则 + 词法检索；语义通道由宿主 agent 模型按配置注入。
 astra-memory = { path = "crates/astra-memory", features = ["sqlite"] }
@@ -92,12 +92,3 @@ windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_System_
 debug = 0
 strip = "none"
 
-# 本地联调补丁（Phase 1 验收期，发版前移除并升级依赖版本号）
-[patch.crates-io]
-astra-agent = { path = "../../astra-core" }
-astra-error = { path = "../../astra-core/crates/astra-error" }
-astra-mcp = { path = "../../astra-core/crates/astra-mcp" }
-astra-process = { path = "../../astra-core/crates/astra-process" }
-astra-relay = { path = "../../astra-core/crates/astra-relay" }
-astra-runtime = { path = "../../astra-core/crates/astra-runtime" }
-astra-tools = { path = "../../astra-core/crates/astra-tools" }

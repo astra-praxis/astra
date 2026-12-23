@@ -6,7 +6,7 @@ members = [
 
 [package]
 name = "astra"
-version = "0.1.2"
+version = "0.1.3"
 description = "Astra - local-first AI coding agent for the desktop"
 authors = ["Astra contributors"]
 license = "Apache-2.0"

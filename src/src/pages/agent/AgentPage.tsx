@@ -24,7 +24,7 @@ import { useWorkspaceStore } from '@/stores/workspace';
 import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { isSendEnter } from '@/hooks/useMention';
 import { EntryView, EntriesFooter, ToolGroupView, userMsgPreview, VIRTUOSO_COMPONENTS } from './EntryView';
-import { buildDisplayItems, collectPendingAttention, type PermissionScope } from './toolGroups';
+import { buildDisplayItems, collectPendingAttention, type DisplayItem, type PermissionScope } from './toolGroups';
 import { chatMessageToEntries } from './chatEntries';
 import { MAX_AUTO_RETRIES, RETRY_DELAY_MS, bannerView, finishAction, isDeadRun, nextAutoAttempt } from './retry';
 import { ContextUsage, RunningSubtasks } from './StatusWidgets';
@@ -49,6 +49,12 @@ import './AgentPage.scss';
 
 // 事件模型与条目类型见 stores/agent.ts（全局会话状态的唯一事实来源）
 // ChatMessage → 条目的历史回退转换见 ./chatEntries（含 tool_result / tool_image 还原）
+
+// Virtuoso 的 props 必须保持引用稳定：内核 Root 在无 deps 的 useLayoutEffect 里把全部
+// props 发布进 urx 系统并通知 useSyncExternalStore 订阅者。任何每次渲染都新建的回调 /
+// 对象字面量（scrollerRef、itemContent、increaseViewportBy）都会触发「发布 → 强制重渲染
+// → 再发布」的嵌套循环；大会话下超过 React 更新深度上限（error 185）整树卸载白屏。
+const VIRTUOSO_INCREASE_VIEWPORT = { top: 480, bottom: 480 };
 
 export default function AgentPage() {
   const t = useT();
@@ -371,6 +377,10 @@ export default function AgentPage() {
   // Footer 余量留在可视区外），但可以继续往下滚，把最后一条顶到屏幕上半部分。
   // 高度走 CSS 变量 --agent-overscroll（放在 .agent-main 上供 Footer 继承）。
   const [scrollerEl, setScrollerEl] = useState<HTMLElement | null>(null);
+  // scrollerRef 必须引用稳定（见 VIRTUOSO_INCREASE_VIEWPORT 上方注释）
+  const handleScrollerRef = useCallback((ref: HTMLElement | Window | null) => {
+    setScrollerEl(ref instanceof HTMLElement ? ref : null);
+  }, []);
   const [overscroll, setOverscroll] = useState(0);
   const overscrollRef = useRef(0);
 
@@ -1279,6 +1289,59 @@ export default function AgentPage() {
   }, [projects, folderMenuOpen, projectPath, checkProjectAccess]);
   const [recentPicks, setRecentPicks] = useState<{ name: string; path: string }[]>([]);
 
+  /** Virtuoso 条目渲染（useCallback：引用必须稳定，原因见 VIRTUOSO_INCREASE_VIEWPORT 注释） */
+  const renderVirtuosoItem = useCallback(
+    (i: number, item: DisplayItem) => {
+      const body =
+        item.kind === 'status' ? (
+          <EntriesFooter />
+        ) : item.kind === 'tool_group' ? (
+          <ToolGroupView
+            items={item.items}
+            hasProject={!!projectPath}
+            projectGrantBlockedTools={projectGrantBlockedTools}
+            onDecide={handleDecide}
+          />
+        ) : (
+          <EntryView
+            entry={item.entry}
+            index={item.entryIndex}
+            fullText={fullRunTexts.get(item.entryIndex)}
+            isRunFinalAssistant={lastAssistantOfRun.has(item.entryIndex)}
+            hasProject={!!projectPath}
+            projectGrantBlockedTools={projectGrantBlockedTools}
+            onDecide={handleDecide}
+            onAnswer={handleAnswer}
+            onEdit={handleEditUserMessage}
+            onContinueAnalysis={handleContinueAnalysis}
+            skills={skills}
+            fileSet={fileSet}
+            linkPreview
+          />
+        );
+      // 末尾留白挂在最后一条上：随内容一起被 Virtuoso 测量，
+      // 滚动到底 / 跟随输出时都保留这段呼吸距离
+      return i === displayItems.length - 1 ? (
+        <div className="agent-entries__tail">{body}</div>
+      ) : (
+        body
+      );
+    },
+    [
+      displayItems.length,
+      projectPath,
+      projectGrantBlockedTools,
+      handleDecide,
+      handleAnswer,
+      handleEditUserMessage,
+      handleContinueAnalysis,
+      skills,
+      fileSet,
+      fullRunTexts,
+      lastAssistantOfRun,
+    ],
+  );
+
   // ===== 渲染 =====
   return (
     <div className="agent-root" data-agent-theme={agentTheme}>
@@ -1343,47 +1406,12 @@ export default function AgentPage() {
                 tabIndex={0}
                 data={displayItems}
                 initialTopMostItemIndex={displayItems.length - 1}
-                scrollerRef={(ref) => setScrollerEl(ref instanceof HTMLElement ? ref : null)}
+                scrollerRef={handleScrollerRef}
                 rangeChanged={handleRangeChanged}
                 followOutput={follow ? 'auto' : false}
-                increaseViewportBy={{ top: 480, bottom: 480 }}
+                increaseViewportBy={VIRTUOSO_INCREASE_VIEWPORT}
                 components={VIRTUOSO_COMPONENTS}
-                itemContent={(i, item) => {
-                  const body =
-                    item.kind === 'status' ? (
-                      <EntriesFooter />
-                    ) : item.kind === 'tool_group' ? (
-                      <ToolGroupView
-                        items={item.items}
-                        hasProject={!!projectPath}
-                        projectGrantBlockedTools={projectGrantBlockedTools}
-                        onDecide={handleDecide}
-                      />
-                    ) : (
-                      <EntryView
-                        entry={item.entry}
-                        index={item.entryIndex}
-                        fullText={fullRunTexts.get(item.entryIndex)}
-                        isRunFinalAssistant={lastAssistantOfRun.has(item.entryIndex)}
-                        hasProject={!!projectPath}
-                        projectGrantBlockedTools={projectGrantBlockedTools}
-                        onDecide={handleDecide}
-                        onAnswer={handleAnswer}
-                        onEdit={handleEditUserMessage}
-                        onContinueAnalysis={handleContinueAnalysis}
-                        skills={skills}
-                        fileSet={fileSet}
-                        linkPreview
-                      />
-                    );
-                  // 末尾留白挂在最后一条上：随内容一起被 Virtuoso 测量，
-                  // 滚动到底 / 跟随输出时都保留这段呼吸距离
-                  return i === displayItems.length - 1 ? (
-                    <div className="agent-entries__tail">{body}</div>
-                  ) : (
-                    body
-                  );
-                }}
+                itemContent={renderVirtuosoItem}
               />
             </>
           )}

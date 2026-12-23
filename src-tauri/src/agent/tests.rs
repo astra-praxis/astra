@@ -1630,6 +1630,18 @@ async fn delegate_batch_end_to_end_via_host_registry_policy_and_task_groups() {
     assert_eq!(grp.items[0].label, "Runtime");
     assert_eq!(grp.items[1].label, "Memory");
     assert_eq!(grp.items[2].label, "Storage");
+
+    // Phase 5：按 item.task_id 可通过 TaskManager::result 查询每个子任务的完整成果正文
+    let first_tid = grp.items[0]
+        .task_id
+        .as_ref()
+        .expect("completed item must carry task_id");
+    let full = tasks
+        .result(&agent_core::TaskId(first_tid.clone()))
+        .await
+        .expect("full result available for preview");
+    assert!(full.ok);
+    assert!(full.text.contains("宿主批量结论:审计 Runtime"));
 }
 
 #[tokio::test]
@@ -1759,4 +1771,166 @@ async fn delegate_batch_dependency_fan_in_end_to_end_via_host_and_task_groups() 
             "storage".to_string()
         ]
     );
+}
+
+#[tokio::test]
+async fn dynamic_collaboration_background_wait_cancel_and_followup_via_host() {
+    struct DynamicBackend {
+        slow_entered: Arc<std::sync::atomic::AtomicBool>,
+    }
+    #[async_trait::async_trait]
+    impl ModelBackend for DynamicBackend {
+        fn capabilities(&self) -> agent_core::ModelCapability {
+            agent_core::ModelCapability {
+                tool_call: true,
+                ..agent_core::ModelCapability::default()
+            }
+        }
+        async fn stream_completion(
+            &self,
+            request: agent_core::ModelRequest,
+        ) -> agent_core::Result<agent_core::model::DeltaStream> {
+            let goal = request
+                .messages
+                .iter()
+                .find_map(|m| {
+                    m.content.iter().find_map(|c| match c {
+                        MessageContent::Text { text } => Some(text.as_str()),
+                        _ => None,
+                    })
+                })
+                .unwrap_or("")
+                .to_string();
+            if goal.contains("[HANG]") {
+                self.slow_entered
+                    .store(true, std::sync::atomic::Ordering::SeqCst);
+                return Ok(Box::pin(futures_util::stream::pending::<
+                    agent_core::Result<agent_core::Delta>,
+                >()));
+            }
+            Ok(Box::pin(futures_util::stream::iter(vec![Ok(
+                agent_core::Delta::Text {
+                    text: format!("动态探测结果:{goal}"),
+                },
+            )])))
+        }
+    }
+
+    let state = AgentState::default();
+    let tasks = state.tasks();
+    let base_registry = build_registry(
+        "sess-host-dynamic",
+        None,
+        None,
+        Arc::new(NoQuestions),
+        agent_core::net_tools::SearchEngine::default(),
+        Arc::clone(&state.processes),
+        Arc::clone(&tasks),
+        None,
+        None,
+        None,
+        None,
+    );
+    let slow_entered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let coordinator = Arc::new(
+        agent_core::subagent::DelegationCoordinator::new(
+            "sess-host-dynamic",
+            Arc::new(DynamicBackend {
+                slow_entered: Arc::clone(&slow_entered),
+            }),
+            base_registry.clone(),
+            Arc::clone(&tasks),
+            Arc::clone(&state.subagent_backend),
+        )
+        .with_policy(host_tool_policy())
+        .with_max_concurrent_delegations(2)
+        .with_global_delegation_slots(Arc::clone(&state.global_delegation_slots)),
+    );
+    let registry = base_registry
+        .register(agent_core::subagent::DelegateTaskTool::new(Arc::clone(
+            &coordinator,
+        )))
+        .register(agent_core::subagent::DelegateBatchTool::new(Arc::clone(
+            &coordinator,
+        )));
+
+    // 白名单一致性：task_wait 必须列入 allowed_readonly
+    let policy = host_tool_policy();
+    assert!(policy.allowed_readonly.iter().any(|n| n == "task_wait"));
+
+    let delegate_tool = registry.get("delegate_task").expect("delegate_task");
+    let wait_tool = registry.get("task_wait").expect("task_wait");
+    let cancel_tool = registry.get("task_cancel").expect("task_cancel");
+
+    let ctx = agent_core::ToolContext {
+        project_root: None,
+        bridge: Arc::new(agent_core::AutoBridge(agent_core::Decision::Allow)),
+        cancelled: tokio_util::sync::CancellationToken::new(),
+        deadline: None,
+        run_id: Some("run_host_dynamic".into()),
+        tool_call_id: None,
+    };
+
+    // 1) 非阻塞启动两个探测子任务
+    let out_slow = delegate_tool
+        .call(json!({ "goal": "[HANG] 慢路径", "background": true }), &ctx)
+        .await
+        .unwrap();
+    let out_fast = delegate_tool
+        .call(json!({ "goal": "快路径命中", "background": true }), &ctx)
+        .await
+        .unwrap();
+    let parse_id = |s: &str| -> String {
+        s.split("subtask ")
+            .nth(1)
+            .and_then(|rest| rest.split_whitespace().next())
+            .expect("task_id")
+            .to_string()
+    };
+    let id_slow = parse_id(&out_slow.content);
+    let id_fast = parse_id(&out_fast.content);
+
+    while !slow_entered.load(std::sync::atomic::Ordering::SeqCst) {
+        tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+    }
+
+    // 2) task_wait(mode="any") 在快路径完成时立刻返回
+    let waited = wait_tool
+        .call(
+            json!({
+                "task_ids": [id_slow.clone(), id_fast.clone()],
+                "mode": "any",
+                "timeout_secs": 10
+            }),
+            &ctx,
+        )
+        .await
+        .unwrap();
+    assert!(waited.content.contains("1 terminal, 1 still running"), "got: {}", waited.content);
+    assert!(waited.content.contains("动态探测结果:快路径命中"));
+
+    // 3) 取消慢路径并追加后续子任务
+    cancel_tool
+        .call(json!({ "task_id": id_slow.clone() }), &ctx)
+        .await
+        .unwrap();
+    assert_eq!(
+        tasks
+            .wait_terminal(
+                &agent_core::TaskId(id_slow),
+                Some(std::time::Duration::from_secs(5)),
+                None,
+            )
+            .await
+            .unwrap(),
+        agent_core::TaskStatus::Cancelled
+    );
+
+    let followup = delegate_tool
+        .call(json!({ "goal": "后续深入分析" }), &ctx)
+        .await
+        .unwrap();
+    assert!(followup.content.contains("completed"));
+    assert!(followup.content.contains("动态探测结果:后续深入分析"));
+    assert_eq!(coordinator.available_delegation_slots(), 2);
 }

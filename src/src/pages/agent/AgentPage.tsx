@@ -28,6 +28,7 @@ import { buildDisplayItems, collectPendingAttention, type PermissionScope } from
 import { chatMessageToEntries } from './chatEntries';
 import { MAX_AUTO_RETRIES, RETRY_DELAY_MS, bannerView, finishAction, isDeadRun, nextAutoAttempt } from './retry';
 import { ContextUsage, RunningSubtasks } from './StatusWidgets';
+import { SessionTaskGroups } from './TaskGroupCard';
 import AutonomyPicker, { blockedProjectGrantSet, usePermissionPolicies } from '@/components/agent/AutonomyPicker';
 import ModelPicker from '@/components/agent/ModelPicker';
 import ProjectExplorer from '@/components/layout/ProjectExplorer';
@@ -1084,6 +1085,15 @@ export default function AgentPage() {
     [],
   );
 
+  /** Phase 5：Task Group 视图点击「继续分析」，回填上下文提示并聚焦输入框 */
+  const handleContinueAnalysis = useCallback(
+    (prompt: string) => {
+      setInput(prompt);
+      requestAnimationFrame(() => composerRef.current?.focusEnd());
+    },
+    [setInput],
+  );
+
   // ===== 项目目录操作 =====
   const openProjectInFolder = useCallback(async () => {
     if (!projectPath) return;
@@ -1360,6 +1370,7 @@ export default function AgentPage() {
                         onDecide={handleDecide}
                         onAnswer={handleAnswer}
                         onEdit={handleEditUserMessage}
+                        onContinueAnalysis={handleContinueAnalysis}
                         skills={skills}
                         fileSet={fileSet}
                         linkPreview
@@ -1405,6 +1416,11 @@ export default function AgentPage() {
           )}
 
           {/* 输入区（@ 提及 / / 技能弹层内聚在 MentionInput 内，浮层绝对定位于输入框上方） */}
+          <SessionTaskGroups
+            sessionId={sessionId}
+            agentRunning={running}
+            onContinueAnalysis={handleContinueAnalysis}
+          />
           <RunningSubtasks />
           <div className="agent-dock-wrap">
             <div className="agent-dock">

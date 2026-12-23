@@ -39,6 +39,7 @@ import { useAgentStore, userImageUrl, type Entry, type UserImage } from '@/store
 import { useT } from '@/lib/i18n';
 import Modal from '@/components/ui/Modal';
 import type { UserSkillLite } from '@/hooks/useSlash';
+import { TaskGroupCard, type TaskGroupSnapshot } from './TaskGroupCard';
 import {
   summarizeExplorationGroup,
   toolHeadlineSummary,
@@ -359,6 +360,7 @@ export const EntryView = memo(function EntryView({
   onDecide,
   onAnswer,
   onEdit,
+  onContinueAnalysis,
   skills,
   fileSet,
   linkPreview = false,
@@ -376,6 +378,8 @@ export const EntryView = memo(function EntryView({
   onAnswer: (questionId: string, answer: string | null) => void;
   /** hover 编辑重发（仅用户消息） */
   onEdit?: (index: number) => void;
+  /** Phase 5：Task Group 视图点击「继续分析」时回填输入框 */
+  onContinueAnalysis?: (prompt: string) => void;
   skills: UserSkillLite[];
   fileSet: Set<string>;
   /** 开启链接拦截：assistant 消息里的 http(s) 链接在右侧预览面板打开 */
@@ -466,6 +470,7 @@ export const EntryView = memo(function EntryView({
           hasProject={hasProject}
           projectGrantBlockedTools={projectGrantBlockedTools}
           onDecide={onDecide}
+          onContinueAnalysis={onContinueAnalysis}
         />
       );
     case 'file_changes':
@@ -751,11 +756,13 @@ function ToolEntry({
   hasProject = false,
   projectGrantBlockedTools,
   onDecide,
+  onContinueAnalysis,
 }: {
   entry: Extract<Entry, { kind: 'tool' }>;
   hasProject?: boolean;
   projectGrantBlockedTools?: ReadonlySet<string>;
   onDecide: (callId: string, allow: boolean, scope?: PermissionScope) => Promise<void>;
+  onContinueAnalysis?: (prompt: string) => void;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -872,6 +879,34 @@ function ToolEntry({
       clearInterval(timer);
     };
   }, [delegateLive, entry.callId]);
+
+  // Phase 5：delegate_batch 精确关联 TaskGroupSnapshot（按 parent_tool_call_id === entry.callId）。
+  // 运行中每 2s 轮询，进入终态后再拉一次定格最终成果快照。
+  const isBatch = entry.toolName === 'delegate_batch';
+  const sessionId = useAgentStore((s) => s.sessionId);
+  const [taskGroup, setTaskGroup] = useState<TaskGroupSnapshot | null>(null);
+  const fetchTaskGroup = useCallback(async () => {
+    if (!isBatch || !entry.callId || perm?.state === 'pending') return;
+    try {
+      const list = await invoke<TaskGroupSnapshot[]>('agent_task_groups', {
+        sessionId: sessionId || null,
+      });
+      const matched = list.find((g) => g.parent_tool_call_id === entry.callId) ?? null;
+      if (matched) setTaskGroup(matched);
+    } catch {
+      // 纯 web 调试等后端不可用场景静默
+    }
+  }, [isBatch, entry.callId, perm?.state, sessionId]);
+  useEffect(() => {
+    if (!isBatch || perm?.state === 'pending') return;
+    void fetchTaskGroup();
+    if (entry.status !== 'running') return;
+    const timer = setInterval(() => {
+      void fetchTaskGroup();
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [isBatch, entry.status, perm?.state, fetchTaskGroup]);
+
   return (
     <div
       className={`aentry aentry--tool is-${entry.status}${perm?.state === 'pending' ? ' is-perm' : ''}`}
@@ -958,6 +993,16 @@ function ToolEntry({
           </div>
         );
       })()}
+      {/* Phase 5：delegate_batch 内联轻量 Task Group 协作视图 */}
+      {isBatch && taskGroup && perm?.state !== 'pending' && (
+        <div className="aentry__task-group">
+          <TaskGroupCard
+            group={taskGroup}
+            onContinueAnalysis={onContinueAnalysis}
+            onRefresh={() => void fetchTaskGroup()}
+          />
+        </div>
+      )}
       {/* Confirm 工具的授权操作直接内嵌在卡片里 */}
       {perm?.state === 'pending' && (
         <div className="aentry__perm-inline">

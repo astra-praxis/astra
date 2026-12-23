@@ -455,6 +455,7 @@ pub fn run() {
             // 运行中子任务（Agent 页执行时间胶囊）与并行协作任务组（TaskGroup）
             agent::preview::agent_tasks_running,
             agent::preview::agent_task_groups,
+            agent::preview::agent_task_result,
             agent::preview::agent_task_cancel,
             // User Skills
             skills::user::list_user_skills,

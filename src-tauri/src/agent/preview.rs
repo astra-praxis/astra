@@ -173,6 +173,33 @@ pub async fn agent_task_groups(
         .await)
 }
 
+/// 单个任务的完整结果载荷（Phase 5 Task Group 成果预览用）
+#[derive(serde::Serialize)]
+pub struct AgentTaskResultPayload {
+    pub task_id: String,
+    pub ok: bool,
+    pub text: String,
+}
+
+/// 查询指定任务的完整结果文本（供前端 Task Group 视图点击成果项预览全文）
+#[tauri::command]
+pub async fn agent_task_result(
+    state: State<'_, AgentState>,
+    task_id: String,
+) -> Result<AgentTaskResultPayload, String> {
+    let tid = agent_core::TaskId(task_id.clone());
+    let res = state
+        .tasks()
+        .result(&tid)
+        .await
+        .map_err(|e| e.to_string())?;
+    Ok(AgentTaskResultPayload {
+        task_id,
+        ok: res.ok,
+        text: res.text,
+    })
+}
+
 /// 取消一个运行中子任务：process 走 ProcessManager::kill（进程组终止），
 /// 其余走 TaskManager::cancel（Requested = 已受理等提供方确认，不算失败）
 #[tauri::command]

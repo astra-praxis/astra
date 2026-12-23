@@ -479,6 +479,7 @@ pub async fn agent_start_run(
                 .unwrap_or_else(|e| e.into_inner())
                 .as_ref()
                 .map(|m| m.engine().clone());
+            let tasks = state.tasks();
             let mut registry = build_registry(
                 &session_id,
                 project_root.as_ref(),
@@ -486,7 +487,7 @@ pub async fn agent_start_run(
                 question_bridge,
                 settings_search(&app),
                 Arc::clone(&state.processes),
-                Arc::clone(&state.tasks),
+                Arc::clone(&tasks),
                 generation,
                 // 生成图片回读（MULTIMODAL.md §4）：恒可用，与媒体目录绑定
                 Some(state.generation.media()
@@ -512,7 +513,7 @@ pub async fn agent_start_run(
                     session_id.clone(),
                     Arc::clone(&backend),
                     registry.clone(),
-                    Arc::clone(&state.tasks),
+                    Arc::clone(&tasks),
                     Arc::clone(&state.subagent_backend),
                 )
                 .with_policy(host_tool_policy())
@@ -523,9 +524,15 @@ pub async fn agent_start_run(
                 // run.rs 单轮工具并发上限（MAX_CONCURRENT_TOOL_CALLS），即
                 // 委托不再受额外限制，实际顶点由工具并发槽决定；槽位不足时
                 // 排队（受父 Run 剩余时间与取消约束）。
-                .with_max_concurrent_delegations(8),
+                .with_max_concurrent_delegations(8)
+                // Phase 1D：宿主级全局并发预算，多会话共享总配额
+                .with_global_delegation_slots(Arc::clone(&state.global_delegation_slots)),
             );
-            registry = registry.register(agent_core::subagent::DelegateTaskTool::new(coordinator));
+            registry = registry
+                .register(agent_core::subagent::DelegateTaskTool::new(Arc::clone(
+                    &coordinator,
+                )))
+                .register(agent_core::subagent::DelegateBatchTool::new(coordinator));
             // MCP 装配（MCP_SPEC §14 宿主清单）：
             // 账户感知的 config.toml 的 [mcp] 段加载外部能力并注册进本次
             // registry；required 失败阻断启动，其余失败降级（工具不出现）。
@@ -540,7 +547,7 @@ pub async fn agent_start_run(
                 &mut ext,
                 &session_id,
                 Arc::clone(&state.mcp_tasks),
-                Arc::clone(&state.tasks),
+                Arc::clone(&tasks),
                 ext_cwd,
             )
             .await?;

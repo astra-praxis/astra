@@ -74,17 +74,20 @@ interface SubagentLiveTask {
 const PERM_ACTION_LABEL: Record<string, string> = {
   write_file: 'agent.perm.write-file',
   edit_file: 'agent.perm.edit-file',
+  undo_edit: 'agent.perm.undo-edit',
   copy_path: 'agent.perm.copy-path',
   move_path: 'agent.perm.move-path',
   create_directory: 'agent.perm.create-directory',
+  delete_path: 'agent.perm.delete-path',
   shell_execute: 'agent.perm.shell-execute',
   shell_background: 'agent.perm.shell-background',
   shell_kill: 'agent.perm.shell-kill',
-  build_docx: 'agent.perm.build-docx',
-  extract_document: 'agent.perm.extract-document',
   fetch: 'agent.perm.fetch',
   read_file: 'agent.perm.read-file',
   list_files: 'agent.perm.list-files',
+  delegate_task: 'agent.perm.delegate-task',
+  delegate_batch: 'agent.perm.delegate-batch',
+  task_cancel: 'agent.perm.task-cancel',
 };
 
 
@@ -649,10 +652,22 @@ export function extractPartialArgsPreview(
     return content !== undefined ? content : pairs.map(([k, v]) => `${k}: ${v}`).join('\n');
   }
   if (toolName === 'edit_file') {
-    const oldT = get('old_text');
-    const newT = get('new_text');
-    if (oldT !== undefined || newT !== undefined) {
-      return `- ${oldT ?? ''}\n+ ${newT ?? ''}`;
+    const hunks: string[] = [];
+    let pendingOld: string | undefined;
+    for (const [k, v] of pairs) {
+      if (k === 'old_text') {
+        if (pendingOld !== undefined) hunks.push(`- ${pendingOld}\n+ `); 
+        pendingOld = v;
+      } else if (k === 'new_text') {
+        hunks.push(`- ${pendingOld ?? ''}\n+ ${v}`);
+        pendingOld = undefined;
+      }
+    }
+    if (pendingOld !== undefined) hunks.push(`- ${pendingOld}\n+ `);
+    if (hunks.length > 0) {
+      return hunks.length === 1
+        ? hunks[0]
+        : hunks.map((h, idx) => `@@ #${idx + 1} @@\n${h}`).join('\n\n');
     }
   }
   if (toolName === 'shell_execute') {
@@ -759,19 +774,36 @@ function ToolEntry({
     ) : (
       <Wrench size={12} strokeWidth={1.8} />
     );
-  // 写文件类工具展示完整内容，shell 展示完整命令，edit 展示新旧文本对照
+  // 写文件类工具展示完整内容，shell 展示完整命令，edit 展示新旧文本对照（含批量 edits）
   // （args 由 tool_call_started 事件携带，旧会话无此字段）
-  const contentPreview =
-    entry.args && typeof entry.args.content === 'string'
-      ? entry.args.content
-      : entry.toolName === 'edit_file' &&
-        entry.args &&
-        typeof entry.args.old_text === 'string' &&
-        typeof entry.args.new_text === 'string'
-        ? `- ${entry.args.old_text}\n+ ${entry.args.new_text}`
-        : entry.toolName === 'shell_execute' && entry.args && typeof entry.args.command === 'string'
-          ? entry.args.command
-          : undefined;
+  const contentPreview = (() => {
+    if (entry.args && typeof entry.args.content === 'string') return entry.args.content;
+    if (entry.toolName === 'edit_file' && entry.args) {
+      if (typeof entry.args.old_text === 'string' && typeof entry.args.new_text === 'string') {
+        return `- ${entry.args.old_text}\n+ ${entry.args.new_text}`;
+      }
+      if (Array.isArray(entry.args.edits)) {
+        const hunks = entry.args.edits
+          .filter(
+            (item): item is { old_text: string; new_text: string } =>
+              !!item &&
+              typeof item === 'object' &&
+              typeof (item as Record<string, unknown>).old_text === 'string' &&
+              typeof (item as Record<string, unknown>).new_text === 'string',
+          )
+          .map((item) => `- ${item.old_text}\n+ ${item.new_text}`);
+        if (hunks.length > 0) {
+          return hunks.length === 1
+            ? hunks[0]
+            : hunks.map((h, idx) => `@@ #${idx + 1} @@\n${h}`).join('\n\n');
+        }
+      }
+    }
+    if (entry.toolName === 'shell_execute' && entry.args && typeof entry.args.command === 'string') {
+      return entry.args.command;
+    }
+    return undefined;
+  })();
   // 参数还在流式生成中（tool_call_started 未到）：宽松解析不完整 JSON 展示已生成部分。
   // 同一工具卡：args 到齐后切 contentPreview，流式阶段展示 streamingPreview
   const streamingPreview =

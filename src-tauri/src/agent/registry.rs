@@ -10,13 +10,10 @@ use super::*;
 /// 工具时必须同步这里，否则注册成功但执行被拒（memory 工具踩过一次：
 /// agent 看得到、调不了）。
 pub(crate) fn host_tool_policy() -> ToolPolicy {
-    // 在默认策略上追加 pandoc 工具：转换是只读产物生成（Allow），
-    // 构建 docx 会覆盖/创建交付文件（Confirm）
     let mut policy = ToolPolicy::default();
-    // fs_tools（Zed 移植）：find_path 只读；edit/copy/move/mkdir 产生变更走 Confirm
+    // fs_tools：find_path 只读；edit/undo/copy/move/mkdir/delete 产生变更走 Confirm
     policy.allowed_readonly.push("find_path".into());
-    // pandoc 转换是只读产物生成（Allow）；ask_user / search_web 无副作用（Allow）
-    policy.allowed_readonly.push("extract_document".into());
+    // ask_user / search_web 无副作用（Allow）
     policy.allowed_readonly.push("ask_user".into());
     policy.allowed_readonly.push("search_web".into());
     // MCP 配置自助管理：读无副作用 Allow；写入配置 Confirm（放权级别
@@ -24,26 +21,28 @@ pub(crate) fn host_tool_policy() -> ToolPolicy {
     policy.allowed_readonly.push("mcp_config_read".into());
     policy.confirm_tools.push("mcp_config_write".into());
     policy.confirm_tools.push("edit_file".into());
-    // undo_edit 是文件变更工具（恢复 edit_file 前快照），与 edit_file 同级走 Confirm
+    // undo_edit 是文件变更工具（恢复 edit_file / delete_path 前快照），与 edit_file 同级走 Confirm
     policy.confirm_tools.push("undo_edit".into());
     policy.confirm_tools.push("copy_path".into());
     policy.confirm_tools.push("move_path".into());
     policy.confirm_tools.push("create_directory".into());
-    policy.confirm_tools.push("build_docx".into());
+    policy.confirm_tools.push("delete_path".into());
     policy.confirm_tools.push("shell_execute".into());
     // 后台任务：启动/停止有副作用走 Confirm；shell_status 只读（Allow）
     policy.confirm_tools.push("shell_background".into());
     policy.confirm_tools.push("shell_kill".into());
     policy.allowed_readonly.push("shell_status".into());
-    // 统一任务查询（TASK_SPEC D3）：status/result 只读 Allow，
-    // cancel 有副作用走 Confirm
+    // 统一任务查询（TASK_SPEC D3 + Phase 4 task_wait）：status/result/wait
+    // 只读 Allow，cancel 有副作用走 Confirm
     policy.allowed_readonly.push("task_status".into());
     policy.allowed_readonly.push("task_result".into());
+    policy.allowed_readonly.push("task_wait".into());
     policy.confirm_tools.push("task_cancel".into());
-    // 子 Agent 委托（SUBAGENT_SPEC）：发起委托有副作用（创建子 Run、
-    // 消耗预算），走 Confirm；工具参数里没有权限入口，父身份只来自
+    // 子 Agent 委托（SUBAGENT_SPEC + Phase 2 批量并行委派）：发起委托有副作用
+    // （创建子 Run、消耗预算），走 Confirm；工具参数里没有权限入口，父身份只来自
     // ToolContext.run_id
     policy.confirm_tools.push("delegate_task".into());
+    policy.confirm_tools.push("delegate_batch".into());
     // 付费生成（astra-core/docs/MULTIMODAL.md §4）：循环层直接放行，付费确认由
     // 工具内部 request_permission 完成（批准仅针对固定请求，换参数
     // 会重新弹窗）——避免循环层 Confirm + 工具内确认双重弹窗。
@@ -160,7 +159,6 @@ pub(crate) fn build_registry(
         let reg = agent_core::fs_basic::register(reg, effective_root);
         agent_core::fs_tools::register(reg, effective_root)
     };
-    let reg = agent_core::doc_tools::register(reg, effective_root);
     let reg = agent_core::shell_tool::register(reg, effective_root);
     // Background task management (dev servers / watchers): manager is
     // host-owned and shared across sessions, so tasks outlive a chat.

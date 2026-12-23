@@ -486,7 +486,7 @@ async fn shell_background_adopts_into_task_tools_end_to_end() {
         Arc::new(NoQuestions) as Arc<dyn agent_core::UserQuestionBridge>,
         agent_core::net_tools::SearchEngine::default(),
         Arc::clone(&state.processes),
-        Arc::clone(&state.tasks),
+        state.tasks(),
         None,
         None,
         None,
@@ -1517,5 +1517,246 @@ async fn parent_cancel_leaves_no_running_child() {
     assert_eq!(
         global_tasks.refresh(&views[0].id).await.unwrap(),
         agent_core::TaskStatus::Cancelled
+    );
+}
+
+#[tokio::test]
+async fn delegate_batch_end_to_end_via_host_registry_policy_and_task_groups() {
+    struct BatchEchoBackend;
+    #[async_trait::async_trait]
+    impl ModelBackend for BatchEchoBackend {
+        fn capabilities(&self) -> agent_core::ModelCapability {
+            agent_core::ModelCapability {
+                tool_call: true,
+                ..agent_core::ModelCapability::default()
+            }
+        }
+        async fn stream_completion(
+            &self,
+            request: agent_core::ModelRequest,
+        ) -> agent_core::Result<agent_core::model::DeltaStream> {
+            let goal = request
+                .messages
+                .iter()
+                .find_map(|m| {
+                    m.content.iter().find_map(|c| match c {
+                        MessageContent::Text { text } => Some(text.as_str()),
+                        _ => None,
+                    })
+                })
+                .unwrap_or("")
+                .to_string();
+            Ok(Box::pin(futures_util::stream::iter(vec![Ok(
+                agent_core::Delta::Text {
+                    text: format!("宿主批量结论:{goal}"),
+                },
+            )])))
+        }
+    }
+
+    let state = AgentState::default();
+    let base_registry = subagent_registry_fixture().await;
+    let tasks = state.tasks();
+    let coordinator = Arc::new(
+        agent_core::subagent::DelegationCoordinator::new(
+            "sess-host-batch",
+            Arc::new(BatchEchoBackend),
+            base_registry.clone(),
+            Arc::clone(&tasks),
+            Arc::clone(&state.subagent_backend),
+        )
+        .with_policy(host_tool_policy())
+        .with_max_concurrent_delegations(2)
+        .with_global_delegation_slots(Arc::clone(&state.global_delegation_slots)),
+    );
+    let registry = base_registry
+        .register(agent_core::subagent::DelegateTaskTool::new(Arc::clone(
+            &coordinator,
+        )))
+        .register(agent_core::subagent::DelegateBatchTool::new(coordinator));
+
+    // 白名单一致性：delegate_batch 必须列入 host_tool_policy（Confirm）
+    let policy = host_tool_policy();
+    assert!(policy.confirm_tools.iter().any(|n| n == "delegate_batch"));
+
+    let tool = registry
+        .get("delegate_batch")
+        .expect("delegate_batch registered");
+    let parent = tokio_util::sync::CancellationToken::new();
+    let ctx = agent_core::ToolContext {
+        project_root: None,
+        bridge: Arc::new(agent_core::AutoBridge(agent_core::Decision::Allow)),
+        cancelled: parent,
+        deadline: None,
+        run_id: Some("run_host_batch".into()),
+        tool_call_id: Some("call_batch_1".into()),
+    };
+
+    let out = tool
+        .call(
+            json!({
+                "goal": "分析三个核心模块",
+                "max_concurrency": 2,
+                "tasks": [
+                    { "label": "Runtime", "goal": "审计 Runtime" },
+                    { "label": "Memory", "goal": "审计 Memory" },
+                    { "label": "Storage", "goal": "审计 Storage" }
+                ]
+            }),
+            &ctx,
+        )
+        .await
+        .unwrap();
+
+    assert!(out.content.contains("3/3 completed"), "got: {}", out.content);
+    assert!(out.content.contains("宿主批量结论:审计 Runtime"));
+    assert!(out.content.contains("宿主批量结论:审计 Memory"));
+    assert!(out.content.contains("宿主批量结论:审计 Storage"));
+
+    // TaskGroupSnapshot 通过 state.subagent_backend.task_groups 可查
+    let groups = state
+        .subagent_backend
+        .task_groups(Some("sess-host-batch"))
+        .await;
+    assert_eq!(groups.len(), 1);
+    let grp = &groups[0];
+    assert_eq!(grp.goal, "分析三个核心模块");
+    assert_eq!(grp.status, agent_core::subagent::TaskGroupStatus::Completed);
+    assert_eq!(grp.total, 3);
+    assert_eq!(grp.completed, 3);
+    assert_eq!(grp.failed, 0);
+    assert_eq!(grp.parent_tool_call_id.as_deref(), Some("call_batch_1"));
+    assert_eq!(grp.items.len(), 3);
+    assert_eq!(grp.items[0].label, "Runtime");
+    assert_eq!(grp.items[1].label, "Memory");
+    assert_eq!(grp.items[2].label, "Storage");
+}
+
+#[tokio::test]
+async fn delegate_batch_dependency_fan_in_end_to_end_via_host_and_task_groups() {
+    struct DepEchoBackend {
+        seen: Arc<Mutex<Vec<String>>>,
+    }
+    #[async_trait::async_trait]
+    impl ModelBackend for DepEchoBackend {
+        fn capabilities(&self) -> agent_core::ModelCapability {
+            agent_core::ModelCapability {
+                tool_call: true,
+                ..agent_core::ModelCapability::default()
+            }
+        }
+        async fn stream_completion(
+            &self,
+            request: agent_core::ModelRequest,
+        ) -> agent_core::Result<agent_core::model::DeltaStream> {
+            let goal = request
+                .messages
+                .iter()
+                .find_map(|m| {
+                    m.content.iter().find_map(|c| match c {
+                        MessageContent::Text { text } => Some(text.as_str()),
+                        _ => None,
+                    })
+                })
+                .unwrap_or("")
+                .to_string();
+            self.seen.lock().unwrap().push(goal.clone());
+            let text = if goal.contains("[Upstream Results]") {
+                "统一优化方案已完成".to_string()
+            } else {
+                format!("审计结果:{goal}")
+            };
+            Ok(Box::pin(futures_util::stream::iter(vec![Ok(
+                agent_core::Delta::Text { text },
+            )])))
+        }
+    }
+
+    let state = AgentState::default();
+    let base_registry = subagent_registry_fixture().await;
+    let tasks = state.tasks();
+    let seen = Arc::new(Mutex::new(Vec::new()));
+    let coordinator = Arc::new(
+        agent_core::subagent::DelegationCoordinator::new(
+            "sess-host-dep",
+            Arc::new(DepEchoBackend {
+                seen: Arc::clone(&seen),
+            }),
+            base_registry.clone(),
+            Arc::clone(&tasks),
+            Arc::clone(&state.subagent_backend),
+        )
+        .with_policy(host_tool_policy())
+        .with_max_concurrent_delegations(3)
+        .with_global_delegation_slots(Arc::clone(&state.global_delegation_slots)),
+    );
+    let registry = base_registry
+        .register(agent_core::subagent::DelegateTaskTool::new(Arc::clone(
+            &coordinator,
+        )))
+        .register(agent_core::subagent::DelegateBatchTool::new(coordinator));
+
+    let tool = registry
+        .get("delegate_batch")
+        .expect("delegate_batch registered");
+    let ctx = agent_core::ToolContext {
+        project_root: None,
+        bridge: Arc::new(agent_core::AutoBridge(agent_core::Decision::Allow)),
+        cancelled: tokio_util::sync::CancellationToken::new(),
+        deadline: None,
+        run_id: Some("run_host_dep".into()),
+        tool_call_id: Some("call_dep_1".into()),
+    };
+
+    let out = tool
+        .call(
+            json!({
+                "goal": "场景 B：三模块审计并汇合优化方案",
+                "max_concurrency": 3,
+                "tasks": [
+                    { "id": "runtime", "label": "Runtime", "goal": "审计 Runtime" },
+                    { "id": "memory", "label": "Memory", "goal": "审计 Memory" },
+                    { "id": "storage", "label": "Storage", "goal": "审计 Storage" },
+                    {
+                        "id": "plan",
+                        "label": "统一方案",
+                        "goal": "制定统一优化方案",
+                        "depends_on": ["runtime", "memory", "storage"]
+                    }
+                ]
+            }),
+            &ctx,
+        )
+        .await
+        .unwrap();
+
+    assert!(out.content.contains("4/4 completed"), "got: {}", out.content);
+    assert!(out.content.contains("统一优化方案已完成"));
+
+    // 汇合任务必须在最后执行，且注入了三个上游结果
+    let prompts = seen.lock().unwrap().clone();
+    assert_eq!(prompts.len(), 4);
+    let plan_prompt = prompts.last().unwrap();
+    assert!(plan_prompt.contains("[Upstream Results]"));
+    assert!(plan_prompt.contains("审计结果:审计 Runtime"));
+    assert!(plan_prompt.contains("审计结果:审计 Memory"));
+    assert!(plan_prompt.contains("审计结果:审计 Storage"));
+
+    // TaskGroupSnapshot 保留依赖关系供前端 Task Group 视图展示
+    let groups = state
+        .subagent_backend
+        .task_groups(Some("sess-host-dep"))
+        .await;
+    assert_eq!(groups.len(), 1);
+    let grp = &groups[0];
+    assert_eq!(grp.completed, 4);
+    assert_eq!(grp.items[3].id, "plan");
+    assert_eq!(
+        grp.items[3].depends_on,
+        vec![
+            "runtime".to_string(),
+            "memory".to_string(),
+            "storage".to_string()
+        ]
     );
 }

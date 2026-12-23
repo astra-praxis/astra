@@ -20,8 +20,7 @@ export function toolKindOf(name: string): ToolSemanticKind {
     n.includes('command') ||
     n.includes('terminal') ||
     n.includes('task') ||
-    n.includes('run_command') ||
-    n.includes('build_docx')
+    n.includes('run_command')
   ) {
     // 只读状态查询仍归类为 read（如 shell_status / task_status / task_result）
     if (n.endsWith('_status') || n.endsWith('_result')) return 'read';
@@ -36,6 +35,7 @@ export function toolKindOf(name: string): ToolSemanticKind {
     n.includes('create_directory') ||
     n.includes('copy_path') ||
     n.includes('move_path') ||
+    n.includes('delete_path') ||
     n.includes('undo_edit')
   ) {
     return 'edit';
@@ -49,8 +49,7 @@ export function toolKindOf(name: string): ToolSemanticKind {
     n.includes('fetch') ||
     n.includes('open') ||
     n.includes('show') ||
-    n.includes('get') ||
-    n.includes('extract_document')
+    n.includes('get')
   ) {
     return 'read';
   }
@@ -98,7 +97,7 @@ export function summarizeExplorationGroup(tools: ToolEntryItem[]): ExplorationGr
   const stats: ExplorationGroupStats = { readFiles: 0, searches: 0, listings: 0, others: 0 };
   for (const t of tools) {
     const n = t.toolName.toLowerCase();
-    if (n.includes('read') || n.includes('extract_document') || n.includes('open')) {
+    if (n.includes('read') || n.includes('open')) {
       stats.readFiles += 1;
     } else if (n.includes('grep') || n.includes('search') || n.includes('find')) {
       stats.searches += 1;

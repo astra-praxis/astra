@@ -82,9 +82,10 @@ impl PermissionScope {
     }
 }
 
-/// 禁止提升到 Project 级别自动放行的工具（高副作用 / 系统命令 / 配置变更）。
+/// 禁止提升到 Project 级别自动放行的工具（高副作用 / 删除 / 系统命令 / 配置变更）。
 /// 这些工具最多允许 Session 级放行，确保切换会话或重开项目时仍需重新确认。
 pub(crate) const PROJECT_GRANT_BLOCKED_TOOLS: &[&str] = &[
+    "delete_path",
     "shell_execute",
     "shell_background",
     "shell_kill",
@@ -174,12 +175,12 @@ pub(crate) fn build_permission_policy_snapshot(
             },
             requires_approval: if en {
                 vec![
-                    "File writes, edits, copies, moves, and directory creation.".into(),
+                    "File writes, edits, copies, moves, deletes, and directory creation.".into(),
                     "Shell commands, network fetches, MCP config writes, and subagent delegation.".into(),
                 ]
             } else {
                 vec![
-                    "写文件、编辑、复制、移动、创建目录等文件变更。".into(),
+                    "写文件、编辑、复制、移动、删除、创建目录等文件变更。".into(),
                     "Shell 命令、外部网络请求、MCP 配置写入与子任务委托。".into(),
                 ]
             },
@@ -198,10 +199,10 @@ pub(crate) fn build_permission_policy_snapshot(
             .into(),
             allowed: if en {
                 vec![
-                    "Read-only tools and path-scoped file edits inside the current project folder.".into(),
+                    "Read-only tools and path-scoped file edits, moves, and deletes inside the current project folder.".into(),
                 ]
             } else {
-                vec!["只读工具，以及当前项目目录内的文件读写、编辑、移动与建目录。".into()]
+                vec!["只读工具，以及当前项目目录内的文件读写、编辑、移动、删除与建目录。".into()]
             },
             requires_approval: if en {
                 vec![
@@ -520,8 +521,8 @@ pub(crate) struct HubBridge {
 }
 
 /// 已知携带路径参数的工具参数键（覆盖宿主注册的全部路径类工具：
-/// fs_tools 的 path/from/to、doc_tools 的 path/output）。MCP 等外部
-/// 工具的任意参数不在内：含未知键时回退确认，保守不放行。
+/// fs_tools 的 path/from/to 等）。MCP 等外部工具的任意参数不在内：
+/// 含未知键时回退确认，保守不放行。
 pub(crate) const PATH_ARG_KEYS: &[&str] =
     &["path", "from", "to", "output", "file_path", "directory"];
 
@@ -624,12 +625,36 @@ pub(crate) fn paths_in(
         })
 }
 
-/// 工具内部权限请求的可见 id / 序号（与 run_loop 的 tc-* call id 区分）
+/// 工具内部 / 子 Agent 权限请求的可见 id / 序号（与 run_loop 的 tc-* call id 区分）
 static IN_TOOL_PERM_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
 pub(crate) fn in_tool_permission_id() -> String {
     let seq = IN_TOOL_PERM_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
     format!("perm-tool-{seq}")
+}
+
+/// 子 Agent 循环级权限请求的可见 id：使用独立前缀（非 `perm-tool-`），
+/// 既避免并行子 Run 的 `tool_call_id` 碰撞，又让前端保留 Session / Project 授权按钮。
+pub(crate) fn child_run_permission_id() -> String {
+    let seq = IN_TOOL_PERM_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    format!("perm-child-{seq}")
+}
+
+/// 按 `PermissionOrigin` 解析权限请求在宿主层的语义：
+/// - `in_tool`：是否工具内部单次确认（仅允许 `Once`，不走授权表）
+/// - `needs_bridge_event`：是否需要本桥补发 `permission_requested` / `permission_decided`
+/// - `call_id`：前端确认卡与 `PermissionHub::pending` 使用的唯一请求 ID
+pub(crate) fn resolve_permission_request_meta(req: &PermissionRequest) -> (bool, bool, String) {
+    let in_tool = req.is_in_tool();
+    let needs_bridge_event = req.needs_bridge_event();
+    let call_id = if in_tool {
+        in_tool_permission_id()
+    } else if needs_bridge_event {
+        child_run_permission_id()
+    } else {
+        req.tool_call_id.clone()
+    };
+    (in_tool, needs_bridge_event, call_id)
 }
 
 /// 工具内部权限事件的 Envelope 载荷（纯函数便于单测）。run_id 为空：
@@ -715,9 +740,13 @@ impl PermissionBridge for HubBridge {
                 return Decision::Allow;
             }
         }
-        // 循环级请求自带 call.id（PermissionRequested 事件已由 run_loop 发出）；
-        // 工具内部请求（tool_call_id 为空）需要本层补发可见事件。
-        let in_tool = req.tool_call_id.is_empty();
+        // 按 PermissionOrigin 区分顶层 Run / 子 Agent Run / 工具内部单次确认：
+        // - TopLevelRun：run_loop 已发可见事件，复用 req.tool_call_id
+        // - ChildRun：子事件被协调器吞掉，需本桥补发可见事件（perm-child-*），
+        //   同时继承父会话的 Session / Project 授权且允许用户选择授权范围
+        // - InTool：工具内单次付费/敏感确认，需本桥补发事件（perm-tool-*），
+        //   永不走授权表且仅允许 Once
+        let (in_tool, needs_bridge_event, id) = resolve_permission_request_meta(&req);
         // 已授予的会话级 / 项目级权限直接放行（工具内单次付费确认永不走授权表）
         if self.hub.is_granted(
             &self.session_id,
@@ -727,16 +756,12 @@ impl PermissionBridge for HubBridge {
         ) {
             return Decision::Allow;
         }
-        let id = if in_tool {
-            let id = in_tool_permission_id();
+        if needs_bridge_event {
             let event =
                 in_tool_permission_event(&self.session_id, &id, &req.tool_name, &req.summary);
             let _ = self.app.emit("agent-event", &event);
             crate::mobile_bridge::broadcast_event("agent-event", &event);
-            id
-        } else {
-            req.tool_call_id
-        };
+        }
         let rx = self.hub.register_request(
             &self.session_id,
             id.clone(),
@@ -749,7 +774,7 @@ impl PermissionBridge for HubBridge {
             Err(_) => Decision::Deny,
         };
         // 回执 permission_decided：前端确认卡落定（复用既有渲染）
-        if in_tool {
+        if needs_bridge_event {
             let event = in_tool_permission_decided_event(&self.session_id, &id, decision);
             let _ = self.app.emit("agent-event", &event);
             crate::mobile_bridge::broadcast_event("agent-event", &event);
@@ -859,7 +884,7 @@ mod tests {
         assert!(hub.is_granted("s2", Some(&proj), "edit_file", false));
         assert!(!hub.is_granted("s2", Some(Path::new("/tmp/other")), "edit_file", false));
 
-        // 3. High-risk tool (shell_execute) rejects Project scope without consuming pending request
+        // 3. High-risk tools (shell_execute, delete_path) reject Project scope without consuming pending request
         let mut rx3 = hub.register_request(
             "s1",
             "c3".into(),
@@ -877,6 +902,23 @@ mod tests {
         assert_eq!(rx3.try_recv(), Ok(Decision::Allow));
         assert!(hub.is_granted("s1", Some(&proj), "shell_execute", false));
         assert!(!hub.is_granted("s2", Some(&proj), "shell_execute", false));
+
+        let mut rx_del = hub.register_request(
+            "s1",
+            "c3-del".into(),
+            "delete_path",
+            Some(proj.clone()),
+            false,
+        );
+        assert!(hub
+            .decide_with_scope("c3-del", Decision::Allow, PermissionScope::Project)
+            .is_err());
+        assert!(matches!(rx_del.try_recv(), Err(TryRecvError::Empty)));
+        hub.decide_with_scope("c3-del", Decision::Allow, PermissionScope::Session)
+            .unwrap();
+        assert_eq!(rx_del.try_recv(), Ok(Decision::Allow));
+        assert!(hub.is_granted("s1", Some(&proj), "delete_path", false));
+        assert!(!hub.is_granted("s2", Some(&proj), "delete_path", false));
 
         // 4. In-tool paid confirmation only allows Once
         let mut rx4 = hub.register_request(
@@ -911,9 +953,76 @@ mod tests {
         assert!(snap
             .project_grant_blocked_tools
             .contains(&"shell_execute".to_string()));
+        assert!(snap
+            .project_grant_blocked_tools
+            .contains(&"delete_path".to_string()));
         let all = snap.modes.iter().find(|m| m.mode == "all").unwrap();
         assert_eq!(all.risk_level, "high");
         assert!(all.escalation_warning.is_some());
         assert!(!all.always_enforced.is_empty());
+    }
+
+    /// Phase 1A：按 PermissionOrigin 区分顶层 Run / 子 Agent Run / 工具内单次确认，
+    /// 子 Agent 不误降级为 Once，且前端可见 ID 前缀不与 perm-tool- 混淆。
+    #[test]
+    fn permission_origin_routes_top_level_child_and_in_tool_distinctly() {
+        let top = PermissionRequest {
+            tool_call_id: "tc-top-1".into(),
+            tool_name: "edit_file".into(),
+            summary: "edit a.rs".into(),
+            arguments: json!({"path": "a.rs"}),
+            origin: agent_core::PermissionOrigin::TopLevelRun,
+            correlation: agent_core::PermissionCorrelation::default(),
+        };
+        let (in_tool, needs_event, call_id) = resolve_permission_request_meta(&top);
+        assert!(!in_tool);
+        assert!(!needs_event);
+        assert_eq!(call_id, "tc-top-1");
+
+        let child = PermissionRequest {
+            tool_call_id: "tc-child-1".into(),
+            tool_name: "edit_file".into(),
+            summary: "edit a.rs".into(),
+            arguments: json!({"path": "a.rs"}),
+            origin: agent_core::PermissionOrigin::ChildRun,
+            correlation: agent_core::PermissionCorrelation {
+                run_id: Some("run-child".into()),
+                parent_run_id: Some("run-parent".into()),
+                parent_tool_call_id: Some("tc-delegate-1".into()),
+            },
+        };
+        let (child_in_tool, child_needs_event, child_id) = resolve_permission_request_meta(&child);
+        assert!(!child_in_tool);
+        assert!(child_needs_event);
+        assert!(child_id.starts_with("perm-child-"), "got: {child_id}");
+        assert!(!child_id.starts_with("perm-tool-"));
+
+        let in_tool_req = PermissionRequest {
+            tool_call_id: String::new(),
+            tool_name: "generate_image".into(),
+            summary: "generate 1 image".into(),
+            arguments: json!({"prompt": "cat"}),
+            origin: agent_core::PermissionOrigin::InTool,
+            correlation: agent_core::PermissionCorrelation::default(),
+        };
+        let (t_in_tool, t_needs_event, t_id) = resolve_permission_request_meta(&in_tool_req);
+        assert!(t_in_tool);
+        assert!(t_needs_event);
+        assert!(t_id.starts_with("perm-tool-"), "got: {t_id}");
+
+        // 子 Agent 审批支持 Session / Project 授权并被父/子同会话继承
+        let hub = PermissionHub::default();
+        let proj = PathBuf::from("/tmp/astra-child-proj");
+        let mut rx = hub.register_request(
+            "s-child",
+            child_id.clone(),
+            "edit_file",
+            Some(proj.clone()),
+            child_in_tool,
+        );
+        hub.decide_with_scope(&child_id, Decision::Allow, PermissionScope::Session)
+            .unwrap();
+        assert_eq!(rx.try_recv(), Ok(Decision::Allow));
+        assert!(hub.is_granted("s-child", Some(&proj), "edit_file", false));
     }
 }

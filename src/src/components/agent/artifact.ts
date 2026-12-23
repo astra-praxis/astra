@@ -49,6 +49,8 @@ const modeLabels: Record<string, string> = {
   edit: 'agent.artifact-mode.edit',
   copy: 'agent.artifact-mode.copy',
   move: 'agent.artifact-mode.move',
+  delete: 'agent.artifact-mode.delete',
+  undo: 'agent.artifact-mode.undo',
 };
 
 function labelFor(labels: Record<string, string>, key: string): string | undefined {

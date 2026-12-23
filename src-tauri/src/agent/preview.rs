@@ -82,7 +82,7 @@ pub async fn agent_tasks_running(
             }
         })
         .collect();
-    for view in state.tasks.list().await {
+    for view in state.tasks().list().await {
         let running = matches!(
             view.status,
             agent_core::TaskStatus::Created
@@ -159,6 +159,20 @@ pub async fn agent_tasks_running(
     Ok(out)
 }
 
+/// 列出当前及最近的并行协作任务组（TaskGroup）快照（Phase 2 / Phase 5 协作视图数据源）。
+/// 传 `session_id` 时只返回该会话的任务组；不传时返回所有会话的任务组（按创建时间倒序）。
+/// 运行中的子任务条目会自动附带实时活动状态（`activity_status`、`last_tool`）。
+#[tauri::command]
+pub async fn agent_task_groups(
+    state: State<'_, AgentState>,
+    session_id: Option<String>,
+) -> Result<Vec<agent_core::subagent::TaskGroupSnapshot>, String> {
+    Ok(state
+        .subagent_backend
+        .task_groups(session_id.as_deref())
+        .await)
+}
+
 /// 取消一个运行中子任务：process 走 ProcessManager::kill（进程组终止），
 /// 其余走 TaskManager::cancel（Requested = 已受理等提供方确认，不算失败）
 #[tauri::command]
@@ -176,7 +190,7 @@ pub async fn agent_task_cancel(
         }
         return Err(format!("后台进程不存在或已退出: {id}"));
     }
-    match state.tasks.cancel(&agent_core::TaskId(id.clone())).await {
+    match state.tasks().cancel(&agent_core::TaskId(id.clone())).await {
         Ok(agent_core::task::CancelOutcome::Confirmed)
         | Ok(agent_core::task::CancelOutcome::Requested) => Ok(()),
         Ok(agent_core::task::CancelOutcome::Unsupported) => {

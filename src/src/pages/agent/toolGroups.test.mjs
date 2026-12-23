@@ -64,6 +64,8 @@ test('isCollapsibleReadTool only folds completed, clean, non-network read-only t
   );
   assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'edit_file' })), false);
   assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'write_file' })), false);
+  assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'delete_path' })), false);
+  assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'undo_edit' })), false);
   assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'shell_execute' })), false);
   assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'memory_recall' })), false);
   assert.equal(isCollapsibleReadTool(makeTool({ toolName: 'fetch' })), false);
@@ -155,6 +157,8 @@ test('toolHeadlineSummary extracts concise path / command / query summaries', ()
   );
   assert.equal(toolKindOf('shell_execute'), 'term');
   assert.equal(toolKindOf('edit_file'), 'edit');
+  assert.equal(toolKindOf('delete_path'), 'edit');
+  assert.equal(toolKindOf('undo_edit'), 'edit');
 });
 
 test('collectPendingAttention distinguishes permissions from questions and maps displayIndex', () => {

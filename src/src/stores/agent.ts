@@ -239,6 +239,7 @@ export function normalizeEntries(entries: Entry[]): Entry[] {
 function modeToKind(mode: unknown): FileChangeItem['kind'] {
   if (mode === 'create' || mode === 'copy') return 'created';
   if (mode === 'move') return 'moved';
+  if (mode === 'delete') return 'deleted';
   return 'modified';
 }
 

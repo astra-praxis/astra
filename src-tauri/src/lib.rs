@@ -244,6 +244,19 @@ pub fn run() {
                     std::env::consts::OS,
                     std::env::consts::ARCH
                 );
+                // Phase 1B：接入 SqliteTaskStore 并恢复历史任务（失败降级内存态，不阻断启动）
+                if let Err(error) = tauri::async_runtime::block_on(
+                    app.state::<agent::AgentState>().restore_tasks(&dir),
+                ) {
+                    elog!("[tasks] restore failed, using in-memory task manager: {error}");
+                    app_log!(
+                        warn,
+                        "tasks",
+                        "restore failed, using in-memory fallback: {error}"
+                    );
+                } else {
+                    app_log!(info, "tasks", "task store restored");
+                }
             }
 
             // 记忆宿主初始化（astra-memory CME）：加密 SQLite + 主密钥文件。
@@ -439,8 +452,9 @@ pub fn run() {
             // Agent Preview（后台任务预览窗口）
             agent::preview::agent_preview_tasks,
             agent::preview::agent_open_preview,
-            // 运行中子任务（Agent 页执行时间胶囊）
+            // 运行中子任务（Agent 页执行时间胶囊）与并行协作任务组（TaskGroup）
             agent::preview::agent_tasks_running,
+            agent::preview::agent_task_groups,
             agent::preview::agent_task_cancel,
             // User Skills
             skills::user::list_user_skills,

@@ -288,7 +288,18 @@ pub fn run() {
             let menu = Menu::with_items(app, &[&show_item, &separator, &quit_item])?;
 
             let mut tray_builder = TrayIconBuilder::new().tooltip("Astra").menu(&menu);
-            if let Some(icon) = app.default_window_icon() {
+            if let Ok(decoded) = image::load_from_memory_with_format(
+                include_bytes!("../icons/tray-icon.png"),
+                image::ImageFormat::Png,
+            ) {
+                let rgba = decoded.to_rgba8();
+                let (w, h) = rgba.dimensions();
+                tray_builder = tray_builder.icon(tauri::image::Image::new_owned(
+                    rgba.into_raw(),
+                    w,
+                    h,
+                ));
+            } else if let Some(icon) = app.default_window_icon() {
                 tray_builder = tray_builder.icon(icon.clone());
             }
             let _tray = tray_builder

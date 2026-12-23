@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="gTL" x1="220" y1="480" x2="560" y2="200" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#669DF6"/><stop offset="50%" stop-color="#4285F4"/><stop offset="100%" stop-color="#1A73E8"/></linearGradient>
+    <linearGradient id="gTR" x1="512" y1="180" x2="780" y2="460" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#F67267"/><stop offset="50%" stop-color="#EA4335"/><stop offset="100%" stop-color="#D93025"/></linearGradient>
+    <linearGradient id="gRF" x1="740" y1="380" x2="740" y2="620" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#EA4335"/><stop offset="50%" stop-color="#D93025"/><stop offset="100%" stop-color="#B31412"/></linearGradient>
+    <linearGradient id="gBL" x1="250" y1="420" x2="320" y2="690" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#FDE293"/><stop offset="50%" stop-color="#FBBC05"/><stop offset="100%" stop-color="#F29900"/></linearGradient>
+    <linearGradient id="gBC" x1="280" y1="620" x2="560" y2="790" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#5BB974"/><stop offset="50%" stop-color="#34A853"/><stop offset="100%" stop-color="#1E8E3E"/></linearGradient>
+    <linearGradient id="gBR" x1="512" y1="760" x2="740" y2="630" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#34A853"/><stop offset="50%" stop-color="#1E8E3E"/><stop offset="100%" stop-color="#137333"/></linearGradient>
+    <linearGradient id="gTail" x1="515" y1="485" x2="655" y2="610" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="#AECBFA"/><stop offset="100%" stop-color="#669DF6"/></linearGradient>
+    <radialGradient id="gOrbC" cx="36%" cy="28%" r="74%"><stop offset="0%" stop-color="#669DF6"/><stop offset="50%" stop-color="#4285F4"/><stop offset="100%" stop-color="#1A73E8"/></radialGradient>
+    <radialGradient id="gOrbBR" cx="36%" cy="28%" r="74%"><stop offset="0%" stop-color="#FDE293"/><stop offset="50%" stop-color="#FBBC05"/><stop offset="100%" stop-color="#EA8600"/></radialGradient>
+    <filter id="logoShadow" x="-14%" y="-14%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="10" stdDeviation="11" flood-color="#0F172A" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+    <filter id="foldShadow" x="-22%" y="-22%" width="144%" height="144%">
+      <feDropShadow dx="3" dy="5" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.18"/>
+    </filter>
+    <mask id="hexRingMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#000000"/>
+      <path d="M 447.91 208.03 Q 512.00 171.03 576.09 208.03 L 734.54 299.51 Q 798.63 336.51 798.63 410.51 L 798.63 593.49 Q 798.63 667.49 734.54 704.49 L 576.09 795.97 Q 512.00 832.97 447.91 795.97 L 289.46 704.49 Q 225.37 667.49 225.37 593.49 L 225.37 410.51 Q 225.37 336.51 289.46 299.51 Z" fill="#FFFFFF"/>
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="#000000"/>
+      <circle cx="744.63" cy="638.00" r="85.00" fill="#000000"/>
+    </mask>
+    <mask id="tailMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <circle cx="744.63" cy="638.00" r="130.00" fill="#000000"/>
+    </mask>
+  </defs>
+  <g transform="translate(-224.98 -200.84) scale(1.4200)" filter="url(#logoShadow)">
+    <g mask="url(#tailMask)"><path d="M 485.00 527.84 L 666.87 632.84 L 712.87 553.16 L 531.00 448.16 Z" fill="url(#gTail)"/></g>
+    <g mask="url(#hexRingMask)">
+      <rect x="0" y="0" width="512" height="1024" fill="url(#gBL)"/>
+      <rect x="440" y="0" width="584" height="420" fill="url(#gTR)"/>
+      <rect x="512" y="0" width="512" height="1024" fill="url(#gTR)"/>
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="none" stroke="#FFFFFF" stroke-width="4" stroke-opacity="0.30"/>
+      <path d="M 537.68 850.48 L 818.27 688.48 L 732.27 539.52 L 451.68 701.52 Z" fill="url(#gBR)"/>
+      <path d="M 816.63 355.00 C 792.63 418.00, 718.63 436.00, 666.63 472.00 L 666.63 640.00 L 816.63 640.00 Z" fill="url(#gRF)" filter="url(#foldShadow)"/>
+      <path d="M 286.38 702.71 L 478.43 813.59 A 58.00 58.00 0 0 0 536.43 713.13 L 344.38 602.25 A 58.00 58.00 0 0 0 286.38 702.71 Z" fill="url(#gBC)" filter="url(#foldShadow)"/>
+      <path d="M 209.37 540.00 C 231.37 468.00, 299.37 428.00, 341.37 403.49 L 534.14 292.19 A 58.00 58.00 0 0 0 476.14 191.73 L 209.37 324.51 L 209.37 540.00 Z" fill="url(#gTL)" filter="url(#foldShadow)"/>
+    </g>
+    <circle cx="508.00" cy="488.00" r="76.00" fill="url(#gOrbC)" filter="url(#foldShadow)"/>
+    <circle cx="508.00" cy="488.00" r="74.50" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+    <circle cx="744.63" cy="638.00" r="68.00" fill="url(#gOrbBR)" filter="url(#foldShadow)"/>
+    <circle cx="744.63" cy="638.00" r="66.50" stroke="#FFFFFF" stroke-opacity="0.22" stroke-width="2"/>
+  </g>
+</svg>

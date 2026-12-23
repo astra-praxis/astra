@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <linearGradient id="inkDark" x1="220" y1="180" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#232933"/>
+      <stop offset="52%" stop-color="#13171E"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </linearGradient>
+    <linearGradient id="inkDarkAlt" x1="300" y1="580" x2="620" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#202630"/>
+      <stop offset="55%" stop-color="#12161D"/>
+      <stop offset="100%" stop-color="#0A0D12"/>
+    </linearGradient>
+    <radialGradient id="inkOrb" cx="38%" cy="30%" r="74%">
+      <stop offset="0%" stop-color="#29313D"/>
+      <stop offset="52%" stop-color="#13171E"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </radialGradient>
+    <linearGradient id="silverTR" x1="512" y1="170" x2="770" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C0C5CE"/>
+      <stop offset="58%" stop-color="#A1A6B0"/>
+      <stop offset="100%" stop-color="#767C87"/>
+    </linearGradient>
+    <linearGradient id="silverBL" x1="250" y1="410" x2="320" y2="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BCC1CA"/>
+      <stop offset="52%" stop-color="#989EA8"/>
+      <stop offset="100%" stop-color="#6F7580"/>
+    </linearGradient>
+    <linearGradient id="silverTail" x1="520" y1="490" x2="655" y2="610" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BCC1CA"/>
+      <stop offset="100%" stop-color="#9399A4"/>
+    </linearGradient>
+    <filter id="logoShadow" x="-14%" y="-14%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.18"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.10"/>
+    </filter>
+    <filter id="foldShadow" x="-22%" y="-22%" width="144%" height="144%">
+      <feDropShadow dx="3" dy="6" stdDeviation="7" flood-color="#000000" flood-opacity="0.30"/>
+    </filter>
+    <mask id="hexRingMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#000000"/>
+      <path d="M 447.91 208.03 Q 512.00 171.03 576.09 208.03 L 734.54 299.51 Q 798.63 336.51 798.63 410.51 L 798.63 593.49 Q 798.63 667.49 734.54 704.49 L 576.09 795.97 Q 512.00 832.97 447.91 795.97 L 289.46 704.49 Q 225.37 667.49 225.37 593.49 L 225.37 410.51 Q 225.37 336.51 289.46 299.51 Z" fill="#FFFFFF"/>
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="#000000"/>
+      <circle cx="744.63" cy="638.00" r="85.00" fill="#000000"/>
+    </mask>
+    <mask id="tailMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <circle cx="744.63" cy="638.00" r="130.00" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <g transform="translate(20.48 30.48) scale(0.9600)" filter="url(#logoShadow)">
+    <g mask="url(#tailMask)">
+      <path d="M 485.00 527.84 L 666.87 632.84 L 712.87 553.16 L 531.00 448.16 Z" fill="url(#silverTail)"/>
+    </g>
+    <g mask="url(#hexRingMask)">
+      <rect x="0" y="0" width="512" height="1024" fill="url(#silverBL)"/>
+      <rect x="512" y="0" width="512" height="1024" fill="url(#silverTR)"/>
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-opacity="0.38"/>
+      <path d="M 537.68 850.48 L 818.27 688.48 L 732.27 539.52 L 451.68 701.52 Z" fill="url(#inkDark)"/>
+      <path d="M 816.63 355.00 C 792.63 418.00, 718.63 436.00, 666.63 472.00 L 666.63 640.00 L 816.63 640.00 Z" fill="url(#inkDark)" filter="url(#foldShadow)"/>
+      <path d="M 286.38 702.71 L 478.43 813.59 A 58.00 58.00 0 0 0 536.43 713.13 L 344.38 602.25 A 58.00 58.00 0 0 0 286.38 702.71 Z" fill="url(#inkDarkAlt)" filter="url(#foldShadow)"/>
+      <path d="M 209.37 540.00 C 231.37 468.00, 299.37 428.00, 341.37 403.49 L 534.14 292.19 A 58.00 58.00 0 0 0 476.14 191.73 L 209.37 324.51 L 209.37 540.00 Z" fill="url(#inkDark)" filter="url(#foldShadow)"/>
+    </g>
+    <circle cx="508.00" cy="488.00" r="76.00" fill="url(#inkOrb)" filter="url(#foldShadow)"/>
+    <circle cx="508.00" cy="488.00" r="74.50" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2"/>
+    <circle cx="744.63" cy="638.00" r="68.00" fill="url(#inkOrb)" filter="url(#foldShadow)"/>
+    <circle cx="744.63" cy="638.00" r="66.50" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2"/>
+  </g>
+</svg>

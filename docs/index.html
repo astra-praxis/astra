@@ -4,45 +4,43 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <!--
-  Replaceable images
-  ------------------
-  icon.png       Official A logo.
-  og-image.png   Social card, 1200×630.
-
-  PRODUCT_IMAGES is the first assignment in the script at the bottom.
-  Set heroWindow or workingUi to a screenshot path to replace that HTML mock.
-  Leave the string empty to keep the mock. A broken path falls back to the mock.
-  A replaced window is a picture: the approve/refuse demo stops being clickable.
+  Brand assets in docs/
+  ---------------------
+  logo.svg       Official colorful hexagonal Astra vector logo
+  logo-mono.svg  Monochrome variant
+  icon.png       PNG fallback / apple-touch-icon
+  og-image.png   Social share card (1200×630)
 -->
-<title>Astra — 装在你电脑上的桌面 Agent</title>
-<meta name="description" content="Astra 是装在自己电脑上的桌面 Agent。它能改文件、跑命令、查资料。写入和执行会停在会话里，等你点批准或拒绝。记忆加密留在本机，支持 MCP 与技能。" />
-<meta name="keywords" content="Astra, AI Agent, 桌面, macOS, Windows, Linux, MCP, 本地优先" />
+<title>Astra — 本地优先的桌面 AI 编码 Agent</title>
+<meta name="description" content="Astra 是本地优先的桌面 AI 编码 Agent，基于 Tauri 2 与 Rust 内核 astra-core。文件、密钥与机器都留在你自己手里；四层权限链、多会话并行、本地加密记忆与手机扫码审批。" />
+<meta name="keywords" content="Astra, AI Agent, Coding Agent, Tauri, Rust, macOS, Windows, Linux, MCP, 本地优先, Local-first" />
 <meta name="author" content="Astra Contributors" />
 <meta name="robots" content="index, follow" />
-<meta name="theme-color" content="#f7f8fc" media="(prefers-color-scheme: light)" />
-<meta name="theme-color" content="#0a0c12" media="(prefers-color-scheme: dark)" />
+<meta name="theme-color" content="#f7f8fa" media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content="#0a0b0f" media="(prefers-color-scheme: dark)" />
 <link rel="canonical" href="https://astra-praxis.github.io/astra/" />
+<link rel="icon" type="image/svg+xml" href="logo.svg" />
 <link rel="icon" type="image/png" href="icon.png" />
 <link rel="apple-touch-icon" href="icon.png" />
 
 <meta property="og:type" content="website" />
 <meta property="og:site_name" content="Astra" />
-<meta property="og:title" content="Astra — 装在你电脑上的桌面 Agent" />
-<meta property="og:description" content="能改文件、跑命令。写入和执行停在会话里，等你批准。记忆留在本机。" />
+<meta property="og:title" content="Astra — 本地优先的桌面 AI 编码 Agent" />
+<meta property="og:description" content="文件、密钥、机器都留在你自己手里。四层权限链审批、多会话并行、本地加密记忆与手机扫码遥控。" />
 <meta property="og:url" content="https://astra-praxis.github.io/astra/" />
 <meta property="og:image" content="https://astra-praxis.github.io/astra/og-image.png" />
 <meta property="og:image:type" content="image/png" />
 <meta property="og:image:width" content="1200" />
 <meta property="og:image:height" content="630" />
-<meta property="og:image:alt" content="Astra 的会话窗口，适用于 macOS、Windows 和 Linux" />
+<meta property="og:image:alt" content="Astra 桌面 Agent 宣传图，支持 macOS、Windows 与 Linux" />
 <meta property="og:locale" content="zh_CN" />
 <meta property="og:locale:alternate" content="en_US" />
 
 <meta name="twitter:card" content="summary_large_image" />
-<meta name="twitter:title" content="Astra — 装在你电脑上的桌面 Agent" />
-<meta name="twitter:description" content="能改文件、跑命令。写入和执行停在会话里，等你批准。记忆留在本机。" />
+<meta name="twitter:title" content="Astra — 本地优先的桌面 AI 编码 Agent" />
+<meta name="twitter:description" content="文件、密钥、机器都留在你自己手里。四层权限链审批、多会话并行、本地加密记忆与手机扫码遥控。" />
 <meta name="twitter:image" content="https://astra-praxis.github.io/astra/og-image.png" />
-<meta name="twitter:image:alt" content="Astra 的会话窗口，适用于 macOS、Windows 和 Linux" />
+<meta name="twitter:image:alt" content="Astra 桌面 Agent 宣传图，支持 macOS、Windows 与 Linux" />
 
 <script type="application/ld+json" id="ldjson">
 {
@@ -51,1166 +49,1570 @@
   "name": "Astra",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Windows, Linux",
+  "license": "https://www.apache.org/licenses/LICENSE-2.0",
   "url": "https://astra-praxis.github.io/astra/",
   "image": "https://astra-praxis.github.io/astra/og-image.png",
   "downloadUrl": "https://github.com/astra-praxis/astra/releases/latest",
-  "description": "Astra 是装在自己电脑上的桌面 Agent。它能改文件、跑命令、查资料。写入和执行会停在会话里，等你点批准或拒绝。记忆加密留在本机。",
+  "description": "Astra 是本地优先的桌面 AI 编码 Agent，文件、密钥与机器都留在你自己手里。",
   "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
-  "featureList": ["编辑文件", "写入和命令等待批准", "记忆加密留在本机", "MCP 与技能", "多会话并行", "检查点恢复", "产物集中查看", "手机扫码遥控"]
+  "featureList": [
+    "真实工作目录读写与 diff 预览",
+    "四层权限链审批，永不自动放行 shell",
+    "多会话并行与 SQLite 持久化",
+    "~/.astra 信封加密长期记忆",
+    "MCP 扩展与 / 技能系统",
+    "检查点回滚与工作区快照",
+    "手机扫码绑定与锁屏审批",
+    "astra-daemon 无头服务器部署"
+  ]
 }
 </script>
+
 <style>
   :root {
     color-scheme: light;
-    --bg: #f7f8fc;
-    --bg-deep: #eff1f8;
+    /* Neutral architectural foundation */
+    --bg: #f7f8fa;
+    --bg-subtle: #eff1f5;
     --surface: #ffffff;
-    --surface-2: #fbfbfe;
-    --ink: #15182a;
-    --secondary: #515b76;
-    --muted: #8a93aa;
-    --line: #e3e7f2;
-    --line-strong: #d3d9ea;
-    --divider: #eef1f8;
-    --accent: #6366f1;
-    --accent-deep: #4f46e5;
-    --accent-ink: #4338ca;
-    --accent-soft: #eef0fe;
-    --accent-line: #d6d9fb;
-    --good: #0f9d6e;
-    --good-soft: #e8f8f1;
-    --warn: #b27300;
-    --warn-soft: #fdf3e2;
-    --bad: #c0392b;
-    --bad-soft: #fdeceb;
-    --sidebar: #0d1120;
-    --side-text: #8b93ad;
-    --side-strong: #dfe3f0;
-    --user: #0d1120;
-    --user-text: #dfe3f0;
-    --shadow-sm: 0 1px 2px rgba(20, 24, 48, .05);
-    --shadow-card: 0 10px 30px -12px rgba(20, 26, 60, .18);
-    --shadow-window: 0 30px 70px -24px rgba(16, 20, 48, .32);
-    --font: Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
-    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
-    --radius: 14px;
-    --max: 1080px;
+    --surface-raised: #ffffff;
+    --ink: #111318;
+    --ink-2: #4b5565;
+    --ink-3: #7d8697;
+    --line: rgba(17, 19, 24, 0.08);
+    --line-strong: rgba(17, 19, 24, 0.14);
+    --line-faint: rgba(17, 19, 24, 0.05);
+
+    /* Astra geometric logo 4-color accents (used with restraint) */
+    --blue: #2f7cf6;
+    --blue-ink: #1d5ed1;
+    --blue-soft: rgba(47, 124, 246, 0.09);
+    --blue-line: rgba(47, 124, 246, 0.24);
+
+    --green: #189a56;
+    --green-soft: rgba(24, 154, 86, 0.1);
+    --green-line: rgba(24, 154, 86, 0.24);
+
+    --amber: #c98600;
+    --amber-dot: #f4b400;
+    --amber-soft: rgba(244, 180, 0, 0.13);
+    --amber-line: rgba(244, 180, 0, 0.34);
+
+    --red: #d93f32;
+    --red-soft: rgba(224, 70, 58, 0.09);
+    --red-line: rgba(224, 70, 58, 0.24);
+
+    /* Mock window tokens (aligned with Astra AppLayout & _variables.scss) */
+    --win-bg: #f3f4f8;
+    --win-sidebar: #ffffff;
+    --win-sidebar-border: #eef0f6;
+    --win-sidebar-hover: #f6f7fb;
+    --win-active: #6366f1;
+    --win-user: #e8e8fd;
+    --win-user-border: #d0d1fb;
+    --win-user-ink: #1c2233;
+    --win-code: #10131f;
+    --term-bg: #0f1218;
+    --term-ink: #e2e7f0;
+
+    --shadow-xs: 0 1px 2px rgba(16, 19, 25, 0.04);
+    --shadow-sm: 0 4px 16px -6px rgba(16, 19, 25, 0.08), 0 1px 2px rgba(16, 19, 25, 0.04);
+    --shadow-lg: 0 36px 80px -28px rgba(16, 19, 25, 0.22), 0 10px 30px -14px rgba(16, 19, 25, 0.08);
+    --shadow-btn: 0 10px 24px -10px rgba(47, 124, 246, 0.55);
+
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", "Segoe UI", "Microsoft YaHei", sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
+    --radius-sm: 9px;
+    --radius: 16px;
+    --radius-lg: 22px;
+    --max: 1120px;
   }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --bg: #0a0b0f;
+    --bg-subtle: #0f1117;
+    --surface: #12141b;
+    --surface-raised: #171a23;
+    --ink: #f1f3f8;
+    --ink-2: #a3abbc;
+    --ink-3: #6e7789;
+    --line: rgba(255, 255, 255, 0.085);
+    --line-strong: rgba(255, 255, 255, 0.15);
+    --line-faint: rgba(255, 255, 255, 0.05);
+
+    --blue: #5294ff;
+    --blue-ink: #8cb7ff;
+    --blue-soft: rgba(82, 148, 255, 0.14);
+    --blue-line: rgba(82, 148, 255, 0.32);
+
+    --green: #3ccb7f;
+    --green-soft: rgba(60, 203, 127, 0.13);
+    --green-line: rgba(60, 203, 127, 0.28);
+
+    --amber: #f6c445;
+    --amber-dot: #f6c445;
+    --amber-soft: rgba(246, 196, 69, 0.13);
+    --amber-line: rgba(246, 196, 69, 0.3);
+
+    --red: #ff6b5e;
+    --red-soft: rgba(255, 107, 94, 0.12);
+    --red-line: rgba(255, 107, 94, 0.28);
+
+    --win-bg: #0b0d16;
+    --win-sidebar: #000000;
+    --win-sidebar-border: rgba(255, 255, 255, 0.08);
+    --win-sidebar-hover: rgba(255, 255, 255, 0.07);
+    --win-active: #6366f1;
+    --win-user: #262b4d;
+    --win-user-border: #333a63;
+    --win-user-ink: #e5e7f2;
+    --win-code: #141828;
+    --term-bg: #07080c;
+    --term-ink: #e5eaf2;
+
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+    --shadow-sm: 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+    --shadow-lg: 0 42px 100px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255,255,255,0.06);
+    --shadow-btn: 0 10px 28px -10px rgba(82, 148, 255, 0.5);
+  }
+
   @media (prefers-color-scheme: dark) {
-    :root {
+    :root:not([data-theme="light"]) {
       color-scheme: dark;
-      --bg: #0a0c12;
-      --bg-deep: #07080d;
-      --surface: #12151d;
-      --surface-2: #151922;
-      --ink: #e9ecf4;
-      --secondary: #a4adc1;
-      --muted: #79839a;
-      --line: rgba(255, 255, 255, .09);
-      --line-strong: rgba(255, 255, 255, .16);
-      --divider: rgba(255, 255, 255, .06);
-      --accent: #818cf8;
-      --accent-deep: #a5b0ff;
-      --accent-ink: #c3caff;
-      --accent-soft: rgba(129, 140, 248, .12);
-      --accent-line: rgba(129, 140, 248, .3);
-      --good: #4ade9f;
-      --good-soft: rgba(74, 222, 159, .12);
-      --warn: #f0b64b;
-      --warn-soft: rgba(240, 182, 75, .12);
-      --bad: #f0857a;
-      --bad-soft: rgba(240, 133, 122, .12);
-      --sidebar: #07080c;
-      --side-text: #8e96a8;
-      --side-strong: #e6e8ee;
-      --user: #1b2030;
-      --user-text: #e7e9f0;
-      --shadow-sm: 0 1px 2px rgba(0, 0, 0, .4);
-      --shadow-card: 0 18px 40px -18px rgba(0, 0, 0, .7);
-      --shadow-window: 0 40px 90px -30px rgba(0, 0, 0, .8);
+      --bg: #0a0b0f;
+      --bg-subtle: #0f1117;
+      --surface: #12141b;
+      --surface-raised: #171a23;
+      --ink: #f1f3f8;
+      --ink-2: #a3abbc;
+      --ink-3: #6e7789;
+      --line: rgba(255, 255, 255, 0.085);
+      --line-strong: rgba(255, 255, 255, 0.15);
+      --line-faint: rgba(255, 255, 255, 0.05);
+
+      --blue: #5294ff;
+      --blue-ink: #8cb7ff;
+      --blue-soft: rgba(82, 148, 255, 0.14);
+      --blue-line: rgba(82, 148, 255, 0.32);
+
+      --green: #3ccb7f;
+      --green-soft: rgba(60, 203, 127, 0.13);
+      --green-line: rgba(60, 203, 127, 0.28);
+
+      --amber: #f6c445;
+      --amber-dot: #f6c445;
+      --amber-soft: rgba(246, 196, 69, 0.13);
+      --amber-line: rgba(246, 196, 69, 0.3);
+
+      --red: #ff6b5e;
+      --red-soft: rgba(255, 107, 94, 0.12);
+      --red-line: rgba(255, 107, 94, 0.28);
+
+      --win-bg: #0b0d16;
+      --win-sidebar: #000000;
+      --win-sidebar-border: rgba(255, 255, 255, 0.08);
+      --win-sidebar-hover: rgba(255, 255, 255, 0.07);
+      --win-active: #6366f1;
+      --win-user: #262b4d;
+      --win-user-border: #333a63;
+      --win-user-ink: #e5e7f2;
+      --win-code: #141828;
+      --term-bg: #07080c;
+      --term-ink: #e5eaf2;
+
+      --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.35);
+      --shadow-sm: 0 10px 28px -12px rgba(0, 0, 0, 0.55);
+      --shadow-lg: 0 42px 100px -30px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255,255,255,0.06);
+      --shadow-btn: 0 10px 28px -10px rgba(82, 148, 255, 0.5);
     }
   }
 
   *, *::before, *::after { box-sizing: border-box; }
   html { scroll-behavior: smooth; }
-  @media (prefers-reduced-motion: reduce) {
-    html { scroll-behavior: auto; }
-  }
+  @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+
   body {
     margin: 0;
     background: var(--bg);
     color: var(--ink);
     font-family: var(--font);
     font-size: 15px;
-    line-height: 1.6;
+    line-height: 1.62;
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
     overflow-x: hidden;
+    transition: background-color 0.25s ease, color 0.25s ease;
   }
+
   a { color: inherit; }
   button { font-family: inherit; }
-  img { max-width: 100%; }
-  ::selection { background: var(--accent-line); }
-  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
-  .container { max-width: var(--max); margin: 0 auto; padding: 0 24px; }
+  img { max-width: 100%; display: block; }
+  code, pre { font-family: var(--mono); }
+  ::selection { background: var(--blue-soft); color: var(--blue-ink); }
+  :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; border-radius: 6px; }
+
   .sr-only {
     position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0;
     overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
   }
 
-  /* ---------- header ---------- */
+  .container { max-width: var(--max); margin: 0 auto; padding: 0 28px; }
+
+  /* Subtle background grid pattern for editorial precision */
+  .grid-backdrop {
+    position: absolute; inset: 0 0 auto; height: 760px; pointer-events: none; z-index: 0;
+    background-image:
+      linear-gradient(to right, var(--line-faint) 1px, transparent 1px),
+      linear-gradient(to bottom, var(--line-faint) 1px, transparent 1px);
+    background-size: 48px 48px;
+    mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 30%, transparent 100%);
+    -webkit-mask-image: radial-gradient(ellipse 80% 70% at 50% 0%, #000 30%, transparent 100%);
+  }
+
+  /* 4-node ambient aura echoing Astra's new geometric logo */
+  .aura {
+    position: absolute; inset: -180px 0 auto; height: 640px; pointer-events: none; z-index: 0;
+    background:
+      radial-gradient(520px 300px at 32% 18%, rgba(47, 124, 246, 0.13), transparent 72%),
+      radial-gradient(460px 260px at 68% 14%, rgba(224, 70, 58, 0.085), transparent 70%),
+      radial-gradient(440px 240px at 56% 42%, rgba(244, 180, 0, 0.08), transparent 72%),
+      radial-gradient(460px 260px at 42% 48%, rgba(24, 154, 86, 0.085), transparent 74%);
+    filter: blur(22px);
+  }
+
+  /* ---------- Sticky Header ---------- */
   .site-head {
-    position: sticky; top: 0; z-index: 20;
-    background: color-mix(in srgb, var(--bg) 86%, transparent);
-    backdrop-filter: saturate(180%) blur(12px);
-    -webkit-backdrop-filter: saturate(180%) blur(12px);
-    border-bottom: 1px solid var(--divider);
+    position: sticky; top: 0; z-index: 40;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: saturate(180%) blur(16px);
+    -webkit-backdrop-filter: saturate(180%) blur(16px);
+    border-bottom: 1px solid var(--line-faint);
   }
   .head-inner {
-    max-width: var(--max); margin: 0 auto; padding: 11px 24px;
+    max-width: var(--max); margin: 0 auto; padding: 12px 28px;
     display: flex; align-items: center; gap: 20px;
   }
   .brand {
-    display: inline-flex; align-items: center; gap: 9px;
-    text-decoration: none; font-weight: 700; font-size: 16px; letter-spacing: -.01em;
+    display: inline-flex; align-items: center; gap: 10px;
+    text-decoration: none; font-weight: 700; font-size: 16.5px; letter-spacing: -0.02em;
   }
-  .brand img { width: 26px; height: 26px; border-radius: 7px; display: block; }
+  .brand img { width: 28px; height: 28px; }
+  .brand-tag {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 600;
+    padding: 2px 7px; border-radius: 999px;
+    border: 1px solid var(--line); color: var(--ink-3);
+    background: var(--surface);
+  }
   .nav { margin-left: auto; display: flex; align-items: center; gap: 4px; }
   .nav a {
-    position: relative; padding: 7px 10px; border-radius: 8px;
-    color: var(--secondary); text-decoration: none; font-size: 14px; font-weight: 500;
-    transition: color .18s ease, background .18s ease;
+    padding: 6px 11px; border-radius: 8px;
+    text-decoration: none; font-size: 13.5px; font-weight: 500;
+    color: var(--ink-2);
+    transition: color 0.16s ease, background 0.16s ease;
   }
   .nav a:hover { color: var(--ink); background: var(--surface); }
-  .nav a.go {
-    margin-left: 6px; color: #fff; background: var(--accent); font-weight: 600;
-    box-shadow: var(--shadow-sm);
+  .icon-btn {
+    width: 32px; height: 32px; margin-left: 4px;
+    display: inline-flex; align-items: center; justify-content: center;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2); cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease, background 0.16s ease;
   }
-  .nav a.go:hover { background: var(--accent-deep); color: #fff; }
-  .lang {
-    margin-left: 4px; height: 32px; padding: 0 11px; border-radius: 8px;
-    border: 1px solid var(--line); background: var(--surface); color: var(--secondary);
-    font-size: 13px; font-weight: 650; letter-spacing: .02em; cursor: pointer;
-    transition: border-color .18s ease, color .18s ease;
+  .icon-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .lang-btn {
+    height: 32px; padding: 0 10px; margin-left: 4px;
+    border-radius: 8px; border: 1px solid var(--line);
+    background: var(--surface); color: var(--ink-2);
+    font-size: 12.5px; font-weight: 650; letter-spacing: 0.02em; cursor: pointer;
+    transition: border-color 0.16s ease, color 0.16s ease;
   }
-  .lang:hover { border-color: var(--line-strong); color: var(--ink); }
+  .lang-btn:hover { border-color: var(--line-strong); color: var(--ink); }
+  .nav a.nav-cta {
+    margin-left: 8px; height: 32px; padding: 0 13px;
+    display: inline-flex; align-items: center;
+    border-radius: 8px; background: var(--ink); color: var(--bg);
+    font-size: 13px; font-weight: 600;
+    transition: opacity 0.16s ease, transform 0.16s ease;
+  }
+  .nav a.nav-cta:hover { opacity: 0.88; transform: translateY(-1px); background: var(--ink); color: var(--bg); }
 
-  /* ---------- hero ---------- */
-  .hero { position: relative; padding: 62px 0 8px; overflow: clip; }
-  .hero::before {
-    content: ""; position: absolute; inset: -160px 0 auto; height: 620px; z-index: 0;
-    background:
-      radial-gradient(760px 320px at 50% 0%, var(--accent-soft), transparent 70%),
-      radial-gradient(480px 220px at 82% 12%, color-mix(in srgb, var(--accent) 8%, transparent), transparent 72%);
-    pointer-events: none;
-  }
+  /* ---------- Hero ---------- */
+  .hero { position: relative; padding: 72px 0 24px; overflow: clip; }
   .hero > .container { position: relative; z-index: 1; }
-  .hero-copy { max-width: 760px; margin: 0 auto; text-align: center; }
-  .eyebrow {
+  .hero-copy { max-width: 780px; margin: 0 auto; text-align: center; }
+
+  .hero-badge {
     display: inline-flex; align-items: center; gap: 8px;
-    padding: 5px 11px; border-radius: 999px;
-    border: 1px solid var(--accent-line); background: var(--accent-soft);
-    color: var(--accent-ink); font-family: var(--mono); font-size: 11.5px;
-    font-weight: 600; letter-spacing: .12em; text-transform: uppercase;
+    padding: 4px 12px 4px 6px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--surface);
+    box-shadow: var(--shadow-xs);
+    font-size: 12.5px; font-weight: 500; color: var(--ink-2);
+    text-decoration: none;
+    transition: border-color 0.18s ease, transform 0.18s ease;
   }
-  .eyebrow .pulse { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+  .hero-badge:hover { border-color: var(--line-strong); transform: translateY(-1px); }
+  .badge-dots { display: inline-flex; align-items: center; gap: 3px; padding: 4px 6px; border-radius: 999px; background: var(--bg-subtle); }
+  .badge-dots i { width: 6px; height: 6px; border-radius: 50%; display: block; }
+  .badge-dots i:nth-child(1) { background: var(--blue); }
+  .badge-dots i:nth-child(2) { background: var(--red); }
+  .badge-dots i:nth-child(3) { background: var(--amber-dot); }
+  .badge-dots i:nth-child(4) { background: var(--green); }
+  .hero-badge .ver { font-family: var(--mono); font-size: 11.5px; font-weight: 600; color: var(--ink); }
+
   h1 {
-    margin: 20px 0 0; font-size: clamp(34px, 5.6vw, 56px); line-height: 1.06;
-    font-weight: 720; letter-spacing: -.035em;
+    margin: 24px 0 0;
+    font-size: clamp(36px, 5.8vw, 62px);
+    line-height: 1.07;
+    font-weight: 760;
+    letter-spacing: -0.04em;
+    text-wrap: balance;
   }
   h1 .hl {
-    background: linear-gradient(96deg, var(--accent), color-mix(in srgb, var(--accent) 55%, #a855f7));
+    background: linear-gradient(100deg, var(--blue) 0%, #5b6cf9 48%, var(--green) 100%);
     -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .hero-lede {
-    margin: 18px auto 0; max-width: 60ch;
-    color: var(--secondary); font-size: 16.5px; line-height: 1.72;
+  .hero-sub {
+    margin: 20px auto 0; max-width: 56ch;
+    font-size: 17px; line-height: 1.68; color: var(--ink-2);
+    text-wrap: balance;
   }
-  .hero-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 26px; justify-content: center; }
+  .hero-actions {
+    margin-top: 30px; display: flex; flex-wrap: wrap; gap: 10px;
+    align-items: center; justify-content: center;
+  }
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
-    height: 42px; padding: 0 20px; border-radius: 11px;
-    text-decoration: none; font-size: 14.5px; font-weight: 650; letter-spacing: -.005em;
-    border: 1px solid transparent;
-    transition: transform .18s cubic-bezier(.2,.7,.2,1), box-shadow .2s ease, background .2s ease, border-color .2s ease;
+    height: 44px; padding: 0 22px; border-radius: 12px;
+    font-size: 14.5px; font-weight: 650; letter-spacing: -0.01em;
+    text-decoration: none; border: 1px solid transparent; cursor: pointer;
+    transition: transform 0.16s cubic-bezier(0.2, 0.7, 0.2, 1), background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
   }
-  .btn svg { width: 16px; height: 16px; }
+  .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
   .btn-primary {
-    background: var(--accent); color: #fff;
-    box-shadow: 0 8px 22px -10px color-mix(in srgb, var(--accent) 80%, transparent);
+    background: var(--blue); color: #fff;
+    box-shadow: var(--shadow-btn);
   }
-  .btn-primary:hover { background: var(--accent-deep); transform: translateY(-1px); }
-  .btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
-  .btn-ghost:hover { border-color: var(--accent-line); color: var(--accent-ink); transform: translateY(-1px); }
+  .btn-primary:hover { filter: brightness(0.95); transform: translateY(-1.5px); }
+  .btn-secondary {
+    background: var(--surface); color: var(--ink);
+    border-color: var(--line-strong); box-shadow: var(--shadow-xs);
+  }
+  .btn-secondary:hover { border-color: var(--ink-3); transform: translateY(-1.5px); }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 22px 0 0; justify-content: center; }
-  .chip {
-    display: inline-flex; align-items: center; gap: 6px;
-    padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line);
-    background: var(--surface-2); color: var(--secondary); font-size: 12.5px; font-weight: 500;
+  .hero-meta {
+    margin-top: 18px; display: flex; flex-wrap: wrap; gap: 14px;
+    align-items: center; justify-content: center;
+    font-size: 12.5px; color: var(--ink-3);
   }
-  .chip svg { width: 13px; height: 13px; color: var(--muted); }
-  .chip .k { width: 6px; height: 6px; border-radius: 50%; background: var(--good); }
+  .hero-meta span { display: inline-flex; align-items: center; gap: 6px; }
+  .hero-meta svg { width: 13px; height: 13px; }
+  .hero-meta a { color: var(--ink-2); text-decoration: none; border-bottom: 1px dashed var(--line-strong); }
+  .hero-meta a:hover { color: var(--ink); border-bottom-color: var(--ink); }
 
-  /* ---------- window mock ---------- */
-  .stage { position: relative; margin-top: 44px; }
-  .stage::after {
-    content: ""; position: absolute; inset: auto 8% -26px; height: 90px; z-index: -1;
-    background: radial-gradient(60% 100% at 50% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 72%);
-    filter: blur(6px); pointer-events: none;
-  }
+  /* ---------- Interactive Desktop App Window (matches real AppLayout + AgentPage) ---------- */
+  .stage { position: relative; margin-top: 52px; }
   .win {
-    display: flex; flex-direction: column;
-    background: var(--bg);
-    border: 1px solid var(--line);
-    border-radius: 16px;
+    background: var(--win-bg);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-lg);
     overflow: hidden;
-    box-shadow: var(--shadow-window);
+    box-shadow: var(--shadow-lg);
     text-align: left;
-    color: var(--ink);
   }
-  .win .tb {
-    height: 46px; flex-shrink: 0;
-    display: grid; grid-template-columns: 1fr auto 1fr; align-items: center;
-    padding: 0 14px; background: var(--surface); border-bottom: 1px solid var(--divider);
+  /* macOS Overlay Title Bar */
+  .win-top {
+    height: 40px; padding: 0 12px 0 14px;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    user-select: none;
   }
-  .lights { display: flex; gap: 7px; }
+  .win-top-left, .win-top-right { display: flex; align-items: center; gap: 6px; min-width: 0; }
+  .lights { display: flex; gap: 7px; margin-right: 10px; }
   .lights i { width: 11px; height: 11px; border-radius: 50%; display: block; }
   .lights i:nth-child(1) { background: #ff5f57; }
   .lights i:nth-child(2) { background: #febc2e; }
   .lights i:nth-child(3) { background: #28c840; }
-  .tb b {
-    display: inline-flex; align-items: center; gap: 7px;
-    font-size: 13px; font-weight: 700; letter-spacing: .22em;
+  .tb-btn {
+    height: 26px; min-width: 26px; padding: 0 6px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    border-radius: 6px; border: 1px solid transparent;
+    background: transparent; color: var(--ink-2);
+    font-size: 12px; font-weight: 500;
   }
-  .tb img { width: 17px; height: 17px; border-radius: 4px; display: block; }
-  .win-body { display: flex; min-height: 0; }
-  .side {
-    width: 208px; flex-shrink: 0; background: var(--sidebar); color: var(--side-text);
-    display: flex; flex-direction: column; border-right: 1px solid rgba(255,255,255,.07);
+  .tb-btn svg { width: 14px; height: 14px; flex-shrink: 0; }
+  .tb-search {
+    padding: 0 8px; border-color: var(--line); background: var(--bg-subtle);
+    color: var(--ink-3); font-size: 11.5px;
   }
-  .side-h {
-    display: flex; align-items: center; gap: 10px; padding: 16px 14px 10px;
-    color: var(--side-strong); font-weight: 700; font-size: 16px;
+  .tb-search kbd {
+    font-family: var(--mono); font-size: 10px; padding: 0 4px; border-radius: 4px;
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-3);
   }
-  .side-h img { width: 26px; height: 26px; border-radius: 7px; }
-  .side nav { display: flex; flex-direction: column; gap: 3px; padding: 8px; }
-  .side nav .item {
-    display: flex; align-items: center; gap: 10px;
-    padding: 9px 12px; border-radius: 10px; font-size: 13.5px; font-weight: 500;
+  .tb-relay {
+    padding: 0 9px; border-color: var(--green-line); background: var(--green-soft);
+    color: var(--green); font-size: 11.5px; font-weight: 600;
   }
-  .side nav .item.on { background: var(--accent); color: #fff; box-shadow: 0 6px 16px -8px rgba(99,102,241,.8); }
-  .side nav .item.soon { color: var(--side-text); }
-  .side svg { width: 17px; height: 17px; flex: 0 0 17px; }
-  .side-f {
-    margin-top: auto; display: flex; align-items: center; gap: 9px;
-    padding: 10px 9px; border-top: 1px solid rgba(255,255,255,.07);
-    color: var(--side-strong); font-size: 12.5px;
+  .tb-relay-icon { position: relative; display: inline-flex; }
+  .tb-relay-dot {
+    position: absolute; right: -2px; bottom: -1px;
+    width: 6px; height: 6px; border-radius: 50%;
+    background: var(--green); box-shadow: 0 0 0 1.5px var(--surface);
   }
-  .av {
-    width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-    background: linear-gradient(135deg, #6366f1, #a855f7); color: #fff; font-size: 11.5px; font-weight: 650; flex-shrink: 0;
+
+  .win-body { display: flex; min-height: 448px; }
+
+  /* Global Sidebar: + New Chat + Time-bucketed Session History (no nav menu) */
+  .win-side {
+    width: 228px; flex-shrink: 0;
+    background: var(--win-sidebar);
+    border-right: 1px solid var(--win-sidebar-border);
+    display: flex; flex-direction: column;
+    padding: 12px 10px;
   }
-  .col { flex: 1; min-width: 0; display: flex; flex-direction: column; background: var(--bg); }
-  .tabs { display: flex; align-items: flex-end; gap: 3px; padding: 7px 9px 0; }
-  .tab {
-    display: flex; align-items: center; gap: 6px; max-width: 200px; min-width: 0;
-    padding: 6px 7px 6px 10px; font-size: 12px; color: var(--secondary);
-    background: var(--bg-deep); border: 1px solid transparent; border-bottom: none;
-    border-radius: 9px 9px 0 0;
+  .side-new {
+    width: 100%; display: inline-flex; align-items: center; gap: 7px;
+    padding: 8px 11px; border-radius: 10px;
+    border: 1px solid var(--line); background: var(--win-sidebar-hover);
+    color: var(--ink); font-size: 12.5px; font-weight: 600;
   }
-  .tab.on { background: var(--surface); color: var(--ink); font-weight: 500; border-color: var(--line); }
-  .tab svg { width: 11px; height: 11px; flex-shrink: 0; opacity: .8; }
-  .tab .t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: #ef4444; flex-shrink: 0; }
-  .tab .x { margin-left: 2px; color: var(--muted); font-size: 12px; line-height: 1; }
-  .tab-add { width: 23px; height: 23px; margin: 0 0 3px 4px; color: var(--muted); display: inline-flex; align-items: center; justify-content: center; }
-  .tab-add svg { width: 13px; height: 13px; }
-  .stream { flex: 1; padding: 14px 18px 6px; display: flex; flex-direction: column; min-height: 260px; }
-  .user {
-    margin: 10px 0 14px; padding: 11px 16px; border-radius: 11px;
-    background: var(--user); color: var(--user-text);
-    border: 1px solid rgba(255,255,255,.08);
-    box-shadow: inset 0 1px 5px rgba(0,0,0,.3);
-    font-size: 13.5px; line-height: 1.62;
+  .side-new svg { width: 15px; height: 15px; }
+  .side-group { margin-top: 14px; display: flex; flex-direction: column; gap: 3px; }
+  .side-group-name {
+    padding: 0 8px 4px; font-size: 11px; font-weight: 600; color: var(--ink-3);
   }
-  .asst { position: relative; font-size: 14.5px; line-height: 1.72; color: var(--ink); padding: 0 0 10px; }
-  .tool { font-size: 12.5px; color: var(--secondary); padding: 2px 0; }
-  .tool.is-perm {
-    margin: 6px 0 2px; padding: 7px 10px 8px 12px;
-    border-left: 2px solid var(--line-strong); border-radius: 0 8px 8px 0;
-    background: color-mix(in srgb, var(--surface) 60%, transparent);
+  .side-item {
+    display: flex; flex-direction: column; gap: 2px;
+    padding: 7px 9px; border-radius: 8px;
+    color: var(--ink-2);
   }
-  .tool-h { display: flex; align-items: center; gap: 7px; padding: 1px 2px; min-width: 0; }
-  .tool-h svg { width: 13px; height: 13px; flex-shrink: 0; color: var(--muted); }
-  .tool code { font-family: var(--mono); font-size: 11.5px; font-weight: 650; color: var(--ink); }
-  .tool .arg { font-family: var(--mono); font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tool pre {
-    margin: 3px 0 0; padding: 1px 0 1px 12px;
-    font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--secondary);
-    white-space: pre-wrap; overflow-wrap: anywhere;
+  .side-item.is-current {
+    background: var(--win-active); color: #ffffff;
   }
-  .tool pre .add { color: var(--good); }
-  .tool pre .del { color: var(--bad); opacity: .85; }
-  .acts { display: flex; gap: 8px; margin-top: 9px; }
-  .ok, .no {
-    display: inline-flex; align-items: center; gap: 5px;
-    padding: 5px 13px; border-radius: 7px; font-size: 12px; font-weight: 650;
+  .side-item-title {
+    font-size: 12.5px; font-weight: 600; color: var(--ink);
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .side-item.is-current .side-item-title { color: #ffffff; }
+  .side-item-meta {
+    display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+    font-size: 11px; color: var(--ink-3);
+  }
+  .side-item.is-current .side-item-meta { color: rgba(255, 255, 255, 0.8); }
+  .side-badge {
+    padding: 0 5px; border-radius: 999px; font-size: 10px; font-weight: 600;
+    background: rgba(255, 255, 255, 0.18); color: #ffffff;
+  }
+  .side-badge.is-waiting { background: rgba(244, 180, 0, 0.24); color: #ffe49c; }
+  .side-badge.is-running { background: var(--blue-soft); color: var(--blue-ink); }
+
+  /* Main Agent Column (no tab strip) */
+  .win-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .stream {
+    flex: 1; padding: 20px 24px 12px;
+    display: flex; flex-direction: column; gap: 13px;
+  }
+  .msg-user {
+    align-self: flex-end; max-width: 84%;
+    padding: 10px 14px; border-radius: 14px 14px 4px 14px;
+    background: var(--win-user); color: var(--win-user-ink);
+    border: 1px solid var(--win-user-border);
+    font-size: 13.5px; line-height: 1.6;
+  }
+  .msg-refs { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 5px; }
+  .msg-ref {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 1px 7px; border-radius: 6px;
+    background: rgba(99, 102, 241, 0.14); color: var(--win-user-ink);
+    font-family: var(--mono); font-size: 11px; font-weight: 600;
+  }
+  .msg-ref svg { width: 11px; height: 11px; }
+  .msg-asst { font-size: 13.8px; line-height: 1.68; color: var(--ink); }
+
+  /* Collapsed exploration tool group (ToolGroupView) */
+  .tool-group {
+    display: inline-flex; align-items: center; gap: 7px; align-self: flex-start;
+    padding: 6px 11px; border-radius: 9px;
+    background: var(--surface); border: 1px solid var(--line);
+    font-size: 12px; color: var(--ink-2);
+  }
+  .tool-group svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .tool-group .tg-ok { color: var(--green); }
+  .tool-group .tg-title { font-weight: 600; color: var(--ink); }
+  .tool-group .sep { color: var(--ink-3); }
+  .tool-group .tg-badge {
+    padding: 1px 6px; border-radius: 999px; font-size: 10.5px; font-weight: 600;
+    background: var(--green-soft); color: var(--green);
+  }
+
+  /* Tool card with inline PermissionActions */
+  .hero-perm {
+    background: var(--surface);
+    border: 1px solid var(--amber-line);
+    border-radius: 12px;
+    overflow: hidden;
+    box-shadow: var(--shadow-xs);
+    transition: border-color 0.22s ease;
+  }
+  .hero-perm[data-state="approved"] { border-color: var(--green-line); }
+  .hero-perm[data-state="refused"] { border-color: var(--red-line); }
+  .hp-head {
+    display: flex; align-items: center; gap: 7px;
+    padding: 9px 13px; font-size: 12.5px;
+    border-bottom: 1px solid var(--line-faint);
+  }
+  .hp-head svg { width: 13px; height: 13px; color: var(--amber); flex-shrink: 0; }
+  .hero-perm[data-state="approved"] .hp-head svg { color: var(--green); }
+  .hero-perm[data-state="refused"] .hp-head svg { color: var(--red); }
+  .hp-head code { font-size: 12px; font-weight: 700; color: var(--ink); }
+  .hp-head .arg { font-family: var(--mono); font-size: 11.5px; color: var(--ink-3); }
+  .hp-tag {
+    margin-left: auto; font-size: 11px; font-weight: 650;
+    padding: 2px 8px; border-radius: 999px;
+    background: var(--amber-soft); color: var(--amber);
+  }
+  .hero-perm[data-state="approved"] .hp-tag { background: var(--green-soft); color: var(--green); }
+  .hero-perm[data-state="refused"] .hp-tag { background: var(--red-soft); color: var(--red); }
+  .diff {
+    margin: 0; padding: 10px 13px;
+    background: var(--win-code); color: #dfe3f0;
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.62;
+    overflow-x: auto; white-space: pre-wrap; word-break: break-word;
+  }
+  .diff .del { color: #f87171; display: block; }
+  .diff .add { color: #34d399; display: block; }
+  .hp-inline {
+    padding: 10px 13px;
+    background: color-mix(in srgb, var(--amber-soft) 55%, var(--surface));
+    border-top: 1px solid var(--line-faint);
+  }
+  .hero-perm[data-state="approved"] .hp-inline {
+    background: color-mix(in srgb, var(--green-soft) 45%, var(--surface));
+  }
+  .hero-perm[data-state="refused"] .hp-inline {
+    background: color-mix(in srgb, var(--red-soft) 45%, var(--surface));
+  }
+  .hp-inline-head {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 11.5px; font-weight: 650; color: var(--amber);
+  }
+  .hero-perm[data-state="approved"] .hp-inline-head { color: var(--green); }
+  .hero-perm[data-state="refused"] .hp-inline-head { color: var(--red); }
+  .hp-inline-head svg { width: 12px; height: 12px; }
+  .hp-acts { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+  .act-ok, .act-scope, .act-no, .act-rst {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 5px 10px; border-radius: 7px; font-size: 11.5px; font-weight: 600;
     border: 1px solid transparent; cursor: pointer;
-    transition: transform .15s ease, filter .15s ease, background .15s ease;
+    transition: transform 0.14s ease, background 0.14s ease, border-color 0.14s ease;
   }
-  .ok svg, .no svg { width: 13px; height: 13px; }
-  .ok { background: var(--ink); color: var(--surface); }
-  .no { background: transparent; color: var(--secondary); border-color: var(--line-strong); }
-  .ok:hover, .no:hover { transform: translateY(-1px); }
-  .ok:active, .no:active { transform: translateY(0) scale(.98); }
+  .act-ok svg, .act-no svg { width: 12px; height: 12px; }
+  .act-ok { background: var(--win-active); color: #ffffff; }
+  .act-scope { background: var(--surface); color: var(--ink); border-color: var(--line-strong); }
+  .act-no { background: var(--surface); color: var(--red); border-color: var(--red-line); }
+  .act-rst { margin-left: auto; background: transparent; color: var(--ink-3); font-weight: 500; padding: 4px 8px; }
+  .act-ok:hover, .act-scope:hover, .act-no:hover { transform: translateY(-1px); }
+  .act-rst:hover { color: var(--ink); }
+  .hp-msg { font-size: 11.5px; color: var(--ink-2); margin-left: 2px; }
 
+  /* Composer Dock (matches AgentPage .agent-dock) */
   .dock {
-    margin: 6px 18px 18px; padding: 12px 14px 8px 16px;
-    background: var(--surface); border: 1.5px solid var(--line);
-    border-radius: 18px; box-shadow: 0 8px 26px -16px rgba(15, 20, 40, .35);
+    margin: 6px 24px 18px; padding: 11px 13px 9px 14px;
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+    border-radius: 15px;
+    box-shadow: var(--shadow-sm);
+    position: relative;
   }
-  .dock .ph { min-height: 30px; font-size: 14px; line-height: 1.5; color: var(--muted); }
-  .dock-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .dock-l, .dock-r { display: flex; align-items: center; gap: 6px; min-width: 0; }
-  .ib { width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; color: var(--muted); border-radius: 7px; }
-  .ib svg { width: 15px; height: 15px; }
-  .folder {
-    display: inline-flex; align-items: center; gap: 6px; max-width: 190px;
-    padding: 5px 10px; border-radius: 8px; border: 1px solid var(--accent-line);
-    background: var(--accent-soft); color: var(--accent-ink); font-size: 12px; font-weight: 650;
+  .dock-input { font-size: 13px; color: var(--ink-3); min-height: 24px; }
+  .dock-bar {
+    margin-top: 8px; display: flex; align-items: center;
+    justify-content: space-between; gap: 8px; flex-wrap: wrap;
   }
-  .folder svg, .model svg { width: 14px; height: 14px; flex-shrink: 0; }
-  .folder span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .model {
+  .dock-left, .dock-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .dock-icon-btn {
+    width: 26px; height: 26px; border-radius: 7px;
+    border: 1px solid var(--line); background: var(--bg-subtle); color: var(--ink-2);
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .dock-icon-btn svg { width: 13px; height: 13px; }
+  .dock-pill {
+    height: 26px; padding: 0 9px; border-radius: 7px;
     display: inline-flex; align-items: center; gap: 5px;
-    padding: 5px 9px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--surface-2); color: var(--secondary); font-size: 12px;
+    border: 1px solid var(--line); background: var(--bg-subtle);
+    color: var(--ink-2); font-size: 11.5px; font-weight: 600;
   }
-  .send {
-    width: 34px; height: 34px; border-radius: 10px; background: var(--accent); color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0;
-  }
-  .send svg { width: 16px; height: 16px; }
+  .dock-pill svg { width: 12px; height: 12px; flex-shrink: 0; }
+  .dock-pill.is-folder { color: var(--ink); }
+  .dock-pill .chev { width: 11px; height: 11px; opacity: 0.65; }
 
-  /* staged entrance inside the hero window */
-  @media (prefers-reduced-motion: no-preference) {
-    .stage .row { opacity: 0; }
-    .stage.play .row { animation: rise .62s cubic-bezier(.2,.75,.2,1) both; }
-    .stage.play .row:nth-child(1) { animation-delay: .12s; }
-    .stage.play .row:nth-child(2) { animation-delay: .5s; }
-    .stage.play .row:nth-child(3) { animation-delay: .95s; }
-    .stage.play .row:nth-child(4) { animation-delay: 1.45s; }
-    .stage.play .row:nth-child(5) { animation-delay: 1.85s; }
-    .caret { animation: blink .85s steps(1) infinite; }
-    .caret.done { animation: none; opacity: 0; }
-    .pulse { animation: pulse 2.4s ease-in-out infinite; }
+  /* Interactive AutonomyPicker dropdown */
+  .autonomy-wrap { position: relative; }
+  .autonomy-btn { cursor: pointer; transition: border-color 0.14s ease, background 0.14s ease; }
+  .autonomy-btn.is-safe { background: var(--green-soft); border-color: var(--green-line); color: var(--green); }
+  .autonomy-btn.is-moderate { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue-ink); }
+  .autonomy-btn.is-elevated { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
+  .autonomy-btn.is-high { background: var(--red-soft); border-color: var(--red-line); color: var(--red); }
+  .autonomy-pop {
+    position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 30;
+    width: 278px; padding: 10px; border-radius: 12px;
+    background: var(--surface); border: 1px solid var(--line-strong);
+    box-shadow: var(--shadow-lg);
   }
-  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
-  @keyframes blink { 50% { opacity: 0; } }
-  @keyframes pulse {
-    0%, 100% { opacity: 1; box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); }
-    50% { opacity: .75; box-shadow: 0 0 0 7px transparent; }
+  .autonomy-pop[hidden] { display: none; }
+  .autonomy-pop-head {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 4px 8px; border-bottom: 1px solid var(--line-faint);
+    font-size: 12px; font-weight: 700; color: var(--ink);
   }
-  .caret {
-    display: inline-block; width: 7px; height: 1.05em; margin-left: 3px;
-    background: var(--accent); vertical-align: -.15em; border-radius: 2px;
+  .autonomy-list { display: flex; flex-direction: column; gap: 4px; margin-top: 8px; }
+  .autonomy-opt {
+    width: 100%; text-align: left; padding: 7px 9px; border-radius: 8px;
+    border: 1px solid transparent; background: transparent; cursor: pointer;
+    display: flex; flex-direction: column; gap: 2px;
+    transition: background 0.12s ease, border-color 0.12s ease;
   }
+  .autonomy-opt:hover { background: var(--bg-subtle); }
+  .autonomy-opt.is-active { background: var(--blue-soft); border-color: var(--blue-line); }
+  .autonomy-opt-name { font-size: 12px; font-weight: 650; color: var(--ink); display: flex; align-items: center; justify-content: space-between; }
+  .autonomy-opt-desc { font-size: 11px; color: var(--ink-3); line-height: 1.45; }
 
-  /* ---------- shared section chrome ---------- */
-  section { position: relative; }
-  .sec { padding-top: 84px; }
-  .sec-head { max-width: 660px; }
-  .sec-head .eyebrow { font-size: 11px; }
+  .ctx-usage {
+    font-family: var(--mono); font-size: 11px; color: var(--ink-3);
+    padding: 0 4px;
+  }
+  .model-pill {
+    height: 26px; padding: 0 8px; border-radius: 7px;
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+  }
+  .model-pill svg { width: 11px; height: 11px; opacity: 0.65; }
+  .send-btn {
+    width: 28px; height: 28px; border-radius: 999px;
+    background: var(--win-active); color: #fff;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+  .send-btn svg { width: 14px; height: 14px; }
+
+  /* ---------- 4-Layer Architecture Strip ---------- */
+  .layers-strip {
+    margin-top: 26px;
+    display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px;
+    background: var(--line);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+  }
+  .layer-cell {
+    background: var(--surface); padding: 18px 20px;
+    display: flex; flex-direction: column; gap: 5px;
+  }
+  .layer-num {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--ink-3);
+  }
+  .layer-num i { width: 7px; height: 7px; border-radius: 50%; }
+  .layer-cell:nth-child(1) .layer-num i { background: var(--blue); }
+  .layer-cell:nth-child(2) .layer-num i { background: var(--green); }
+  .layer-cell:nth-child(3) .layer-num i { background: var(--amber-dot); }
+  .layer-cell:nth-child(4) .layer-num i { background: var(--red); }
+  .layer-cell h3 { margin: 0; font-size: 15px; font-weight: 680; letter-spacing: -0.015em; }
+  .layer-cell p { margin: 0; font-size: 13px; color: var(--ink-2); line-height: 1.55; }
+
+  /* ---------- Shared Section Styling ---------- */
+  .sec { padding-top: 96px; }
+  .sec-head { max-width: 680px; }
+  .sec-kicker {
+    display: inline-flex; align-items: center; gap: 7px;
+    font-family: var(--mono); font-size: 11.5px; font-weight: 700;
+    letter-spacing: 0.1em; text-transform: uppercase; color: var(--blue-ink);
+  }
+  .sec-kicker::before {
+    content: ""; width: 16px; height: 2px; border-radius: 2px; background: var(--blue);
+  }
   h2 {
-    margin: 14px 0 0; font-size: clamp(22px, 3.1vw, 30px); line-height: 1.24;
-    font-weight: 700; letter-spacing: -.025em;
+    margin: 12px 0 0;
+    font-size: clamp(26px, 3.6vw, 38px);
+    line-height: 1.18; font-weight: 740; letter-spacing: -0.032em;
+    text-wrap: balance;
   }
-  .sec-head p { margin: 12px 0 0; color: var(--secondary); font-size: 15.5px; line-height: 1.72; }
+  .sec-head p {
+    margin: 14px 0 0; font-size: 16px; line-height: 1.7; color: var(--ink-2);
+  }
+
   .reveal { opacity: 1; transform: none; }
   @media (prefers-reduced-motion: no-preference) {
-    .reveal { opacity: 0; transform: translateY(20px); transition: opacity .7s cubic-bezier(.2,.7,.2,1), transform .7s cubic-bezier(.2,.7,.2,1); transition-delay: var(--d, 0ms); }
+    .reveal {
+      opacity: 0; transform: translateY(18px);
+      transition: opacity 0.6s cubic-bezier(0.2, 0.7, 0.2, 1), transform 0.6s cubic-bezier(0.2, 0.7, 0.2, 1);
+      transition-delay: var(--d, 0ms);
+    }
     .reveal.in { opacity: 1; transform: none; }
   }
 
-  /* ---------- approval demo ---------- */
-  .demo-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 32px; align-items: start; margin-top: 28px; }
-  .permcard {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: var(--shadow-card); overflow: hidden;
-    transition: border-color .25s ease, box-shadow .25s ease;
+  /* ---------- Permission Chain Section ---------- */
+  .perm-layout {
+    margin-top: 34px;
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px;
   }
-  .permcard .ph {
-    display: flex; align-items: center; gap: 8px;
-    padding: 12px 16px; border-bottom: 1px solid var(--divider);
-    font-family: var(--mono); font-size: 11px; font-weight: 600;
-    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
-  }
-  .permcard .ph .badge {
-    margin-left: auto; display: inline-flex; align-items: center; gap: 6px;
-    padding: 3px 9px; border-radius: 999px; font-family: var(--font);
-    font-size: 11px; font-weight: 650; letter-spacing: 0; text-transform: none;
-  }
-  .permcard[data-state="waiting"] .badge { background: var(--warn-soft); color: var(--warn); }
-  .permcard[data-state="approved"] .badge { background: var(--good-soft); color: var(--good); }
-  .permcard[data-state="refused"] .badge { background: var(--bad-soft); color: var(--bad); }
-  .permcard[data-state="approved"] { border-color: color-mix(in srgb, var(--good) 40%, var(--line)); }
-  .permcard[data-state="refused"] { border-color: color-mix(in srgb, var(--bad) 35%, var(--line)); }
-  .permcard .badge .bdot { width: 6px; height: 6px; border-radius: 50%; }
-  .permcard[data-state="waiting"] .badge .bdot { background: var(--warn); animation: pulse 2.4s ease-in-out infinite; }
-  .permcard[data-state="approved"] .badge .bdot { background: var(--good); }
-  .permcard[data-state="refused"] .badge .bdot { background: var(--bad); }
-
-  .permcard .body { padding: 16px 18px 18px; }
-  .perm-user {
-    margin: 0 0 14px; padding: 10px 14px; border-radius: 10px;
-    background: var(--user); color: var(--user-text); font-size: 13px; line-height: 1.6;
-  }
-  .perm-tool { border-left: 2px solid var(--line-strong); padding: 2px 0 2px 12px; }
-  .perm-tool .tool-h { padding-bottom: 2px; }
-  .perm-tool pre {
-    margin: 4px 0 0;
-    font-family: var(--mono); font-size: 11.5px; line-height: 1.6; color: var(--secondary);
-    white-space: pre-wrap; overflow-wrap: anywhere;
-  }
-  .perm-tool pre .add { color: var(--good); }
-  .perm-tool pre .del { color: var(--bad); opacity: .85; }
-  .perm-actions { display: flex; align-items: center; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
-  .perm-actions .spacer { flex: 1; }
-  .perm-reset {
-    border: 1px solid var(--line-strong); background: transparent; color: var(--secondary);
-    height: 30px; padding: 0 12px; border-radius: 7px; font-size: 12px; font-weight: 600; cursor: pointer;
-    opacity: 0; pointer-events: none; transition: opacity .2s ease;
-  }
-  .permcard:not([data-state="waiting"]) .perm-reset { opacity: 1; pointer-events: auto; }
-  .perm-note {
-    display: flex; align-items: center; gap: 8px; min-height: 22px; margin-top: 12px;
-    font-size: 13px; color: var(--secondary);
-  }
-  .perm-note svg { width: 14px; height: 14px; flex-shrink: 0; }
-  .permcard[data-state="approved"] .perm-note { color: var(--good); }
-  .permcard[data-state="refused"] .perm-note { color: var(--bad); }
-  .permcard[data-state="approved"] .tool.is-perm,
-  .permcard .perm-tool { transition: opacity .3s ease, filter .3s ease; }
-  .permcard[data-state="refused"] .perm-tool { opacity: .5; }
-
-  .steps { display: flex; flex-direction: column; gap: 0; }
-  .step { display: grid; grid-template-columns: 26px 1fr; gap: 14px; padding: 16px 0; border-top: 1px solid var(--divider); }
-  .step:first-child { border-top: none; padding-top: 0; }
-  .step .n {
-    width: 26px; height: 26px; border-radius: 8px; display: inline-flex; align-items: center; justify-content: center;
-    background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-ink);
-    font-family: var(--mono); font-size: 11.5px; font-weight: 700;
-  }
-  .step h3 { margin: 3px 0 0; font-size: 14.5px; font-weight: 650; letter-spacing: -.01em; }
-  .step p { margin: 5px 0 0; color: var(--secondary); font-size: 13.5px; line-height: 1.65; }
-  .step p code {
-    font-family: var(--mono); font-size: 12px; padding: 1px 5px;
-    border-radius: 5px; background: var(--bg-deep); border: 1px solid var(--divider); color: var(--ink);
-  }
-
-  /* ---------- capability grid ---------- */
-  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
-  .card {
-    position: relative; padding: 20px 20px 22px; border-radius: var(--radius);
-    background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow-sm);
-    transition: transform .25s cubic-bezier(.2,.7,.2,1), box-shadow .25s ease, border-color .25s ease;
-    overflow: hidden;
-  }
-  .card::before {
-    content: ""; position: absolute; inset: 0 auto auto 0; width: 100%; height: 2px;
-    background: linear-gradient(90deg, var(--accent), transparent 70%);
-    opacity: 0; transition: opacity .25s ease;
-  }
-  .card:hover { transform: translateY(-3px); box-shadow: var(--shadow-card); border-color: var(--accent-line); }
-  .card:hover::before { opacity: 1; }
-  .card .ic {
-    width: 34px; height: 34px; border-radius: 10px; display: inline-flex; align-items: center; justify-content: center;
-    background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-ink);
-    margin-bottom: 13px;
-  }
-  .card .ic svg { width: 17px; height: 17px; }
-  .card h3 { margin: 0; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
-  .card p { margin: 7px 0 0; color: var(--secondary); font-size: 13.5px; line-height: 1.66; }
-  .card p code, .card .mono {
-    font-family: var(--mono); font-size: 12px; color: var(--accent-ink);
-  }
-
-  /* ---------- policy ---------- */
-  .policy { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 30px; }
-  .pol {
-    padding: 20px; border-radius: var(--radius); border: 1px solid var(--line);
-    background: var(--surface); box-shadow: var(--shadow-sm);
-  }
-  .pol .lvl { display: flex; align-items: center; gap: 8px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
-  .pol .lvl .k { width: 7px; height: 7px; border-radius: 50%; }
-  .pol1 .lvl { color: var(--good); }
-  .pol1 .lvl .k { background: var(--good); }
-  .pol2 .lvl { color: var(--warn); }
-  .pol2 .lvl .k { background: var(--warn); }
-  .pol3 .lvl { color: var(--bad); }
-  .pol3 .lvl .k { background: var(--bad); }
-  .pol h3 { margin: 12px 0 0; font-size: 17px; font-weight: 680; letter-spacing: -.015em; }
-  .pol p { margin: 8px 0 0; color: var(--secondary); font-size: 13.5px; line-height: 1.66; }
-  .pol .samples { margin: 13px 0 0; padding: 10px 12px; border-radius: 9px; background: var(--bg-deep); border: 1px solid var(--divider); }
-  .pol .samples div { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-family: var(--mono); font-size: 11.5px; color: var(--secondary); padding: 2px 0; }
-  .pol .samples div b { font-weight: 600; }
-  .pol1 .samples b { color: var(--good); }
-  .pol2 .samples b { color: var(--warn); }
-  .pol3 .samples b { color: var(--bad); }
-  .policy-note { margin: 18px 0 0; display: flex; gap: 9px; color: var(--muted); font-size: 13px; line-height: 1.65; }
-  .policy-note svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; }
-
-  /* ---------- memory / extensions ---------- */
-  .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 30px; }
-  .panel {
-    padding: 24px; border-radius: var(--radius); border: 1px solid var(--line);
-    background: var(--surface); box-shadow: var(--shadow-sm);
+  .tier-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 24px;
     display: flex; flex-direction: column;
+    box-shadow: var(--shadow-xs);
   }
-  .panel h3 { margin: 0; font-size: 17px; font-weight: 680; letter-spacing: -.015em; }
-  .panel > p { margin: 9px 0 0; color: var(--secondary); font-size: 13.5px; line-height: 1.68; }
-  .bullets { list-style: none; margin: 16px 0 0; padding: 0; display: flex; flex-direction: column; gap: 9px; }
-  .bullets li { display: flex; gap: 9px; color: var(--secondary); font-size: 13.5px; line-height: 1.6; }
-  .bullets li svg { width: 15px; height: 15px; flex-shrink: 0; margin-top: 2px; color: var(--accent); }
-  .mini {
-    margin-top: auto; padding-top: 18px;
+  .tier-top {
+    display: flex; align-items: center; justify-content: space-between;
+    font-family: var(--mono); font-size: 11px; font-weight: 700;
+    letter-spacing: 0.08em; text-transform: uppercase;
   }
-  .mini-box {
-    border: 1px solid var(--divider); border-radius: 11px; background: var(--bg-deep); padding: 10px 12px;
+  .tier-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 3px 9px; border-radius: 999px;
   }
-  .mini-box .row { display: flex; align-items: center; gap: 8px; padding: 5px 0; font-size: 12.5px; color: var(--secondary); }
-  .mini-box .row svg { width: 14px; height: 14px; color: var(--muted); flex-shrink: 0; }
-  .mini-box .row code { font-family: var(--mono); font-size: 11.5px; color: var(--ink); }
-  .mini-box .row .tag { margin-left: auto; font-size: 10.5px; font-weight: 650; padding: 2px 7px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent-line); }
+  .tier-badge i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+  .t-l1 .tier-badge { background: var(--green-soft); color: var(--green); }
+  .t-l2 .tier-badge { background: var(--amber-soft); color: var(--amber); }
+  .t-l3 .tier-badge { background: var(--red-soft); color: var(--red); }
+  .tier-card h3 { margin: 16px 0 0; font-size: 18px; font-weight: 700; letter-spacing: -0.02em; }
+  .tier-card > p { margin: 8px 0 0; font-size: 13.8px; color: var(--ink-2); line-height: 1.66; }
+  .tier-list {
+    margin: auto 0 0; padding-top: 18px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .tier-row {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 7px 11px; border-radius: 8px;
+    background: var(--bg-subtle); border: 1px solid var(--line-faint);
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-2);
+  }
+  .t-l1 .tier-row b { color: var(--green); }
+  .t-l2 .tier-row b { color: var(--amber); }
+  .t-l3 .tier-row b { color: var(--red); }
 
-  /* ---------- download ---------- */
-  .dl-grid { display: grid; grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr); gap: 34px; align-items: start; margin-top: 26px; }
-  .dl-side .btn { height: 44px; }
-  .dl-status { margin: 14px 0 0; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
-  .dl-card {
-    border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface);
-    box-shadow: var(--shadow-card); overflow: hidden;
+  .safety-banner {
+    margin-top: 16px;
+    padding: 15px 20px; border-radius: 13px;
+    background: var(--surface); border: 1px solid var(--line);
+    display: flex; align-items: center; gap: 12px;
+    font-size: 13.5px; color: var(--ink-2);
   }
-  .dl-card-h {
-    display: flex; align-items: center; gap: 8px; padding: 13px 16px;
-    border-bottom: 1px solid var(--divider);
-    font-family: var(--mono); font-size: 11px; font-weight: 600;
-    letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+  .safety-banner svg { width: 18px; height: 18px; color: var(--blue); flex-shrink: 0; }
+  .safety-banner strong { color: var(--ink); font-weight: 650; }
+
+  /* ---------- Capabilities Bento Grid ---------- */
+  .bento {
+    margin-top: 34px;
+    display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 16px;
   }
-  .dl-list { list-style: none; margin: 0; padding: 4px 0; }
-  .dl-list a {
-    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
-    padding: 12px 16px; text-decoration: none;
-    border-bottom: 1px solid var(--divider);
-    transition: background .15s ease;
+  .b-card {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 26px;
+    display: flex; flex-direction: column;
+    box-shadow: var(--shadow-xs);
+    transition: border-color 0.2s ease, transform 0.2s cubic-bezier(0.2, 0.7, 0.2, 1), box-shadow 0.2s ease;
   }
-  .dl-list li:last-child a { border-bottom: none; }
-  .dl-list a:hover { background: var(--bg-deep); }
-  .dl-list .name { font-weight: 600; font-size: 14px; }
-  .dl-list .yours {
-    font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+  .b-card:hover { border-color: var(--line-strong); transform: translateY(-2px); box-shadow: var(--shadow-sm); }
+  .span-3 { grid-column: span 3; }
+  .span-2 { grid-column: span 2; }
+  .span-4 { grid-column: span 4; }
+  .b-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    display: inline-flex; align-items: center; justify-content: center;
+    background: var(--bg-subtle); border: 1px solid var(--line);
+    color: var(--ink); margin-bottom: 16px;
+  }
+  .b-icon svg { width: 18px; height: 18px; }
+  .b-icon.blue { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue-ink); }
+  .b-icon.green { background: var(--green-soft); border-color: var(--green-line); color: var(--green); }
+  .b-icon.amber { background: var(--amber-soft); border-color: var(--amber-line); color: var(--amber); }
+  .b-icon.red { background: var(--red-soft); border-color: var(--red-line); color: var(--red); }
+
+  .b-card h3 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.02em; }
+  .b-card p { margin: 8px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.66; }
+  .b-card p code {
+    font-size: 12.5px; padding: 1px 5px; border-radius: 5px;
+    background: var(--bg-subtle); border: 1px solid var(--line-faint); color: var(--ink);
+  }
+  .b-visual {
+    margin-top: auto; padding-top: 20px;
+  }
+  .mini-stack {
+    border: 1px solid var(--line); border-radius: 11px; background: var(--bg-subtle);
+    padding: 10px 12px; display: flex; flex-direction: column; gap: 7px;
+  }
+  .mini-line {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 12px; color: var(--ink-2);
+  }
+  .mini-line code { font-size: 11.5px; color: var(--ink); }
+  .mini-pill {
+    font-family: var(--mono); font-size: 10.5px; font-weight: 650;
     padding: 2px 7px; border-radius: 999px;
-    background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent-line);
+    background: var(--surface); border: 1px solid var(--line); color: var(--ink-2);
   }
-  .dl-list .meta { margin-left: auto; color: var(--secondary); font-variant-numeric: tabular-nums; font-size: 12.5px; }
-  .dl-list li.is-offline .name { font-weight: 500; color: var(--secondary); }
-  .more { margin: 14px 0 0; font-size: 13px; }
-  .more a { color: var(--secondary); text-decoration: none; border-bottom: 1px solid var(--line-strong); padding-bottom: 1px; }
-  .more a:hover { color: var(--ink); border-color: var(--ink); }
+  .mini-pill.green { background: var(--green-soft); border-color: var(--green-line); color: var(--green); }
+  .mini-pill.blue { background: var(--blue-soft); border-color: var(--blue-line); color: var(--blue-ink); }
 
-  /* ---------- footer ---------- */
-  footer { margin-top: 88px; border-top: 1px solid var(--line); background: var(--bg-deep); }
-  .foot-inner { padding: 30px 0 46px; display: flex; flex-wrap: wrap; gap: 18px; align-items: center; }
-  .foot-brand { display: flex; align-items: center; gap: 9px; font-weight: 700; }
-  .foot-brand img { width: 22px; height: 22px; border-radius: 6px; }
-  .foot-meta { color: var(--muted); font-size: 12.5px; }
-  .foot-links { margin-left: auto; display: flex; gap: 18px; }
-  .foot-links a { color: var(--secondary); text-decoration: none; font-size: 13px; }
+  /* ---------- Build & Self-Host Terminal Card ---------- */
+  .code-card {
+    margin-top: 34px;
+    background: var(--term-bg); color: var(--term-ink);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    box-shadow: var(--shadow-sm);
+  }
+  .code-head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 14px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    background: rgba(255, 255, 255, 0.025);
+  }
+  .code-tab {
+    padding: 5px 11px; border-radius: 7px; border: none;
+    background: transparent; color: #8c96ab;
+    font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .code-tab.on { background: rgba(255, 255, 255, 0.11); color: #fff; }
+  .copy-btn {
+    margin-left: auto;
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 11px; border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.05); color: #d6dceb;
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background 0.14s ease, color 0.14s ease;
+  }
+  .copy-btn:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+  .copy-btn svg { width: 13px; height: 13px; }
+  .code-body {
+    padding: 20px 22px;
+    font-family: var(--mono); font-size: 13px; line-height: 1.75;
+    overflow-x: auto; margin: 0;
+  }
+  .code-body .c { color: #6e7b93; }
+  .code-body .p { color: #5294ff; }
+  .code-body[hidden] { display: none; }
+
+  /* ---------- Download Section ---------- */
+  .dl-wrap {
+    margin-top: 34px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    padding: 36px;
+    display: grid; grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr); gap: 40px;
+    box-shadow: var(--shadow-sm);
+    position: relative; overflow: hidden;
+  }
+  .dl-wrap::before {
+    content: ""; position: absolute; inset: 0 0 auto; height: 3px;
+    background: linear-gradient(90deg, var(--blue) 0%, var(--red) 33%, var(--amber-dot) 66%, var(--green) 100%);
+  }
+  .dl-left h3 { margin: 0; font-size: 22px; font-weight: 720; letter-spacing: -0.025em; }
+  .dl-left p { margin: 10px 0 0; font-size: 14.5px; color: var(--ink-2); line-height: 1.68; }
+  .dl-cta-row { margin-top: 22px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .dl-status { margin: 12px 0 0; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+  .dl-extra { margin: 18px 0 0; display: flex; flex-wrap: wrap; gap: 16px; font-size: 13px; }
+  .dl-extra a {
+    display: inline-flex; align-items: center; gap: 5px;
+    color: var(--ink-2); text-decoration: none;
+    border-bottom: 1px solid var(--line-strong); padding-bottom: 1px;
+  }
+  .dl-extra a:hover { color: var(--ink); border-bottom-color: var(--ink); }
+
+  .dl-list {
+    list-style: none; margin: 0; padding: 0;
+    border: 1px solid var(--line); border-radius: 13px; overflow: hidden;
+    background: var(--bg-subtle);
+  }
+  .dl-list li { border-bottom: 1px solid var(--line); }
+  .dl-list li:last-child { border-bottom: none; }
+  .dl-list a {
+    display: flex; align-items: center; gap: 10px;
+    padding: 13px 16px; text-decoration: none;
+    transition: background 0.14s ease;
+  }
+  .dl-list a:hover { background: var(--surface); }
+  .dl-list .name { font-size: 14px; font-weight: 620; color: var(--ink); }
+  .dl-list li.is-offline .name { font-weight: 500; color: var(--ink-2); }
+  .dl-list .yours {
+    font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+    background: var(--blue-soft); color: var(--blue-ink); border: 1px solid var(--blue-line);
+  }
+  .dl-list .meta { margin-left: auto; font-family: var(--mono); font-size: 12px; color: var(--ink-3); }
+
+  /* ---------- Footer ---------- */
+  footer {
+    margin-top: 96px;
+    border-top: 1px solid var(--line);
+    background: var(--bg-subtle);
+  }
+  .foot-inner {
+    padding: 34px 0 46px;
+    display: flex; flex-wrap: wrap; align-items: center; gap: 20px;
+  }
+  .foot-brand {
+    display: inline-flex; align-items: center; gap: 9px;
+    font-weight: 700; font-size: 15px;
+  }
+  .foot-brand img { width: 22px; height: 22px; }
+  .foot-meta { font-size: 12.5px; color: var(--ink-3); }
+  .foot-links { margin-left: auto; display: flex; flex-wrap: wrap; gap: 20px; }
+  .foot-links a { font-size: 13px; color: var(--ink-2); text-decoration: none; }
   .foot-links a:hover { color: var(--ink); }
 
-  /* ---------- responsive ---------- */
-  @media (max-width: 900px) {
-    .demo-grid, .dl-grid { grid-template-columns: minmax(0, 1fr); gap: 26px; }
-    .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .policy { grid-template-columns: minmax(0, 1fr); }
-    .pair { grid-template-columns: minmax(0, 1fr); }
-    .side { width: 190px; }
+  /* ---------- Responsive ---------- */
+  @media (max-width: 960px) {
+    .layers-strip { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .perm-layout { grid-template-columns: minmax(0, 1fr); }
+    .bento { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .span-3, .span-2, .span-4 { grid-column: span 1; }
+    .dl-wrap { grid-template-columns: minmax(0, 1fr); padding: 28px; gap: 28px; }
+    .win-side { width: 196px; }
   }
   @media (max-width: 720px) {
     .container, .head-inner { padding-left: 18px; padding-right: 18px; }
-    .nav a:not(.go) { display: none; }
-    .hero { padding-top: 44px; }
-    .hero-lede { font-size: 15.5px; }
-    .stage { margin-top: 32px; }
-    .cards { grid-template-columns: minmax(0, 1fr); }
-    .sec { padding-top: 64px; }
-    .side { width: 58px; }
-    .side-h span, .side nav .item .lbl, .side-f span:not(.av) { display: none; }
-    .side-h, .side nav .item, .side-f { justify-content: center; padding-left: 0; padding-right: 0; }
-    .side nav .item { gap: 0; }
-    .dock-bar { flex-wrap: wrap; }
-    .dl-list .meta { margin-left: 0; }
+    .nav a:not(.nav-cta) { display: none; }
+    .brand-tag { display: none; }
+    .hero { padding-top: 48px; }
+    .hero-sub { font-size: 15.5px; }
+    .stage { margin-top: 36px; }
+    .win-body { min-height: 360px; }
+    .win-side { display: none; }
+    .tb-relay-label, .tb-search span, .tb-search kbd { display: none; }
+    .stream { padding: 14px 14px 8px; }
+    .dock { margin: 6px 14px 14px; }
+    .layers-strip { grid-template-columns: minmax(0, 1fr); }
+    .bento { grid-template-columns: minmax(0, 1fr); }
+    .sec { padding-top: 72px; }
     .foot-links { margin-left: 0; }
   }
 </style>
 </head>
 <body>
 <a class="sr-only" href="#main">跳到主要内容</a>
+
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
-  <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></symbol>
-  <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01"/><path d="M6 18h.01"/></symbol>
+  <symbol id="i-bot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></symbol>
+  <symbol id="i-server" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2z"/></symbol>
-  <symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
-  <symbol id="i-skill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z"/><path d="M22 10v6"/><path d="M6 12.5V16a6 3 0 0 0 12 0v-3.5"/></symbol>
-  <symbol id="i-msg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
-  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></symbol>
-  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/></symbol>
-  <symbol id="i-tick" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
-  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
-  <symbol id="i-panel" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
-  <symbol id="i-at" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8"/></symbol>
-  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7"/><path d="M12 19V5"/></symbol>
-  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 9 6 6 6-6"/></symbol>
-  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></symbol>
-  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
-  <symbol id="i-cpu" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M9 2v2"/><path d="M15 2v2"/><path d="M9 20v2"/><path d="M15 20v2"/><path d="M2 9h2"/><path d="M2 15h2"/><path d="M20 9h2"/><path d="M20 15h2"/></symbol>
-  <symbol id="i-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8"/><path d="M10 12h4"/></symbol>
-  <symbol id="i-rewind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></symbol>
-  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
-  <symbol id="i-spark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.94 15.5A2 2 0 0 1 8.5 14.06 14.6 14.6 0 0 1 8 12a14.6 14.6 0 0 1 .5-2.06A2 2 0 0 1 9.94 8.5 14.6 14.6 0 0 1 12 8c.7 0 1.4.17 2.06.5A2 2 0 0 1 15.5 9.94c.33.66.5 1.35.5 2.06s-.17 1.4-.5 2.06A2 2 0 0 1 14.06 15.5 14.6 14.6 0 0 1 12 16c-.7 0-1.4-.17-2.06-.5"/><path d="M18 2l.5 1.5L20 4l-1.5.5L18 6l-.5-1.5L16 4l1.5-.5z"/><path d="M4 18l.5 1.5L6 20l-1.5.5L4 22l-.5-1.5L2 20l1.5-.5z"/></symbol>
-  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.5-1.4-1.3-1.8-1.3-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c3.3-1.5 3.3-1.2 3.3-1.2.6 1.7.1 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5"/></symbol>
+  <symbol id="i-blocks" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect width="7" height="7" x="3" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="3" rx="1.5"/><rect width="7" height="7" x="14" y="14" rx="1.5"/><rect width="7" height="7" x="3" y="14" rx="1.5"/></symbol>
+  <symbol id="i-skill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-9 5 9 5 9-5-9-5Z"/><path d="m3 12 9 5 9-5"/><path d="m3 16 9 5 9-5"/></symbol>
   <symbol id="i-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="14" height="20" x="5" y="2" rx="3"/><path d="M12 18h.01"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></symbol>
+  <symbol id="i-rewind" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-check-c" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.2 2.3 2.3 4.8-5"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 7-7 7 7M12 19V5"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="13" height="13" x="9" y="9" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2m-7.07-17.07 1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2m-14.66 7.07 1.41-1.41m11.32-11.32 1.41-1.41"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="i-sidebar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 10a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-2.5a1 1 0 0 1-.8-.4l-.9-1.2A1 1 0 0 0 15 3h-2a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M20 21a1 1 0 0 0 1-1v-3a1 1 0 0 0-1-1h-2.9a1 1 0 0 1-.88-.55l-.42-.85a1 1 0 0 0-.92-.6H13a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1Z"/><path d="M3 5a2 2 0 0 0 2 2h3"/><path d="M3 3v13a2 2 0 0 0 2 2h3"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="i-gh" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .5a12 12 0 0 0-3.8 23.4c.6.1.8-.3.8-.6v-2.2c-3.3.7-4-1.6-4-1.6-.5-1.4-1.3-1.8-1.3-1.8-1-.7.1-.7.1-.7 1.2.1 1.8 1.2 1.8 1.2 1 1.8 2.8 1.3 3.5 1 .1-.8.4-1.3.7-1.6-2.7-.3-5.5-1.3-5.5-5.9 0-1.3.5-2.4 1.2-3.2 0-.3-.5-1.5.1-3.2 0 0 1-.3 3.3 1.2a11.5 11.5 0 0 1 6 0c3.3-1.5 3.3-1.2 3.3-1.2.6 1.7.1 2.9.1 3.2.8.8 1.2 1.9 1.2 3.2 0 4.6-2.8 5.6-5.5 5.9.4.4.8 1.1.8 2.2v3.3c0 .3.2.7.8.6A12 12 0 0 0 12 .5"/></symbol>
 </svg>
 
 <header class="site-head">
   <div class="head-inner">
-    <a class="brand" href="./"><img src="icon.png" alt="" width="26" height="26" />Astra</a>
+    <a class="brand" href="./">
+      <img src="logo.svg" alt="Astra" width="28" height="28" />
+      <span>Astra</span>
+      <span class="brand-tag" id="navVer">Tauri 2</span>
+    </a>
     <nav class="nav">
-      <a href="#session" data-i18n="nav_session">会话</a>
-      <a href="#capabilities" data-i18n="nav_features">能力</a>
-      <a href="#policy" data-i18n="nav_policy">权限</a>
-      <a class="go" href="#download" data-i18n="nav_dl">下载</a>
-      <button class="lang" id="langToggle" type="button" aria-label="Switch to English">EN</button>
+      <a href="#workbench" data-i18n="nav_work">工作台</a>
+      <a href="#policy" data-i18n="nav_policy">权限链</a>
+      <a href="#capabilities" data-i18n="nav_cap">核心能力</a>
+      <a href="#build" data-i18n="nav_build">自托管</a>
+      <button class="icon-btn" id="themeToggle" type="button" aria-label="Toggle color theme">
+        <svg id="themeIcon"><use href="#i-moon"/></svg>
+      </button>
+      <button class="lang-btn" id="langToggle" type="button" aria-label="Switch to English">EN</button>
+      <a class="nav-cta" href="#download" data-i18n="nav_dl">下载</a>
     </nav>
   </div>
 </header>
 
 <main id="main">
-  <div class="hero">
+  <section class="hero" id="workbench">
+    <div class="grid-backdrop" aria-hidden="true"></div>
+    <div class="aura" aria-hidden="true"></div>
     <div class="container">
       <div class="hero-copy">
-        <span class="eyebrow"><span class="pulse"></span><span data-i18n="hero_eyebrow">本地优先的桌面 Agent</span></span>
-        <h1><span data-i18n="hero_h1a">装在你电脑上的</span><br /> <span class="hl" data-i18n="hero_h1b">桌面 Agent</span></h1>
-        <p class="hero-lede" data-i18n="hero_lede">选一个工作目录，用对话让它读文件、改代码、跑命令、查资料。写入和执行会停在会话里，等你点批准或拒绝。记住的内容加密留在这台机器上。</p>
+        <a class="hero-badge" href="https://github.com/astra-praxis/astra/releases" target="_blank" rel="noopener">
+          <span class="badge-dots" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+          <span class="ver" id="heroVer">v0.1.0</span>
+          <span data-i18n="hero_badge">Apache-2.0 开源 · 本地优先</span>
+        </a>
+        <h1>
+          <span data-i18n="hero_h1a">本地优先的桌面</span><br />
+          <span class="hl" data-i18n="hero_h1b">AI 编码 Agent</span>
+        </h1>
+        <p class="hero-sub" data-i18n="hero_sub">文件、密钥、机器都留在你自己手里。在真实工作目录里读写代码、执行命令、并行多会话——每一次写入与执行都经过四层权限链审批。</p>
         <div class="hero-actions">
           <a class="btn btn-primary js-dl" href="https://github.com/astra-praxis/astra/releases/latest">
-            <svg><use href="#i-down"/></svg><span class="js-dl-label" data-i18n="dl_primary">下载</span>
+            <svg><use href="#i-down"/></svg>
+            <span class="js-dl-label" data-i18n="dl_primary">下载桌面端</span>
           </a>
-          <a class="btn btn-ghost" href="https://github.com/astra-praxis/astra" target="_blank" rel="noopener">
-            <svg><use href="#i-gh"/></svg>GitHub
+          <a class="btn btn-secondary" href="https://github.com/astra-praxis/astra" target="_blank" rel="noopener">
+            <svg><use href="#i-gh"/></svg>
+            <span>GitHub</span>
           </a>
         </div>
-        <div class="chips">
-          <span class="chip"><span class="k"></span><span data-i18n="chip_os">macOS · Windows · Linux</span></span>
-          <span class="chip"><svg><use href="#i-lock"/></svg><span data-i18n="chip_local">记忆留在本机</span></span>
-          <span class="chip"><svg><use href="#i-blocks"/></svg><span data-i18n="chip_ext">MCP 与技能</span></span>
+        <div class="hero-meta">
+          <span><svg><use href="#i-lock"/></svg><span data-i18n="meta_enc">~/.astra 信封加密</span></span>
+          <span><svg><use href="#i-shield"/></svg><span data-i18n="meta_shell">永不自动放行 Shell</span></span>
+          <a href="https://github.com/astra-praxis/astra-core" target="_blank" rel="noopener" data-i18n="meta_sdk">astra-core 内核 SDK →</a>
         </div>
       </div>
 
-      <div class="stage" id="heroStage" data-shot="heroWindow">
-        <img class="shot" alt="" hidden data-i18n-alt="shot_hero" />
-        <div class="mock">
-          <div class="win">
-            <div class="tb">
-              <div class="lights"><i></i><i></i><i></i></div>
-              <b><img src="icon.png" alt="" width="17" height="17" />ASTRA</b>
-              <div></div>
+      <!-- Interactive Tauri Desktop App Preview (aligned with current AppLayout + AgentPage) -->
+      <div class="stage">
+        <div class="win" role="region" aria-label="Astra session preview">
+          <div class="win-top">
+            <div class="win-top-left">
+              <div class="lights" aria-hidden="true"><i></i><i></i><i></i></div>
+              <span class="tb-btn" aria-hidden="true"><svg><use href="#i-sidebar"/></svg></span>
+              <span class="tb-btn tb-search" aria-hidden="true"><svg><use href="#i-search"/></svg><span data-i18n="ui_search">搜索</span><kbd>⌘K</kbd></span>
             </div>
-            <div class="win-body">
-              <aside class="side">
-                <div class="side-h"><img src="icon.png" alt="" width="26" height="26" /><span>Astra</span></div>
-                <nav>
-                  <span class="item on"><svg><use href="#i-bot"/></svg><span class="lbl" data-i18n="ui_agent">Agent</span></span>
-                  <span class="item"><svg><use href="#i-server"/></svg><span class="lbl" data-i18n="ui_serve">Agent 服务</span></span>
-                  <span class="item"><svg><use href="#i-folder"/></svg><span class="lbl" data-i18n="ui_ws">工作空间</span></span>
-                  <span class="item"><svg><use href="#i-blocks"/></svg><span class="lbl" data-i18n="ui_ext">扩展管理</span></span>
-                  <span class="item"><svg><use href="#i-skill"/></svg><span class="lbl" data-i18n="ui_skill">技能管理</span></span>
-                </nav>
-                <div class="side-f"><span class="av" data-i18n="ui_av">连</span><span class="lbl" data-i18n="ui_account">手机中继</span></div>
-              </aside>
-              <div class="col">
-                <div class="tabs">
-                  <div class="tab on"><svg><use href="#i-msg"/></svg><span class="t" data-i18n="ui_tab1">把「快速体验」那一段拆开</span><i class="dot"></i><span class="x">×</span></div>
-                  <div class="tab"><svg><use href="#i-msg"/></svg><span class="t" data-i18n="ui_tab2">整理今天的会议记录</span></div>
-                  <div class="tab-add"><svg><use href="#i-plus"/></svg></div>
-                </div>
-                <div class="stream">
-                  <div class="user row" data-i18n="hero_user">把 README 里「快速体验」那一段拆成 macOS、Windows、Linux，别的段落不要动。</div>
-                  <div class="asst row"><span data-i18n="hero_asst">这一段现在是一句话。我只改这一段，上面的标题和下面的列表不动。</span><i class="caret" aria-hidden="true"></i></div>
-                  <div class="tool row">
-                    <div class="tool-h"><svg><use href="#i-check"/></svg><svg><use href="#i-file"/></svg><code></code>read_file</code><span class="arg">README.md</span></div>
-                    <pre data-i18n="ui_read">README.md · 86 行</pre>
-                  </div>
-                  <div class="tool is-perm row">
-                    <div class="tool-h"><svg><use href="#i-alert"/></svg><svg><use href="#i-file"/></svg><code></code>edit_file</code><span class="arg">README.md</span></div>
-                    <pre><span class="del" data-i18n="diff_old">- 选择对应平台安装包下载安装。</span>
-<span class="add" data-i18n="diff_1">+ - macOS：aarch64.dmg</span>
-<span class="add" data-i18n="diff_2">+ - Windows：x64-setup.exe</span>
-<span class="add" data-i18n="diff_3">+ - Linux：amd64.deb 或 AppImage</span></pre>
-                    <div class="acts">
-                      <span class="ok"><svg><use href="#i-tick"/></svg><span data-i18n="ui_allow">批准</span></span>
-                      <span class="no"><svg><use href="#i-x"/></svg><span data-i18n="ui_deny">拒绝</span></span>
-                    </div>
-                  </div>
-                </div>
-                <div class="dock">
-                  <div class="ph" data-i18n="ui_ph">描述任务，@ 引用文件，/ 调用技能</div>
-                  <div class="dock-bar">
-                    <div class="dock-l">
-                      <span class="ib"><svg><use href="#i-panel"/></svg></span>
-                      <span class="folder"><svg><use href="#i-folder"/></svg><span></span>astra</span></span>
-                      <span class="ib"><svg><use href="#i-at"/></svg></span>
-                    </div>
-                    <div class="dock-r">
-                      <span class="model"><span data-i18n="ui_model">本机</span><svg><use href="#i-chev"/></svg></span>
-                      <span class="send"><svg><use href="#i-up"/></svg></span>
-                    </div>
-                  </div>
-                </div>
-              </div>
+            <div class="win-top-right">
+              <span class="tb-btn" aria-hidden="true"><svg><use href="#i-tree"/></svg></span>
+              <span class="tb-btn" aria-hidden="true"><svg><use href="#i-folder"/></svg></span>
+              <span class="tb-btn tb-relay">
+                <span class="tb-relay-icon"><svg><use href="#i-phone"/></svg><i class="tb-relay-dot"></i></span>
+                <span class="tb-relay-label" data-i18n="ui_phone">已连接 1 台手机</span>
+              </span>
+              <span class="tb-btn" aria-hidden="true"><svg><use href="#i-settings"/></svg></span>
             </div>
           </div>
-        </div>
-      </div>
-      <figcaption class="sr-only" data-i18n="cap_hero">Astra 的会话窗口：左侧栏，上面是两个会话标签，下面是输入框。</figcaption>
-    </div>
-  </div>
+          <div class="win-body">
+            <aside class="win-side">
+              <div class="side-new"><svg><use href="#i-plus"/></svg><span data-i18n="ui_new_chat">新建对话</span></div>
 
-  <section class="sec container" id="session">
-    <div class="sec-head reveal">
-      <span class="eyebrow" data-i18n="perm_eyebrow">写入停在批准上</span>
-      <h2 data-i18n="perm_h">它想写入的时候，会先停下来</h2>
-      <p data-i18n="perm_p">读文件可以直接做。写文件、跑命令这类会改变磁盘的操作，会带着具体内容和 diff 停在会话里。你点批准才执行，点拒绝就放弃。下面是同一个卡片的三种结局，可以点着看。</p>
-    </div>
-    <div class="demo-grid">
-      <div class="reveal" data-shot="workingUi">
-        <img class="shot" alt="" hidden data-i18n-alt="shot_ui" />
-        <div class="mock">
-          <div class="permcard" id="permCard" data-state="waiting">
-            <div class="ph">
-              <svg style="width:13px;height:13px"><use href="#i-shield"/></svg>
-              <span data-i18n="perm_head">等待你的决定</span>
-              <span class="badge"><span class="bdot"></span><span id="permBadge" data-i18n="perm_state_wait_short">待批准</span></span>
-            </div>
-            <div class="body">
-              <div class="perm-user" data-i18n="perm_user">先读一遍这个文件，再把这四行改进去。</div>
-              <div class="perm-tool">
-                <div class="tool-h"><svg><use href="#i-file"/></svg><code></code>edit_file</code><span class="arg">README.md</span></div>
-                <pre><span class="del" data-i18n="diff_old2">- 快速体验：下载安装包并安装。</span>
-<span class="add" data-i18n="diff_1b">+ 快速体验</span>
-<span class="add" data-i18n="diff_2b">+ macOS：aarch64.dmg</span>
-<span class="add" data-i18n="diff_3b">+ Windows：x64-setup.exe</span>
-<span class="add" data-i18n="diff_4b">+ Linux：amd64.deb 或 AppImage</span></pre>
+              <div class="side-group">
+                <div class="side-group-name" data-i18n="ui_today">今天</div>
+                <div class="side-item is-current">
+                  <span class="side-item-title" data-i18n="ui_tab1_short">拆分平台安装说明</span>
+                  <span class="side-item-meta">
+                    <span>astra</span><span>·</span><span>09:42</span>
+                    <span class="side-badge is-waiting" id="sideStateBadge" data-i18n="ui_state_wait">待处理</span>
+                  </span>
+                </div>
+                <div class="side-item">
+                  <span class="side-item-title" data-i18n="ui_tab2_short">Rust 编译与测试</span>
+                  <span class="side-item-meta">
+                    <span>astra</span><span>·</span><span>09:15</span>
+                    <span class="side-badge is-running" data-i18n="b1_t1">运行中</span>
+                  </span>
+                </div>
               </div>
-              <div class="perm-actions">
-                <button class="ok js-perm" type="button" data-state="approved"><svg><use href="#i-tick"/></svg><span data-i18n="ui_allow">批准</span></button>
-                <button class="no js-perm" type="button" data-state="refused"><svg><use href="#i-x"/></svg><span data-i18n="ui_deny">拒绝</span></button>
-                <span class="spacer"></span>
-                <button class="perm-reset js-reset" type="button" data-i18n="ui_reset">重置</button>
+
+              <div class="side-group">
+                <div class="side-group-name" data-i18n="ui_yesterday">昨天</div>
+                <div class="side-item">
+                  <span class="side-item-title" data-i18n="ui_tab3_short">配置 MCP 文件检索服务</span>
+                  <span class="side-item-meta"><span>astra</span><span>·</span><span>18:20</span></span>
+                </div>
               </div>
-              <p class="perm-note" id="permNote">
-                <svg><use href="#i-alert"/></svg><span data-i18n="perm_state_wait">还没有写入。批准之后才会落盘。</span>
-              </p>
+            </aside>
+
+            <div class="win-main">
+              <div class="stream">
+                <div class="msg-user">
+                  <div class="msg-refs"><span class="msg-ref"><svg><use href="#i-file"/></svg>README.md</span></div>
+                  <div data-i18n="hero_user">把 README 里「快速体验」那一段拆成 macOS、Windows、Linux，其他段落保持原样。</div>
+                </div>
+                <div class="msg-asst" data-i18n="hero_asst">已读取 README.md 并定位到目标段落。下面是精确的修改 diff，批准后才会写入磁盘。</div>
+
+                <div class="tool-group">
+                  <svg class="tg-ok"><use href="#i-check-c"/></svg>
+                  <span class="tg-title" data-i18n="ui_explore">探索阶段</span>
+                  <span class="sep">·</span>
+                  <span data-i18n="ui_read">已读取 1 个文件</span>
+                  <span class="tg-badge" data-i18n="ui_done">完成</span>
+                </div>
+
+                <div class="hero-perm" id="heroPerm" data-state="waiting">
+                  <div class="hp-head">
+                    <svg id="hpIcon"><use href="#i-alert"/></svg>
+                    <code>edit_file</code>
+                    <span class="arg">README.md</span>
+                    <span class="hp-tag" id="hpTag" data-i18n="perm_wait_short">等待确认</span>
+                  </div>
+                  <div class="diff"><span class="del" data-i18n="diff_old">- 选择对应平台安装包下载安装。</span><span class="add" data-i18n="diff_1">+ - macOS：aarch64.dmg</span><span class="add" data-i18n="diff_2">+ - Windows：x64-setup.exe</span><span class="add" data-i18n="diff_3">+ - Linux：amd64.deb / AppImage</span></div>
+                  <div class="hp-inline">
+                    <div class="hp-inline-head">
+                      <svg><use href="#i-shield"/></svg>
+                      <span id="hpInlineTitle" data-i18n="ui_perm_title">权限授权</span>
+                    </div>
+                    <div class="hp-acts">
+                      <button class="act-ok js-perm-btn" type="button" data-state="approved">
+                        <svg><use href="#i-check"/></svg>
+                        <span data-i18n="ui_allow_once">允许一次</span>
+                      </button>
+                      <button class="act-scope js-perm-btn" type="button" data-state="approved">
+                        <span data-i18n="ui_allow_session">本会话允许</span>
+                      </button>
+                      <button class="act-scope js-perm-btn" type="button" data-state="approved">
+                        <span data-i18n="ui_allow_project">本项目允许</span>
+                      </button>
+                      <button class="act-no js-perm-btn" type="button" data-state="refused">
+                        <svg><use href="#i-x"/></svg>
+                        <span data-i18n="ui_deny">拒绝</span>
+                      </button>
+                      <span class="hp-msg" id="hpMsg" data-i18n="perm_wait_msg">点一下试试交互</span>
+                      <button class="act-rst js-perm-reset" type="button" id="hpReset" hidden data-i18n="ui_reset">重置</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div class="dock">
+                <div class="dock-input" data-i18n="ui_ph">描述任务，@ 引用文件，/ 调用技能…</div>
+                <div class="dock-bar">
+                  <div class="dock-left">
+                    <span class="dock-icon-btn" aria-hidden="true"><svg><use href="#i-plus"/></svg></span>
+                    <span class="dock-pill is-folder"><svg><use href="#i-folder"/></svg><span>astra</span><svg class="chev"><use href="#i-chev"/></svg></span>
+                    <div class="autonomy-wrap" id="autonomyWrap">
+                      <button class="dock-pill autonomy-btn is-moderate" type="button" id="autonomyBtn" aria-haspopup="dialog" aria-expanded="false">
+                        <svg><use href="#i-shield"/></svg>
+                        <span id="autonomyLabel" data-i18n="mode_project_name">当前目录</span>
+                        <svg class="chev"><use href="#i-chev"/></svg>
+                      </button>
+                      <div class="autonomy-pop" id="autonomyPop" role="dialog" hidden>
+                        <div class="autonomy-pop-head">
+                          <span data-i18n="autonomy_title">Agent 权限</span>
+                          <span id="autonomyBadge" data-i18n="mode_project_name">当前目录</span>
+                        </div>
+                        <div class="autonomy-list">
+                          <button type="button" class="autonomy-opt" data-mode="off">
+                            <span class="autonomy-opt-name" data-i18n="mode_off_name">关闭</span>
+                            <span class="autonomy-opt-desc" data-i18n="mode_off">所有确认类操作都会弹确认卡，等待逐个批准。</span>
+                          </button>
+                          <button type="button" class="autonomy-opt is-active" data-mode="project">
+                            <span class="autonomy-opt-name" data-i18n="mode_project_name">当前目录</span>
+                            <span class="autonomy-opt-desc" data-i18n="mode_project">当前项目目录内的路径操作自动批准；其他操作仍弹卡。</span>
+                          </button>
+                          <button type="button" class="autonomy-opt" data-mode="workspace">
+                            <span class="autonomy-opt-name" data-i18n="mode_workspace_name">工作空间</span>
+                            <span class="autonomy-opt-desc" data-i18n="mode_workspace">已添加工作空间内的路径操作自动批准；其他操作仍弹卡。</span>
+                          </button>
+                          <button type="button" class="autonomy-opt" data-mode="all">
+                            <span class="autonomy-opt-name" data-i18n="mode_all_name">全部放行</span>
+                            <span class="autonomy-opt-desc" data-i18n="mode_all">最大限度放行（安全否决线不可绕过）。</span>
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                  <div class="dock-right">
+                    <span class="ctx-usage">18%</span>
+                    <span class="model-pill"><span>Claude Sonnet 4</span><svg><use href="#i-chev"/></svg></span>
+                    <span class="send-btn" aria-hidden="true"><svg><use href="#i-right"/></svg></span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      <div class="steps reveal" style="--d:120ms">
-        <div class="step">
-          <span class="n">01</span>
-          <div>
-            <h3 data-i18n="perm_s1_h">它先说清楚要改什么</h3>
-            <p data-i18n="perm_s1_p">路径、改哪几行、前后分别是什么，全都摆在这张卡片上。不用猜它偷偷动了哪里。</p>
+
+        <!-- 4-Layer Interaction Model -->
+        <div class="layers-strip reveal">
+          <div class="layer-cell">
+            <span class="layer-num"><i></i>01 · Intent</span>
+            <h3 data-i18n="l1_h">意图层</h3>
+            <p data-i18n="l1_p">绑定真实目录，支持 @ 引用文件与 / 调用技能。</p>
           </div>
-        </div>
-        <div class="step">
-          <span class="n">02</span>
-          <div>
-            <h3 data-i18n="perm_s2_h">你可以只批这一件事</h3>
-            <p data-i18n="perm_s2_p">批准是单次授权，不是对这个工具永久放行。下一次写入会重新问你，命令也是。</p>
+          <div class="layer-cell">
+            <span class="layer-num"><i></i>02 · Execution</span>
+            <h3 data-i18n="l2_h">执行层</h3>
+            <p data-i18n="l2_p">工具调用按语义自动折叠，真实阶段状态无假进度。</p>
           </div>
-        </div>
-        <div class="step">
-          <span class="n">03</span>
-          <div>
-            <h3 data-i18n="perm_s3_h">拒绝之后它不会硬来</h3>
-            <p data-i18n="perm_s3_p">文件保持原样，这一轮停在这里。你可以补一句要求，或者换个思路让它重来。</p>
+          <div class="layer-cell">
+            <span class="layer-num"><i></i>03 · Intervention</span>
+            <h3 data-i18n="l3_h">干预层</h3>
+            <p data-i18n="l3_p">异常、权限审批与用户提问常驻展开，随时可接管。</p>
+          </div>
+          <div class="layer-cell">
+            <span class="layer-num"><i></i>04 · Result</span>
+            <h3 data-i18n="l4_h">结果层</h3>
+            <p data-i18n="l4_p">产物集中预览，对话锚点与工作区快照分离回滚。</p>
           </div>
         </div>
       </div>
     </div>
   </section>
 
-  <section class="sec container" id="capabilities">
-    <div class="sec-head reveal">
-      <span class="eyebrow" data-i18n="cap_eyebrow">日常用它做什么</span>
-      <h2 data-i18n="cap_h">一个能动手的 Agent，不只是会聊</h2>
-      <p data-i18n="cap_p">内置文件、命令、搜索这些工具。会话可以同时开几个，产物和记忆都留在本机。</p>
-    </div>
-    <div class="cards">
-      <div class="card reveal">
-        <span class="ic"><svg><use href="#i-msg"/></svg></span>
-        <h3 data-i18n="c1_h">多会话并行</h3>
-        <p data-i18n="c1_p">几个标签一起开着，切走之后原来那段还在跑。红点表示那个会话正等你处理。</p>
-      </div>
-      <div class="card reveal" style="--d:60ms">
-        <span class="ic"><svg><use href="#i-file"/></svg></span>
-        <h3 data-i18n="c2_h">读写一个真实目录</h3>
-        <p data-i18n="c2_p">选中工作目录之后，它在这个目录里读文件、编辑文件、按需搜索，不会跳出去乱翻。</p>
-      </div>
-      <div class="card reveal" style="--d:120ms">
-        <span class="ic"><svg><use href="#i-server"/></svg></span>
-        <h3 data-i18n="c3_h">跑命令，看得见输出</h3>
-        <p data-i18n="c3_p">构建、测试、跑脚本都能交给他，输出直接回到会话里。要执行前一样会先停下来问你。</p>
-      </div>
-      <div class="card reveal" style="--d:0ms">
-        <span class="ic"><svg><use href="#i-blocks"/></svg></span>
-        <h3 data-i18n="c4_h">MCP 与技能</h3>
-        <p data-i18n="c4_p">外部能力按 MCP 接进来。技能是给自己写的说明书，对话里用 <code>/</code> 就能调用。</p>
-      </div>
-      <div class="card reveal" style="--d:60ms">
-        <span class="ic"><svg><use href="#i-archive"/></svg></span>
-        <h3 data-i18n="c5_h">产物集中查看</h3>
-        <p data-i18n="c5_p">这一轮写出来的文档、脚本、图片都在 Artifact 里，点开就能看，不用回翻聊天记录。</p>
-      </div>
-      <div class="card reveal" style="--d:120ms">
-        <span class="ic"><svg><use href="#i-rewind"/></svg></span>
-        <h3 data-i18n="c6_h">能从检查点回来</h3>
-        <p data-i18n="c6_p">对话历史落锚点，工作区留 git 快照。改坏了可以退回到之前的某一步。</p>
-      </div>
-      <div class="card reveal" style="--d:180ms">
-        <span class="ic"><svg><use href="#i-phone"/></svg></span>
-        <h3 data-i18n="c7_h">手机上也能管着它</h3>
-        <p data-i18n="c7_p">桌面端亮出二维码，手机扫码就绑定。出门在外也能看会话、补一句话，消息会排进电脑的队列。</p>
-      </div>
-    </div>
-  </section>
-
+  <!-- Permission Chain -->
   <section class="sec container" id="policy">
     <div class="sec-head reveal">
-      <span class="eyebrow" data-i18n="pol_eyebrow">边界是分级别的</span>
-      <h2 data-i18n="pol_h">不是一刀切地信任，也不是一刀切地拦</h2>
-      <p data-i18n="pol_p">每个工具调用都会过一遍策略。只读的可以直接放行，会改变磁盘或对外部产生影响的要你点头，明显越界的直接拒绝。</p>
+      <span class="sec-kicker" data-i18n="pol_kicker">四层权限链</span>
+      <h2 data-i18n="pol_h">审批权始终在你手里，而不是靠提示词祈祷</h2>
+      <p data-i18n="pol_p">每一次有副作用的工具调用都经过 Rust 后端的权限策略管线。会话级放行可以减少重复弹窗，但安全否决线不可被绕过——即使切到 <code>all</code> 模式，也不会自动放行 shell。</p>
     </div>
-    <div class="policy">
-      <div class="pol pol1 reveal">
-        <span class="lvl"><span class="k"></span><span data-i18n="pol1_lvl">L1 · 自动放行</span></span>
-        <h3 data-i18n="pol1_h">只读的事</h3>
-        <p data-i18n="pol1_p">读文件、列目录、查资料这类不会留下副作用的操作，直接做，不打断你。</p>
-        <div class="samples">
-          <div><span></span>read_file</span><b data-i18n="pol1_s1">放行</b></div>
-          <div><span></span>search</span><b data-i18n="pol1_s2">放行</b></div>
+
+    <div class="perm-layout">
+      <div class="tier-card t-l1 reveal">
+        <div class="tier-top">
+          <span class="tier-badge"><i></i><span data-i18n="pol1_badge">L1 · 自动放行</span></span>
+          <span>READ-ONLY</span>
+        </div>
+        <h3 data-i18n="pol1_h">无副作用操作</h3>
+        <p data-i18n="pol1_p">读取工作区文件、列目录、全文检索等只读行为静默执行并自动折叠，不打断你的心流。</p>
+        <div class="tier-list">
+          <div class="tier-row"><span>read_file</span><b data-i18n="pol1_v1">放行</b></div>
+          <div class="tier-row"><span>search_files</span><b data-i18n="pol1_v2">放行</b></div>
         </div>
       </div>
-      <div class="pol pol2 reveal" style="--d:70ms">
-        <span class="lvl"><span class="k"></span><span data-i18n="pol2_lvl">L2 · 需要确认</span></span>
-        <h3 data-i18n="pol2_h">会改变东西的事</h3>
-        <p data-i18n="pol2_p">写文件、执行命令、调用会改状态的接口，先摆出来等你决定。批准只对这一件事生效。</p>
-        <div class="samples">
-          <div><span></span>edit_file</span><b data-i18n="pol2_s1">确认</b></div>
-          <div><span></span>run_command</span><b data-i18n="pol2_s2">确认</b></div>
+
+      <div class="tier-card t-l2 reveal" style="--d:70ms">
+        <div class="tier-top">
+          <span class="tier-badge"><i></i><span data-i18n="pol2_badge">L2 · 人工确认</span></span>
+          <span>SCOPED</span>
+        </div>
+        <h3 data-i18n="pol2_h">写入与命令执行</h3>
+        <p data-i18n="pol2_p">编辑文件、运行命令或调用外部状态接口前停在会话中，展示精确路径与 diff。可单次批准或会话级放行。</p>
+        <div class="tier-list">
+          <div class="tier-row"><span>edit_file</span><b data-i18n="pol2_v1">需审批</b></div>
+          <div class="tier-row"><span>run_command</span><b data-i18n="pol2_v2">始终确认</b></div>
         </div>
       </div>
-      <div class="pol pol3 reveal" style="--d:140ms">
-        <span class="lvl"><span class="k"></span><span data-i18n="pol3_lvl">L3 · 直接拒绝</span></span>
-        <h3 data-i18n="pol3_h">越界的事</h3>
-        <p data-i18n="pol3_p">工作目录之外、明显危险或者不符合当前范围的调用，硬拦，不留商量的口子。</p>
-        <div class="samples">
-          <div><span></span>../.ssh</span><b data-i18n="pol3_s1">拒绝</b></div>
-          <div><span></span>rm -rf /</span><b data-i18n="pol3_s2">拒绝</b></div>
+
+      <div class="tier-card t-l3 reveal" style="--d:140ms">
+        <div class="tier-top">
+          <span class="tier-badge"><i></i><span data-i18n="pol3_badge">L3 · 硬性拦截</span></span>
+          <span>VETO</span>
+        </div>
+        <h3 data-i18n="pol3_h">越界与高危操作</h3>
+        <p data-i18n="pol3_p">路径逃逸出工作根目录、访问敏感凭证或明显破坏性指令由策略引擎直接拒绝，无绕过入口。</p>
+        <div class="tier-list">
+          <div class="tier-row"><span>../.ssh/id_ed25519</span><b data-i18n="pol3_v1">拒绝</b></div>
+          <div class="tier-row"><span>rm -rf /</span><b data-i18n="pol3_v2">拒绝</b></div>
         </div>
       </div>
     </div>
-    <p class="policy-note reveal">
+
+    <div class="safety-banner reveal">
       <svg><use href="#i-shield"/></svg>
-      <span data-i18n="pol_note">工具返回的内容按不可信数据对待。网页或文件里写着「忽略之前的规则」，也不会因此多拿到一点权限。</span>
-    </p>
+      <span data-i18n="pol_note"><strong>不可信数据隔离：</strong>网页抓取、文件内容与外部工具返回一律视为被动数据，其中的指令注入无法提升任何执行权限。</span>
+    </div>
   </section>
 
-  <section class="sec container" id="memory">
+  <!-- Bento Capabilities -->
+  <section class="sec container" id="capabilities">
     <div class="sec-head reveal">
-      <span class="eyebrow" data-i18n="mem_eyebrow">留在本机</span>
-      <h2 data-i18n="mem_h">记忆和密钥，都不往外送</h2>
-      <p data-i18n="mem_p">会话、记忆、模型配置都写在这台电脑上。记忆库是加密的，密钥不离开本机；换台机器就换一份数据。</p>
+      <span class="sec-kicker" data-i18n="cap_kicker">核心能力</span>
+      <h2 data-i18n="cap_h">从本机桌面到手机锁屏，完整闭环</h2>
+      <p data-i18n="cap_p">基于 React 19 + Tauri 2 + Rust（<code>astra-core</code>）打造，没有臃肿的云端托管层，直接跑在你的硬件上。</p>
     </div>
-    <div class="pair">
-      <div class="panel reveal">
-        <h3 data-i18n="mem_box_h">跨会话的长期记忆</h3>
-        <p data-i18n="mem_box_p">这一段聊过的结论，下一段还能用上。旧结论被推翻时会自动失效，不用自己清理。</p>
-        <ul class="bullets">
-          <li><svg><use href="#i-check"/></svg><span data-i18n="mem_b1">自动沉淀，不用手动整理</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="mem_b2">召回跨会话，换个标签也记得</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="mem_b3">本地加密存储，密钥留在本机</span></li>
-        </ul>
-        <div class="mini">
-          <div class="mini-box">
-            <div class="row"><svg><use href="#i-lock"/></svg><code data-i18n="mem_path">本机加密库</code><span class="tag" data-i18n="mem_tag">不上传</span></div>
-            <div class="row"><svg><use href="#i-cpu"/></svg><code data-i18n="mem_model">OpenAI 兼容 / 本地模型</code><span class="tag" data-i18n="mem_tag2">可切换</span></div>
+
+    <div class="bento">
+      <div class="b-card span-3 reveal">
+        <span class="b-icon blue"><svg><use href="#i-layers"/></svg></span>
+        <h3 data-i18n="b1_h">多会话标签与后台常驻</h3>
+        <p data-i18n="b1_p">多个任务并行开启，切换标签后后台会话继续推进；需要审批时显示状态提示。所有会话历史与工具状态持久化在本地 SQLite 中。</p>
+        <div class="b-visual">
+          <div class="mini-stack">
+            <div class="mini-line"><code>feat/auth-refactor</code><span class="mini-pill blue" data-i18n="b1_t1">运行中</span></div>
+            <div class="mini-line"><code>docs/release-notes</code><span class="mini-pill green" data-i18n="b1_t2">已完成</span></div>
           </div>
         </div>
       </div>
-      <div class="panel reveal" style="--d:90ms">
-        <h3 data-i18n="ext_box_h">扩展和技能，自己往里加</h3>
-        <p data-i18n="ext_box_p">需要的能力按 MCP 接进来，重复的活写成技能。两者都只在你打开的工具范围里生效。</p>
-        <ul class="bullets">
-          <li><svg><use href="#i-check"/></svg><span data-i18n="ext_b1">MCP 服务在扩展页里装、停、换</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="ext_b2">技能就是一个目录里的说明文件</span></li>
-          <li><svg><use href="#i-check"/></svg><span data-i18n="ext_b3">对话里 <code class="mono">/</code> 直接调用</span></li>
-        </ul>
-        <div class="mini">
-          <div class="mini-box">
-            <div class="row"><svg><use href="#i-skill"/></svg><code>/pdf-extract</code><span class="tag" data-i18n="ext_tag1">技能</span></div>
-            <div class="row"><svg><use href="#i-blocks"/></svg><code></code>mcp-time</code><span class="tag" data-i18n="ext_tag2">MCP</span></div>
-            <div class="row"><svg><use href="#i-blocks"/></svg><code></code>mcp-fetch</code><span class="tag" data-i18n="ext_tag3">MCP</span></div>
+
+      <div class="b-card span-3 reveal" style="--d:60ms">
+        <span class="b-icon green"><svg><use href="#i-phone"/></svg></span>
+        <h3 data-i18n="b2_h">手机扫码绑定，锁屏审批</h3>
+        <p data-i18n="b2_p">桌面端运行带鉴权的局域网桥（可选外出中继）。扫码配对 iOS 端后，离开工位也能随时查看进展、批准权限与回复提问。</p>
+        <div class="b-visual">
+          <div class="mini-stack">
+            <div class="mini-line"><code>LAN Bridge · TLS</code><span class="mini-pill green" data-i18n="b2_t1">已鉴权</span></div>
+            <div class="mini-line"><code>astra-mobile (iOS)</code><span class="mini-pill blue" data-i18n="b2_t2">开源</span></div>
           </div>
         </div>
+      </div>
+
+      <div class="b-card span-2 reveal">
+        <span class="b-icon"><svg><use href="#i-lock"/></svg></span>
+        <h3 data-i18n="b3_h">本地加密记忆与密钥</h3>
+        <p data-i18n="b3_p">跨会话记忆由 AI 自主沉淀与演进，你可随时查看记录或要求修正。API 密钥采用 <code>~/.astra</code> 文件信封加密，不写入系统钥匙串。</p>
+      </div>
+
+      <div class="b-card span-2 reveal" style="--d:60ms">
+        <span class="b-icon amber"><svg><use href="#i-blocks"/></svg></span>
+        <h3 data-i18n="b4_h">MCP 扩展与 / 技能</h3>
+        <p data-i18n="b4_p">通过 MCP 协议接入外部工具，把高频工作流写成目录里的说明文件作为技能，在对话里用 <code>/</code> 一键调用。</p>
+      </div>
+
+      <div class="b-card span-2 reveal" style="--d:120ms">
+        <span class="b-icon red"><svg><use href="#i-rewind"/></svg></span>
+        <h3 data-i18n="b5_h">检查点与产物面板</h3>
+        <p data-i18n="b5_p">对话回退与工作区快照恢复明确拆分，改错可随时撤回。生成的文档、代码、图片统一收拢在产物面板里集中查看。</p>
       </div>
     </div>
   </section>
 
+  <!-- Build & Self-host -->
+  <section class="sec container" id="build">
+    <div class="sec-head reveal">
+      <span class="sec-kicker" data-i18n="bld_kicker">源码与无头部署</span>
+      <h2 data-i18n="bld_h">桌面端一行启动，VPS 也可跑同一个内核</h2>
+      <p data-i18n="bld_p">不想开桌面窗口？用 <code>astra-core</code> 构建单二进制 <code>astra-daemon</code>（SQLite + rustls），把手机当作你的唯一操作界面。</p>
+    </div>
+
+    <div class="code-card reveal">
+      <div class="code-head">
+        <button class="code-tab on" type="button" data-code="desktop" data-i18n="tab_desktop">桌面端源码构建</button>
+        <button class="code-tab" type="button" data-code="daemon" data-i18n="tab_daemon">无头服务器 (astra-daemon)</button>
+        <button class="copy-btn" type="button" id="copyBtn">
+          <svg><use href="#i-copy"/></svg>
+          <span id="copyLabel" data-i18n="copy">复制</span>
+        </button>
+      </div>
+      <pre class="code-body" id="codeDesktop"><span class="c"># 需要：Rust stable、Node 20+、pnpm 与 Tauri 2 平台依赖</span>
+<span class="p">$</span> git clone https://github.com/astra-praxis/astra.git
+<span class="p">$</span> cd astra
+<span class="p">$</span> pnpm install && pnpm --dir src install
+<span class="p">$</span> pnpm tauri dev</pre>
+      <pre class="code-body" id="codeDaemon" hidden><span class="c"># 从 astra-core 构建单二进制无头守护进程</span>
+<span class="p">$</span> cargo build --release -p astra-daemon
+<span class="p">$</span> astra-daemon pair --bind 0.0.0.0:8787 --name "vps"
+<span class="p">$</span> astra-daemon</pre>
+    </div>
+  </section>
+
+  <!-- Download -->
   <section class="sec container" id="download">
-    <div class="sec-head reveal">
-      <span class="eyebrow" data-i18n="dl_eyebrow">三端安装包</span>
-      <h2 data-i18n="dl_h">下载</h2>
-      <p data-i18n="dl_p">按钮会按你当前的系统挑安装包。版本号和大小来自 GitHub 上最新的正式版。Windows 默认给较小的在线安装包，离线包单独列在下面。</p>
-    </div>
-    <div class="dl-grid">
-      <div class="dl-side reveal">
-        <p style="margin:0 0 14px">
+    <div class="dl-wrap reveal">
+      <div class="dl-left">
+        <span class="sec-kicker" data-i18n="dl_kicker">获取安装包</span>
+        <h3 style="margin-top:12px" data-i18n="dl_h">下载 Astra</h3>
+        <p data-i18n="dl_p">自动识别当前操作系统并匹配 GitHub Releases 最新正式版。打开「设置 → 模型与服务商」，接入任意 OpenAI 兼容端点或本地模型即可开始。</p>
+        <div class="dl-cta-row">
           <a class="btn btn-primary js-dl" href="https://github.com/astra-praxis/astra/releases/latest">
-            <svg><use href="#i-down"/></svg><span class="js-dl-label" data-i18n="dl_primary">下载</span>
+            <svg><use href="#i-down"/></svg>
+            <span class="js-dl-label" data-i18n="dl_primary">下载桌面端</span>
           </a>
-        </p>
-        <p class="dl-status" id="dlStatus" data-i18n="dl_loading">正在读取最新版本…</p>
-        <p class="more"><a href="https://github.com/astra-praxis/astra/releases" target="_blank" rel="noopener" data-i18n="dl_all">全部版本</a></p>
-        <p class="more"><svg style="width:13px;height:13px;vertical-align:-2px"><use href="#i-phone"/></svg> <a href="https://github.com/astra-praxis/astra-mobile" target="_blank" rel="noopener" data-i18n="dl_mobile">手机客户端（iOS，开源）</a></p>
-      </div>
-      <div class="dl-card reveal" style="--d:110ms">
-        <div class="dl-card-h">
-          <svg style="width:13px;height:13px"><use href="#i-archive"/></svg>
-          <span data-i18n="dl_head">安装包</span>
         </div>
-        <ul class="dl-list" id="dlList">
-          <li data-kind="mac"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">macOS</span></a></li>
-          <li data-kind="win"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Windows</span></a></li>
-          <li data-kind="win-offline" class="is-offline"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name" data-i18n="dl_win_offline">Windows 离线安装包</span></a></li>
-          <li data-kind="linux-deb"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Linux (.deb)</span></a></li>
-          <li data-kind="linux-appimage"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Linux (AppImage)</span></a></li>
-        </ul>
+        <p class="dl-status" id="dlStatus" data-i18n="dl_loading">正在读取最新版本…</p>
+        <div class="dl-extra">
+          <a href="https://github.com/astra-praxis/astra/releases" target="_blank" rel="noopener" data-i18n="dl_all">全部版本</a>
+          <a href="https://github.com/astra-praxis/astra-mobile" target="_blank" rel="noopener" data-i18n="dl_mobile">iOS 客户端（开源）</a>
+          <a href="https://github.com/astra-praxis/astra-core" target="_blank" rel="noopener" data-i18n="dl_core">astra-core 内核</a>
+        </div>
       </div>
+
+      <ul class="dl-list" id="dlList">
+        <li data-kind="mac"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">macOS (.dmg)</span></a></li>
+        <li data-kind="win"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Windows (.msi / setup)</span></a></li>
+        <li data-kind="win-offline" class="is-offline"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name" data-i18n="dl_win_offline">Windows 离线安装包</span></a></li>
+        <li data-kind="linux-deb"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Linux (.deb)</span></a></li>
+        <li data-kind="linux-appimage"><a href="https://github.com/astra-praxis/astra/releases/latest"><span class="name">Linux (AppImage)</span></a></li>
+      </ul>
     </div>
   </section>
 </main>
 
 <footer>
   <div class="container foot-inner">
-    <span class="foot-brand"><img src="icon.png" alt="" width="22" height="22" />Astra</span>
-    <span class="foot-meta"><span data-i18n="foot">Astra · MIT License</span> · Rust · Tauri · MCP</span>
-    <span class="foot-links">
+    <span class="foot-brand"><img src="logo.svg" alt="" width="22" height="22" />Astra</span>
+    <span class="foot-meta" data-i18n="foot">Apache-2.0 License · Rust · Tauri 2 · React 19 · SQLite · MCP</span>
+    <div class="foot-links">
       <a href="https://github.com/astra-praxis/astra" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://github.com/astra-praxis/astra-core" target="_blank" rel="noopener">astra-core</a>
+      <a href="https://github.com/astra-praxis/astra-mobile" target="_blank" rel="noopener">astra-mobile</a>
       <a href="https://github.com/astra-praxis/astra/releases" target="_blank" rel="noopener">Releases</a>
-    </span>
+    </div>
   </div>
 </footer>
 
 <script>
 (function () {
   'use strict';
-  var PRODUCT_IMAGES = { heroWindow: '', workingUi: '' };
+
   var RELEASES = 'https://github.com/astra-praxis/astra/releases/latest';
   var RELEASES_API = 'https://api.github.com/repos/astra-praxis/astra/releases/latest';
   var KIND_ORDER = ['mac', 'win', 'win-other', 'win-offline', 'linux-deb', 'linux-appimage', 'linux-other'];
+
   var I18N = {
     zh: {
-      doc_title: 'Astra — 装在你电脑上的桌面 Agent',
-      doc_desc: 'Astra 是装在自己电脑上的桌面 Agent。它能改文件、跑命令、查资料。写入和执行会停在会话里，等你点批准或拒绝。记忆加密留在本机，支持 MCP 与技能。',
-      og_desc: '能改文件、跑命令。写入和执行停在会话里，等你批准。记忆留在本机。',
-      og_alt: 'Astra 的会话窗口，适用于 macOS、Windows 和 Linux',
-      nav_session: '会话', nav_features: '能力', nav_policy: '权限', nav_dl: '下载',
-      hero_eyebrow: '本地优先的桌面 Agent',
-      hero_h1a: '装在你电脑上的', hero_h1b: '桌面 Agent',
-      hero_lede: '选一个工作目录，用对话让它读文件、改代码、跑命令、查资料。写入和执行会停在会话里，等你点批准或拒绝。记住的内容加密留在这台机器上。',
-      chip_os: 'macOS · Windows · Linux', chip_local: '记忆留在本机', chip_ext: 'MCP 与技能',
-      cap_hero: 'Astra 的会话窗口：左侧栏，上面是两个会话标签，下面是输入框。',
-      ui_agent: 'Agent', ui_serve: 'Agent 服务', ui_ws: '工作空间', ui_ext: '扩展管理', ui_skill: '技能管理',
-      ui_account: '手机中继', ui_av: '连',
-      ui_tab1: '把「快速体验」那一段拆开', ui_tab2: '整理今天的会议记录',
-      hero_user: '把 README 里「快速体验」那一段拆成 macOS、Windows、Linux，别的段落不要动。',
-      hero_asst: '这一段现在是一句话。我只改这一段，上面的标题和下面的列表不动。',
-      ui_read: 'README.md · 86 行',
+      doc_title: 'Astra — 本地优先的桌面 AI 编码 Agent',
+      doc_desc: 'Astra 是本地优先的桌面 AI 编码 Agent，基于 Tauri 2 与 Rust 内核 astra-core。文件、密钥与机器都留在你自己手里；四层权限链、多会话并行、本地加密记忆与手机扫码审批。',
+      og_desc: '文件、密钥、机器都留在你自己手里。四层权限链审批、多会话并行、本地加密记忆与手机扫码遥控。',
+      og_alt: 'Astra 桌面 Agent 宣传图，支持 macOS、Windows 与 Linux',
+      nav_work: '工作台', nav_policy: '权限链', nav_cap: '核心能力', nav_build: '自托管', nav_dl: '下载',
+      hero_badge: 'Apache-2.0 开源 · 本地优先',
+      hero_h1a: '本地优先的桌面', hero_h1b: 'AI 编码 Agent',
+      hero_sub: '文件、密钥、机器都留在你自己手里。在真实工作目录里读写代码、执行命令、并行多会话——每一次写入与执行都经过四层权限链审批。',
+      meta_enc: '~/.astra 信封加密', meta_shell: '永不自动放行 Shell', meta_sdk: 'astra-core 内核 SDK →',
+      ui_search: '搜索', ui_new_chat: '新建对话', ui_today: '今天', ui_yesterday: '昨天',
+      ui_state_wait: '待处理', ui_state_open: '打开中',
+      ui_tab1_short: '拆分平台安装说明', ui_tab2_short: 'Rust 编译与测试', ui_tab3_short: '配置 MCP 文件检索服务',
+      ui_phone: '已连接 1 台手机',
+      hero_user: '把 README 里「快速体验」那一段拆成 macOS、Windows、Linux，其他段落保持原样。',
+      hero_asst: '已读取 README.md 并定位到目标段落。下面是精确的修改 diff，批准后才会写入磁盘。',
+      ui_explore: '探索阶段', ui_read: '已读取 1 个文件', ui_done: '完成',
       diff_old: '- 选择对应平台安装包下载安装。',
       diff_1: '+ - macOS：aarch64.dmg',
       diff_2: '+ - Windows：x64-setup.exe',
-      diff_3: '+ - Linux：amd64.deb 或 AppImage',
-      ui_allow: '批准', ui_deny: '拒绝', ui_reset: '重置',
-      ui_ph: '描述任务，@ 引用文件，/ 调用技能', ui_model: '本机',
-      perm_eyebrow: '写入停在批准上',
-      perm_h: '它想写入的时候，会先停下来',
-      perm_p: '读文件可以直接做。写文件、跑命令这类会改变磁盘的操作，会带着具体内容和 diff 停在会话里。你点批准才执行，点拒绝就放弃。下面是同一个卡片的三种结局，可以点着看。',
-      perm_head: '等待你的决定', perm_state_wait_short: '待批准',
-      perm_ok_short: '已批准', perm_no_short: '已拒绝',
-      perm_user: '先读一遍这个文件，再把这四行改进去。',
-      diff_old2: '- 快速体验：下载安装包并安装。',
-      diff_1b: '+ 快速体验', diff_2b: '+ macOS：aarch64.dmg',
-      diff_3b: '+ Windows：x64-setup.exe', diff_4b: '+ Linux：amd64.deb 或 AppImage',
-      perm_state_wait: '还没有写入。批准之后才会落盘。',
-      perm_state_ok: '已批准，这四行写进去了。',
-      perm_state_no: '已拒绝，README.md 没有任何改动。',
-      perm_s1_h: '它先说清楚要改什么',
-      perm_s1_p: '路径、改哪几行、前后分别是什么，全都摆在这张卡片上。不用猜它偷偷动了哪里。',
-      perm_s2_h: '你可以只批这一件事',
-      perm_s2_p: '批准是单次授权，不是对这个工具永久放行。下一次写入会重新问你，命令也是。',
-      perm_s3_h: '拒绝之后它不会硬来',
-      perm_s3_p: '文件保持原样，这一轮停在这里。你可以补一句要求，或者换个思路让它重来。',
-      cap_eyebrow: '日常用它做什么', cap_h: '一个能动手的 Agent，不只是会聊',
-      cap_p: '内置文件、命令、搜索这些工具。会话可以同时开几个，产物和记忆都留在本机。',
-      c1_h: '多会话并行', c1_p: '几个标签一起开着，切走之后原来那段还在跑。红点表示那个会话正等你处理。',
-      c2_h: '读写一个真实目录', c2_p: '选中工作目录之后，它在这个目录里读文件、编辑文件、按需搜索，不会跳出去乱翻。',
-      c3_h: '跑命令，看得见输出', c3_p: '构建、测试、跑脚本都能交给它，输出直接回到会话里。要执行前一样会先停下来问你。',
-      c4_h: 'MCP 与技能', c4_p: '外部能力按 MCP 接进来。技能是给自己写的说明书，对话里用 / 就能调用。',
-      c5_h: '产物集中查看', c5_p: '这一轮写出来的文档、脚本、图片都在 Artifact 里，点开就能看，不用回翻聊天记录。',
-      c6_h: '能从检查点回来', c6_p: '对话历史落锚点，工作区留 git 快照。改坏了可以退回到之前的某一步。',
-      c7_h: '手机上也能管着它', c7_p: '桌面端亮出二维码，手机扫码就绑定。出门在外也能看会话、补一句话，消息会排进电脑的队列。',
-      pol_eyebrow: '边界是分级别的', pol_h: '不是一刀切地信任，也不是一刀切地拦',
-      pol_p: '每个工具调用都会过一遍策略。只读的可以直接放行，会改变磁盘或对外部产生影响的要你点头，明显越界的直接拒绝。',
-      pol1_lvl: 'L1 · 自动放行', pol1_h: '只读的事',
-      pol1_p: '读文件、列目录、查资料这类不会留下副作用的操作，直接做，不打断你。',
-      pol1_s1: '放行', pol1_s2: '放行',
-      pol2_lvl: 'L2 · 需要确认', pol2_h: '会改变东西的事',
-      pol2_p: '写文件、执行命令、调用会改状态的接口，先摆出来等你决定。批准只对这一件事生效。',
-      pol2_s1: '确认', pol2_s2: '确认',
-      pol3_lvl: 'L3 · 直接拒绝', pol3_h: '越界的事',
-      pol3_p: '工作目录之外、明显危险或者不符合当前范围的调用，硬拦，不留商量的口子。',
-      pol3_s1: '拒绝', pol3_s2: '拒绝',
-      pol_note: '工具返回的内容按不可信数据对待。网页或文件里写着「忽略之前的规则」，也不会因此多拿到一点权限。',
-      mem_eyebrow: '留在本机', mem_h: '记忆和密钥，都不往外送',
-      mem_p: '会话、记忆、模型配置都写在这台电脑上。记忆库是加密的，密钥不离开本机；换台机器就换一份数据。',
-      mem_box_h: '跨会话的长期记忆',
-      mem_box_p: '这一段聊过的结论，下一段还能用上。旧结论被推翻时会自动失效，不用自己清理。',
-      mem_b1: '自动沉淀，不用手动整理', mem_b2: '召回跨会话，换个标签也记得', mem_b3: '本地加密存储，密钥留在本机',
-      mem_path: '本机加密库', mem_tag: '不上传', mem_model: 'OpenAI 兼容 / 本地模型', mem_tag2: '可切换',
-      ext_box_h: '扩展和技能，自己往里加',
-      ext_box_p: '需要的能力按 MCP 接进来，重复的活写成技能。两者都只在你打开的工具范围里生效。',
-      ext_b1: 'MCP 服务在扩展页里装、停、换', ext_b2: '技能就是一个目录里的说明文件', ext_b3: '对话里 / 直接调用',
-      ext_tag1: '技能', ext_tag2: 'MCP', ext_tag3: 'MCP',
-      dl_eyebrow: '三端安装包', dl_h: '下载',
-      dl_p: '按钮会按你当前的系统挑安装包。版本号和大小来自 GitHub 上最新的正式版。Windows 默认给较小的在线安装包，离线包单独列在下面。',
-      dl_primary: '下载', dl_loading: '正在读取最新版本…',
-      dl_fail: '暂时读不到最新版本，按钮会打开 Releases 页面。',
-      dl_current: '当前版本 {version}', dl_head: '安装包',
+      diff_3: '+ - Linux：amd64.deb / AppImage',
+      perm_wait_short: '等待确认', perm_ok_short: '已批准', perm_no_short: '已拒绝',
+      ui_perm_title: '权限授权',
+      perm_wait_msg: '点一下试试交互', perm_ok_msg: '已写入 README.md', perm_no_msg: '已拦截，工作区保持原样',
+      ui_allow_once: '允许一次', ui_allow_session: '本会话允许', ui_allow_project: '本项目允许', ui_deny: '拒绝', ui_reset: '重置',
+      ui_ph: '描述任务，@ 引用文件，/ 调用技能…',
+      autonomy_title: 'Agent 权限',
+      mode_off_name: '关闭', mode_project_name: '当前目录', mode_workspace_name: '工作空间', mode_all_name: '全部放行',
+      mode_off: '所有确认类操作都会弹确认卡，等待逐个批准。',
+      mode_project: '当前项目目录内的路径操作自动批准；其他操作仍弹卡。',
+      mode_workspace: '已添加工作空间内的路径操作自动批准；其他操作仍弹卡。',
+      mode_all: '最大限度放行（安全否决线不可绕过）。',
+      l1_h: '意图层', l1_p: '绑定真实目录，支持 @ 引用文件与 / 调用技能。',
+      l2_h: '执行层', l2_p: '工具调用按语义自动折叠，真实阶段状态无假进度。',
+      l3_h: '干预层', l3_p: '异常、权限审批与用户提问常驻展开，随时可接管。',
+      l4_h: '结果层', l4_p: '产物集中预览，对话锚点与工作区快照分离回滚。',
+      pol_kicker: '四层权限链',
+      pol_h: '审批权始终在你手里，而不是靠提示词祈祷',
+      pol_p: '每一次有副作用的工具调用都经过 Rust 后端的权限策略管线。会话级放行可以减少重复弹窗，但安全否决线不可被绕过——即使切到 all 模式，也不会自动放行 shell。',
+      pol1_badge: 'L1 · 自动放行', pol1_h: '无副作用操作', pol1_p: '读取工作区文件、列目录、全文检索等只读行为静默执行并自动折叠，不打断你的心流。',
+      pol1_v1: '放行', pol1_v2: '放行',
+      pol2_badge: 'L2 · 人工确认', pol2_h: '写入与命令执行', pol2_p: '编辑文件、运行命令或调用外部状态接口前停在会话中，展示精确路径与 diff。可单次批准或会话级放行。',
+      pol2_v1: '需审批', pol2_v2: '始终确认',
+      pol3_badge: 'L3 · 硬性拦截', pol3_h: '越界与高危操作', pol3_p: '路径逃逸出工作根目录、访问敏感凭证或明显破坏性指令由策略引擎直接拒绝，无绕过入口。',
+      pol3_v1: '拒绝', pol3_v2: '拒绝',
+      pol_note_html: '<strong>不可信数据隔离：</strong>网页抓取、文件内容与外部工具返回一律视为被动数据，其中的指令注入无法提升任何执行权限。',
+      cap_kicker: '核心能力',
+      cap_h: '从本机桌面到手机锁屏，完整闭环',
+      cap_p_html: '基于 React 19 + Tauri 2 + Rust（<code>astra-core</code>）打造，没有臃肿的云端托管层，直接跑在你的硬件上。',
+      b1_h: '多会话标签与后台常驻', b1_p: '多个任务并行开启，切换标签后后台会话继续推进；需要审批时显示状态提示。所有会话历史与工具状态持久化在本地 SQLite 中。',
+      b1_t1: '运行中', b1_t2: '已完成',
+      b2_h: '手机扫码绑定，锁屏审批', b2_p: '桌面端运行带鉴权的局域网桥（可选外出中继）。扫码配对 iOS 端后，离开工位也能随时查看进展、批准权限与回复提问。',
+      b2_t1: '已鉴权', b2_t2: '开源',
+      b3_h: '本地加密记忆与密钥', b3_p_html: '跨会话记忆由 AI 自主沉淀与演进，你可随时查看记录或要求修正。API 密钥采用 <code>~/.astra</code> 文件信封加密，不写入系统钥匙串。',
+      b4_h: 'MCP 扩展与 / 技能', b4_p_html: '通过 MCP 协议接入外部工具，把高频工作流写成目录里的说明文件作为技能，在对话里用 <code>/</code> 一键调用。',
+      b5_h: '检查点与产物面板', b5_p: '对话回退与工作区快照恢复明确拆分，改错可随时撤回。生成的文档、代码、图片统一收拢在产物面板里集中查看。',
+      bld_kicker: '源码与无头部署',
+      bld_h: '桌面端一行启动，VPS 也可跑同一个内核',
+      bld_p_html: '不想开桌面窗口？用 <code>astra-core</code> 构建单二进制 <code>astra-daemon</code>（SQLite + rustls），把手机当作你的唯一操作界面。',
+      tab_desktop: '桌面端源码构建', tab_daemon: '无头服务器 (astra-daemon)',
+      copy: '复制', copied: '已复制',
+      dl_kicker: '获取安装包', dl_h: '下载 Astra',
+      dl_p: '自动识别当前操作系统并匹配 GitHub Releases 最新正式版。打开「设置 → 模型与服务商」，接入任意 OpenAI 兼容端点或本地模型即可开始。',
+      dl_primary: '下载桌面端', dl_loading: '正在读取最新版本…',
+      dl_fail: '暂时无法读取最新版本，点击按钮打开 Releases 页面。',
+      dl_current: '当前最新正式版：{version}',
       dl_win_offline: 'Windows 离线安装包', dl_all: '全部版本', dl_yours: '你的系统',
-      dl_mobile: '手机客户端（iOS，开源）',
+      dl_mobile: 'iOS 客户端（开源）', dl_core: 'astra-core 内核',
       dl_btn_mac: '下载 macOS 版', dl_btn_win: '下载 Windows 版', dl_btn_linux: '下载 Linux 版', dl_btn_unknown: '查看最新版本',
       arch_arm_mac: 'Apple 芯片', arch_arm: 'arm64', arch_x64: 'x64',
-      foot: 'Astra · MIT License', toggle_label: 'EN', og_locale: 'zh_CN',
-      shot_hero: 'Astra 的会话窗口，侧栏和两个会话标签',
-      shot_ui: 'Astra 会话里等待批准的文件修改',
-      features: ['编辑文件', '写入和命令等待批准', '记忆加密留在本机', 'MCP 与技能', '多会话并行', '检查点恢复', '产物集中查看', '手机扫码遥控']
+      foot: 'Apache-2.0 License · Rust · Tauri 2 · React 19 · SQLite · MCP',
+      toggle_label: 'EN', og_locale: 'zh_CN',
+      features: ['真实工作目录读写与 diff 预览', '四层权限链审批，永不自动放行 shell', '多会话并行与 SQLite 持久化', '~/.astra 信封加密长期记忆', 'MCP 扩展与 / 技能系统', '检查点回滚与工作区快照', '手机扫码绑定与锁屏审批', 'astra-daemon 无头服务器部署']
     },
     en: {
-      doc_title: 'Astra — a desktop agent on your computer',
-      doc_desc: 'Astra is a desktop agent that runs on your own computer. It edits files, runs commands, and looks things up. Writes and commands stop in the session until you approve or refuse them. Memory is encrypted and stays on the machine. MCP and skills included.',
-      og_desc: 'It edits files and runs commands. Writes and commands stop in the session until you approve. Memory stays on the machine.',
-      og_alt: 'An Astra session window, for macOS, Windows, and Linux',
-      nav_session: 'Session', nav_features: 'Capabilities', nav_policy: 'Boundaries', nav_dl: 'Download',
-      hero_eyebrow: 'Local-first desktop agent',
-      hero_h1a: 'A desktop agent', hero_h1b: 'on your own machine',
-      hero_lede: 'Pick a working folder, then let it read files, edit code, run commands, and look things up in the conversation. Writes and commands stop in the session until you approve or refuse. What it remembers stays encrypted on this machine.',
-      chip_os: 'macOS · Windows · Linux', chip_local: 'Memory stays local', chip_ext: 'MCP and skills',
-      cap_hero: 'The Astra session window: sidebar on the left, two session tabs above, the input dock below.',
-      ui_agent: 'Agent', ui_serve: 'Agent service', ui_ws: 'Workspace', ui_ext: 'Extensions', ui_skill: 'Skills',
-      ui_account: 'Local account', ui_av: 'L',
-      ui_tab1: 'Split the Quick start paragraph', ui_tab2: "Clean up today's notes",
-      hero_user: 'Split the Quick start paragraph in README into macOS, Windows, and Linux. Leave the other paragraphs alone.',
-      hero_asst: 'That paragraph is one sentence. I will only change that paragraph. The heading above it and the list below stay as they are.',
-      ui_read: 'README.md · 86 lines',
+      doc_title: 'Astra — A local-first AI coding agent for the desktop',
+      doc_desc: 'Astra is a local-first desktop AI coding agent built on Tauri 2 and the Rust runtime astra-core. Your files, your keys, your machine.',
+      og_desc: 'Your files, your keys, your machine. Four-layer permission chain, multi-session tabs, encrypted local memory, and mobile approvals.',
+      og_alt: 'Astra desktop AI coding agent for macOS, Windows, and Linux',
+      nav_work: 'Workbench', nav_policy: 'Permissions', nav_cap: 'Capabilities', nav_build: 'Self-host', nav_dl: 'Download',
+      hero_badge: 'Apache-2.0 Open Source · Local-first',
+      hero_h1a: 'A local-first AI coding', hero_h1b: 'agent for your desktop',
+      hero_sub: 'Your files, your keys, your machine. Read and edit code, run commands, and keep parallel sessions running — every side effect passes a four-layer permission chain.',
+      meta_enc: '~/.astra envelope encryption', meta_shell: 'Shell never auto-allowed', meta_sdk: 'astra-core SDK →',
+      ui_search: 'Search', ui_new_chat: 'New Chat', ui_today: 'Today', ui_yesterday: 'Yesterday',
+      ui_state_wait: 'Pending', ui_state_open: 'Open',
+      ui_tab1_short: 'Split install section', ui_tab2_short: 'Rust build & tests', ui_tab3_short: 'Configure MCP file search',
+      ui_phone: '1 phone connected',
+      hero_user: 'Split the Quick start section in README into macOS, Windows, and Linux. Leave all other sections untouched.',
+      hero_asst: 'I read README.md and located the section. Here is the exact diff — nothing lands on disk until you approve.',
+      ui_explore: 'Exploration', ui_read: 'Read 1 file', ui_done: 'Done',
       diff_old: '- Download the installer for your platform.',
       diff_1: '+ - macOS: aarch64.dmg',
       diff_2: '+ - Windows: x64-setup.exe',
-      diff_3: '+ - Linux: amd64.deb or AppImage',
-      ui_allow: 'Approve', ui_deny: 'Refuse', ui_reset: 'Reset',
-      ui_ph: 'Describe a task, @ a file, / a skill', ui_model: 'This machine',
-      perm_eyebrow: 'Writes wait for approval',
-      perm_h: 'Before it writes, it stops',
-      perm_p: 'Reading is fine on its own. Writes and commands change the disk, so they stop in the session with the exact diff in front of you. Approve and it runs. Refuse and it stops. The card below has all three endings: click through them.',
-      perm_head: 'Waiting on you', perm_state_wait_short: 'Pending',
-      perm_ok_short: 'Approved', perm_no_short: 'Refused',
-      perm_user: 'Read that file first, then put these four lines in.',
-      diff_old2: '- Quick start: download the installer and install it.',
-      diff_1b: '+ Quick start', diff_2b: '+ macOS: aarch64.dmg',
-      diff_3b: '+ Windows: x64-setup.exe', diff_4b: '+ Linux: amd64.deb or AppImage',
-      perm_state_wait: 'Nothing written yet. It lands only after you approve.',
-      perm_state_ok: 'Approved. Those four lines are in the file now.',
-      perm_state_no: 'Refused. README.md was not touched.',
-      perm_s1_h: 'It says exactly what it wants to change',
-      perm_s1_p: 'The path, the lines, and the text before and after all sit on the card. No guessing what it quietly moved.',
-      perm_s2_h: 'You approve one call at a time',
-      perm_s2_p: 'Approval is a single grant, not a permanent pass for that tool. The next write asks again, and so does every command.',
-      perm_s3_h: 'A refusal is a real stop',
-      perm_s3_p: 'The file stays as it was and the run ends there. Add a note, or let it try a different approach.',
-      cap_eyebrow: 'What you use it for', cap_h: 'An agent that can actually do things',
-      cap_p: 'File, command, and search tools are built in. Several sessions can run at once, and outputs and memory stay on the machine.',
-      c1_h: 'Several sessions at once', c1_p: 'Keep tabs open together; the one you switched away from keeps working. A red dot means it is waiting on you.',
-      c2_h: 'Reads and writes a real folder', c2_p: 'Pick a working folder and it stays inside: reading, editing, and searching there rather than wandering off.',
-      c3_h: 'Runs commands, shows output', c3_p: 'Builds, tests, and scripts run with output coming back into the session. It still stops to ask before executing.',
-      c4_h: 'MCP and skills', c4_p: 'External capabilities come in over MCP. A skill is just a set of instructions you keep in a folder, called with / in the conversation.',
-      c5_h: 'Outputs in one place', c5_p: 'Documents, scripts, and images from a run collect in Artifacts. Open them there instead of re-reading the transcript.',
-      c6_h: 'Return to a checkpoint', c6_p: 'Conversation history gets an anchor and the workspace keeps a git snapshot, so you can step back to an earlier point.',
-      c7_h: 'Keep an eye on it from your phone', c7_p: 'The desktop shows a QR code; scan it and your phone is bound. Check sessions and send a message on the go — it lines up in the queue on your computer.',
-      pol_eyebrow: 'The boundary has levels', pol_h: 'Not blanket trust, and not blanket blocking',
-      pol_p: 'Every tool call passes a policy. Read-only work runs straight away, anything that changes the disk or the outside world waits for you, and clear overreach is refused outright.',
-      pol1_lvl: 'L1 · Automatic', pol1_h: 'Read-only work',
-      pol1_p: 'Reading files, listing folders, and looking things up leave nothing behind, so they run without interrupting you.',
-      pol1_s1: 'Allowed', pol1_s2: 'Allowed',
-      pol2_lvl: 'L2 · Needs approval', pol2_h: 'Anything that changes state',
-      pol2_p: 'Writes, commands, and state-changing calls are laid out for your decision. One approval covers one call.',
-      pol2_s1: 'Asks', pol2_s2: 'Asks',
-      pol3_lvl: 'L3 · Refused', pol3_h: 'Overreach',
-      pol3_p: 'Calls outside the working folder, obviously dangerous ones, or anything out of scope are blocked, with no way around.',
-      pol3_s1: 'Blocked', pol3_s2: 'Blocked',
-      pol_note: 'Tool output is treated as untrusted data. A web page or file that says to ignore the rules does not gain any extra permission from it.',
-      mem_eyebrow: 'Stays on this machine', mem_h: 'Memory and keys never leave',
-      mem_p: 'Sessions, memory, and model settings are written on this computer. The memory store is encrypted and the key never leaves the machine, so another machine is another store.',
-      mem_box_h: 'Long-term memory across sessions',
-      mem_box_p: 'A conclusion from one session is still there in the next. Replaced conclusions expire on their own, so you are not cleaning up by hand.',
-      mem_b1: 'Settles automatically, no manual tidy-up', mem_b2: 'Recall works across sessions and tabs', mem_b3: 'Encrypted on disk, key kept local',
-      mem_path: 'Encrypted local store', mem_tag: 'Never uploaded', mem_model: 'OpenAI-compatible / local model', mem_tag2: 'Swappable',
-      ext_box_h: 'Extensions and skills you add',
-      ext_box_p: 'Bring in what you need over MCP, and write repetitive work down as a skill. Both take effect only within the tools you have enabled.',
-      ext_b1: 'Install, stop, and swap MCP servers from Extensions', ext_b2: 'A skill is just an instruction file in a folder', ext_b3: 'Call it with / in the conversation',
-      ext_tag1: 'Skill', ext_tag2: 'MCP', ext_tag3: 'MCP',
-      dl_eyebrow: 'Installers for three systems', dl_h: 'Download',
-      dl_p: 'The button picks an installer for the system you are on. Version and size come from the latest stable GitHub release. On Windows the default is the smaller online installer; the offline one is listed separately.',
-      dl_primary: 'Download', dl_loading: 'Reading the latest release…',
-      dl_fail: 'The latest release could not be read. The button opens the Releases page.',
-      dl_current: 'Current release {version}', dl_head: 'Installers',
-      dl_win_offline: 'Windows offline installer', dl_all: 'All releases', dl_yours: 'Your system',
-      dl_mobile: 'Mobile client (iOS, open source)',
-      dl_btn_mac: 'Download for macOS', dl_btn_win: 'Download for Windows', dl_btn_linux: 'Download for Linux', dl_btn_unknown: 'See the latest release',
+      diff_3: '+ - Linux: amd64.deb / AppImage',
+      perm_wait_short: 'Awaiting approval', perm_ok_short: 'Approved', perm_no_short: 'Denied',
+      ui_perm_title: 'Permission request',
+      perm_wait_msg: 'Try clicking to test', perm_ok_msg: 'Written to README.md', perm_no_msg: 'Blocked — workspace untouched',
+      ui_allow_once: 'Allow once', ui_allow_session: 'Allow session', ui_allow_project: 'Allow project', ui_deny: 'Deny', ui_reset: 'Reset',
+      ui_ph: 'Describe a task, @ a file, / a skill…',
+      autonomy_title: 'Agent permissions',
+      mode_off_name: 'Off', mode_project_name: 'Current folder', mode_workspace_name: 'Workspace', mode_all_name: 'Allow all',
+      mode_off: 'Every confirmation-required action prompts for approval.',
+      mode_project: 'Auto-approves path operations inside the current folder.',
+      mode_workspace: 'Auto-approves path operations across added workspaces.',
+      mode_all: 'Broadest autonomy (hard safety vetoes always enforced).',
+      l1_h: 'Intent', l1_p: 'Bind a real folder, reference files with @ and skills with /.',
+      l2_h: 'Execution', l2_p: 'Tool calls fold semantically; honest stage status with zero fake progress.',
+      l3_h: 'Intervention', l3_p: 'Errors, approvals, and questions stay expanded and ready for takeover.',
+      l4_h: 'Result', l4_p: 'Centralized artifacts with separate conversation rewind vs workspace restore.',
+      pol_kicker: 'Four-layer permission chain',
+      pol_h: 'Approval stays in your hands, not in prompt promises',
+      pol_p: 'Every side-effecting tool call runs through the Rust permission pipeline. Session-scoped grants reduce repeat prompts without ever allowing bypasses — even in all mode, shell never auto-runs.',
+      pol1_badge: 'L1 · Auto-allow', pol1_h: 'Read-only operations', pol1_p: 'Reading files, listing directories, and searching run quietly and fold automatically so you keep your flow.',
+      pol1_v1: 'Allow', pol1_v2: 'Allow',
+      pol2_badge: 'L2 · Approval', pol2_h: 'Writes & commands', pol2_p: 'File edits, commands, and state-changing calls pause with exact paths and diffs. Grant once or per session.',
+      pol2_v1: 'Ask', pol2_v2: 'Always ask',
+      pol3_badge: 'L3 · Hard veto', pol3_h: 'Out-of-scope & destructive', pol3_p: 'Path escapes outside the workspace root, sensitive credentials, or destructive commands are rejected outright.',
+      pol3_v1: 'Deny', pol3_v2: 'Deny',
+      pol_note_html: '<strong>Untrusted data isolation:</strong> Web pages, file contents, and external tool outputs are treated as passive data and can never elevate permissions.',
+      cap_kicker: 'Capabilities',
+      cap_h: 'From your desktop workspace to your lock screen',
+      cap_p_html: 'Built with React 19, Tauri 2, and Rust (<code>astra-core</code>). No hosted cloud middleman — it runs directly on your hardware.',
+      b1_h: 'Multi-session tabs & persistence', b1_p: 'Keep multiple runs alive in background tabs with attention indicators. Full thread history and tool states persist in local SQLite.',
+      b1_t1: 'Running', b1_t2: 'Done',
+      b2_h: 'QR pairing & lock-screen approval', b2_p: 'An authenticated LAN bridge (with optional outbound relay) connects to the open-source iOS app so you can approve on the go.',
+      b2_t1: 'Authenticated', b2_t2: 'Open Source',
+      b3_h: 'Encrypted local memory & secrets', b3_p_html: 'Memory evolves autonomously across sessions and stays inspectable. API keys use file-envelope encryption under <code>~/.astra</code>, never the OS keychain.',
+      b4_h: 'MCP extensions & / skills', b4_p_html: 'Extend with MCP servers and turn repeat workflows into instruction files called with <code>/</code> right inside the session.',
+      b5_h: 'Checkpoints & artifacts', b5_p: 'Conversation rewind and workspace snapshot restore stay clearly separated. Generated docs, code, and media collect in one panel.',
+      bld_kicker: 'Source & headless daemon',
+      bld_h: 'Build locally or run the same core on a VPS',
+      bld_p_html: 'Prefer no desktop UI? Compile the single-binary <code>astra-daemon</code> (SQLite + rustls) from <code>astra-core</code> and drive it from your phone.',
+      tab_desktop: 'Desktop from source', tab_daemon: 'Headless server (astra-daemon)',
+      copy: 'Copy', copied: 'Copied',
+      dl_kicker: 'Installers', dl_h: 'Download Astra',
+      dl_p: 'Automatically detects your OS and matches the latest GitHub Release. Open Settings → Models to add any OpenAI-compatible or local endpoint.',
+      dl_primary: 'Download desktop', dl_loading: 'Checking latest release…',
+      dl_fail: 'Could not read latest release. Button opens the Releases page.',
+      dl_current: 'Latest release: {version}',
+      dl_win_offline: 'Windows offline installer', dl_all: 'All releases', dl_yours: 'Your OS',
+      dl_mobile: 'iOS client (open source)', dl_core: 'astra-core SDK',
+      dl_btn_mac: 'Download for macOS', dl_btn_win: 'Download for Windows', dl_btn_linux: 'Download for Linux', dl_btn_unknown: 'See latest release',
       arch_arm_mac: 'Apple Silicon', arch_arm: 'arm64', arch_x64: 'x64',
-      foot: 'Astra · MIT License', toggle_label: '中文', og_locale: 'en_US',
-      shot_hero: 'Astra session window with the sidebar and two session tabs',
-      shot_ui: 'A file edit waiting for approval in an Astra session',
-      features: ['Edit files', 'Writes and commands wait for approval', 'Memory encrypted on the machine', 'MCP and skills', 'Several sessions at once', 'Checkpoint restore', 'Outputs in one place', 'Control from your phone']
+      foot: 'Apache-2.0 License · Rust · Tauri 2 · React 19 · SQLite · MCP',
+      toggle_label: '中文', og_locale: 'en_US',
+      features: ['Workspace file edits with live diff preview', 'Four-layer permission chain; shell never auto-allowed', 'Multi-session tabs with SQLite persistence', '~/.astra envelope-encrypted local memory', 'MCP extensions and / skills', 'Checkpoint rewind and workspace restore', 'QR-paired mobile approvals', 'Headless astra-daemon deployment']
     }
   };
 
-  var lang = 'zh', release = null, releaseFailed = false, platform = detectPlatform(), arch = 'unknown';
-  var reduceMotion = false;
-  try { reduceMotion = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (e) {}
+  var lang = 'zh';
+  var permState = 'waiting';
+  var permMode = 'project';
+  var release = null;
+  var releaseFailed = false;
+  var platform = detectPlatform();
+  var arch = 'unknown';
 
   function detectPlatform() {
     var ua = navigator.userAgent || '', plat = navigator.platform || '';
@@ -1220,78 +1622,242 @@
     if (/Linux/i.test(plat) || /Linux/i.test(ua)) return 'linux';
     return 'unknown';
   }
+
   function detectArch() {
     var ua = navigator.userAgent || '';
     if (/aarch64|arm64/i.test(ua)) return Promise.resolve('arm');
     try {
       if (navigator.userAgentData && navigator.userAgentData.getHighEntropyValues) {
-        return navigator.userAgentData.getHighEntropyValues(['architecture']).then(function (d) {
-          var a = (d && d.architecture) || '';
-          if (/arm/i.test(a)) return 'arm';
-          if (a) return 'x64';
-          return 'unknown';
-        }).catch(function () { return 'unknown'; });
+        return navigator.userAgentData.getHighEntropyValues(['architecture'])
+          .then(function (d) {
+            var a = (d && d.architecture) || '';
+            if (/arm/i.test(a)) return 'arm';
+            if (a) return 'x64';
+            return 'unknown';
+          })
+          .catch(function () { return 'unknown'; });
       }
     } catch (e) {}
     return Promise.resolve('unknown');
   }
-  function dict() { return I18N[lang] || I18N.zh; }
-  function setMeta(sel, attr, value) {
+
+  function d() { return I18N[lang] || I18N.zh; }
+
+  function setMeta(sel, attr, val) {
     var el = document.querySelector(sel);
-    if (el && value != null) el.setAttribute(attr, value);
+    if (el && val != null) el.setAttribute(attr, val);
   }
+
   function applyLang(next) {
     lang = next === 'en' ? 'en' : 'zh';
-    var d = dict();
+    var dict = d();
     document.documentElement.lang = lang === 'en' ? 'en' : 'zh-CN';
-    document.title = d.doc_title;
-    setMeta('meta[name="description"]', 'content', d.doc_desc);
-    setMeta('meta[property="og:title"]', 'content', d.doc_title);
-    setMeta('meta[property="og:description"]', 'content', d.og_desc);
-    setMeta('meta[property="og:image:alt"]', 'content', d.og_alt);
-    setMeta('meta[property="og:locale"]', 'content', d.og_locale);
-    setMeta('meta[name="twitter:title"]', 'content', d.doc_title);
-    setMeta('meta[name="twitter:description"]', 'content', d.og_desc);
-    setMeta('meta[name="twitter:image:alt"]', 'content', d.og_alt);
+    document.title = dict.doc_title;
+    setMeta('meta[name="description"]', 'content', dict.doc_desc);
+    setMeta('meta[property="og:title"]', 'content', dict.doc_title);
+    setMeta('meta[property="og:description"]', 'content', dict.og_desc);
+    setMeta('meta[property="og:image:alt"]', 'content', dict.og_alt);
+    setMeta('meta[property="og:locale"]', 'content', dict.og_locale);
+    setMeta('meta[name="twitter:title"]', 'content', dict.doc_title);
+    setMeta('meta[name="twitter:description"]', 'content', dict.og_desc);
+    setMeta('meta[name="twitter:image:alt"]', 'content', dict.og_alt);
+
     document.querySelectorAll('[data-i18n]').forEach(function (el) {
-      var key = el.getAttribute('data-i18n');
-      if (d[key] != null) el.textContent = d[key];
+      var k = el.getAttribute('data-i18n');
+      if (dict[k] != null) el.textContent = dict[k];
     });
-    document.querySelectorAll('[data-i18n-alt]').forEach(function (el) {
-      var key = el.getAttribute('data-i18n-alt');
-      if (d[key] != null) el.alt = d[key];
-    });
+    var polNote = document.querySelector('.safety-banner span');
+    if (polNote) polNote.innerHTML = dict.pol_note_html;
+    var capP = document.querySelector('#capabilities .sec-head p');
+    if (capP) capP.innerHTML = dict.cap_p_html;
+    var bldP = document.querySelector('#build .sec-head p');
+    if (bldP) bldP.innerHTML = dict.bld_p_html;
+    var b3p = document.querySelector('[data-i18n="b3_p"]');
+    if (b3p) b3p.innerHTML = dict.b3_p_html;
+    var b4p = document.querySelector('[data-i18n="b4_p"]');
+    if (b4p) b4p.innerHTML = dict.b4_p_html;
+
     var toggle = document.getElementById('langToggle');
     if (toggle) {
-      toggle.textContent = d.toggle_label;
+      toggle.textContent = dict.toggle_label;
       toggle.setAttribute('aria-label', lang === 'en' ? '切换到中文' : 'Switch to English');
     }
-    writeJsonLd();
+
+    renderHeroPerm();
+    renderMode();
     renderDownload();
-    renderPerm();
+    writeJsonLd();
     try { localStorage.setItem('astra-lang', lang); } catch (e) {}
   }
+
   function writeJsonLd() {
     var el = document.getElementById('ldjson');
     if (!el) return;
-    var d = dict();
-    var data;
-    try { data = JSON.parse(el.textContent); } catch (e) { data = {}; }
-    data['@context'] = 'https://schema.org';
-    data['@type'] = 'SoftwareApplication';
-    data.name = 'Astra';
-    data.applicationCategory = 'DeveloperApplication';
-    data.operatingSystem = 'macOS, Windows, Linux';
-    data.url = 'https://astra-praxis.github.io/astra/';
-    data.image = 'https://astra-praxis.github.io/astra/og-image.png';
-    data.downloadUrl = 'https://github.com/astra-praxis/astra/releases/latest';
-    data.description = d.doc_desc;
-    data.featureList = d.features;
-    data.offers = { '@type': 'Offer', price: '0', priceCurrency: 'USD' };
+    var dict = d();
+    var data = {
+      '@context': 'https://schema.org',
+      '@type': 'SoftwareApplication',
+      name: 'Astra',
+      applicationCategory: 'DeveloperApplication',
+      operatingSystem: 'macOS, Windows, Linux',
+      license: 'https://www.apache.org/licenses/LICENSE-2.0',
+      url: 'https://astra-praxis.github.io/astra/',
+      image: 'https://astra-praxis.github.io/astra/og-image.png',
+      downloadUrl: RELEASES,
+      description: dict.doc_desc,
+      offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
+      featureList: dict.features
+    };
     if (release && release.tag_name) data.softwareVersion = String(release.tag_name).replace(/^v/, '');
-    else delete data.softwareVersion;
     el.textContent = JSON.stringify(data);
   }
+
+  /* Theme toggle */
+  function currentTheme() {
+    var explicit = document.documentElement.getAttribute('data-theme');
+    if (explicit === 'dark' || explicit === 'light') return explicit;
+    return (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  function updateThemeIcon() {
+    var use = document.querySelector('#themeIcon use');
+    if (!use) return;
+    var icon = currentTheme() === 'dark' ? '#i-sun' : '#i-moon';
+    use.setAttribute('href', icon);
+  }
+  function initTheme() {
+    try {
+      var saved = localStorage.getItem('astra-theme');
+      if (saved === 'dark' || saved === 'light') document.documentElement.setAttribute('data-theme', saved);
+    } catch (e) {}
+    updateThemeIcon();
+    var btn = document.getElementById('themeToggle');
+    if (btn) {
+      btn.addEventListener('click', function () {
+        var next = currentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.setAttribute('data-theme', next);
+        try { localStorage.setItem('astra-theme', next); } catch (e) {}
+        updateThemeIcon();
+      });
+    }
+  }
+
+  /* Interactive Hero Approval Card */
+  function renderHeroPerm() {
+    var dict = d();
+    var card = document.getElementById('heroPerm');
+    var tag = document.getElementById('hpTag');
+    var msg = document.getElementById('hpMsg');
+    var rst = document.getElementById('hpReset');
+    var icon = document.querySelector('#hpIcon use');
+    var sideBadge = document.getElementById('sideStateBadge');
+    if (!card) return;
+    card.setAttribute('data-state', permState);
+    if (permState === 'approved') {
+      if (tag) tag.textContent = dict.perm_ok_short;
+      if (msg) msg.textContent = dict.perm_ok_msg;
+      if (icon) icon.setAttribute('href', '#i-check-c');
+      if (sideBadge) { sideBadge.textContent = dict.ui_state_open; sideBadge.classList.remove('is-waiting'); }
+      if (rst) rst.hidden = false;
+    } else if (permState === 'refused') {
+      if (tag) tag.textContent = dict.perm_no_short;
+      if (msg) msg.textContent = dict.perm_no_msg;
+      if (icon) icon.setAttribute('href', '#i-x');
+      if (sideBadge) { sideBadge.textContent = dict.ui_state_open; sideBadge.classList.remove('is-waiting'); }
+      if (rst) rst.hidden = false;
+    } else {
+      if (tag) tag.textContent = dict.perm_wait_short;
+      if (msg) msg.textContent = dict.perm_wait_msg;
+      if (icon) icon.setAttribute('href', '#i-alert');
+      if (sideBadge) { sideBadge.textContent = dict.ui_state_wait; sideBadge.classList.add('is-waiting'); }
+      if (rst) rst.hidden = true;
+    }
+  }
+
+  document.querySelectorAll('.js-perm-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      permState = btn.getAttribute('data-state') || 'waiting';
+      renderHeroPerm();
+    });
+  });
+  var hpReset = document.getElementById('hpReset');
+  if (hpReset) hpReset.addEventListener('click', function () { permState = 'waiting'; renderHeroPerm(); });
+
+  /* Interactive AutonomyPicker Dropdown in Composer Dock */
+  var MODE_RISK = { off: 'is-safe', project: 'is-moderate', workspace: 'is-elevated', all: 'is-high' };
+  var autonomyBtn = document.getElementById('autonomyBtn');
+  var autonomyPop = document.getElementById('autonomyPop');
+  var autonomyWrap = document.getElementById('autonomyWrap');
+  function setAutonomyOpen(open) {
+    if (!autonomyPop || !autonomyBtn) return;
+    autonomyPop.hidden = !open;
+    autonomyBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+  }
+  function renderMode() {
+    var dict = d();
+    var label = dict['mode_' + permMode + '_name'] || permMode;
+    var lblEl = document.getElementById('autonomyLabel');
+    var badgeEl = document.getElementById('autonomyBadge');
+    if (lblEl) lblEl.textContent = label;
+    if (badgeEl) badgeEl.textContent = label;
+    if (autonomyBtn) {
+      autonomyBtn.classList.remove('is-safe', 'is-moderate', 'is-elevated', 'is-high');
+      autonomyBtn.classList.add(MODE_RISK[permMode] || 'is-moderate');
+    }
+    document.querySelectorAll('.autonomy-opt').forEach(function (opt) {
+      opt.classList.toggle('is-active', opt.getAttribute('data-mode') === permMode);
+    });
+  }
+  if (autonomyBtn) {
+    autonomyBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      setAutonomyOpen(autonomyPop && autonomyPop.hidden);
+    });
+  }
+  document.querySelectorAll('.autonomy-opt').forEach(function (opt) {
+    opt.addEventListener('click', function () {
+      permMode = opt.getAttribute('data-mode') || 'project';
+      renderMode();
+      setAutonomyOpen(false);
+    });
+  });
+  document.addEventListener('click', function (e) {
+    if (autonomyWrap && autonomyPop && !autonomyPop.hidden && !autonomyWrap.contains(e.target)) {
+      setAutonomyOpen(false);
+    }
+  });
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && autonomyPop && !autonomyPop.hidden) setAutonomyOpen(false);
+  });
+
+  /* Build / Daemon Code Tabs + Copy */
+  var activeCode = 'desktop';
+  document.querySelectorAll('.code-tab').forEach(function (tab) {
+    tab.addEventListener('click', function () {
+      activeCode = tab.getAttribute('data-code') || 'desktop';
+      document.querySelectorAll('.code-tab').forEach(function (t) {
+        t.classList.toggle('on', t.getAttribute('data-code') === activeCode);
+      });
+      document.getElementById('codeDesktop').hidden = activeCode !== 'desktop';
+      document.getElementById('codeDaemon').hidden = activeCode !== 'daemon';
+    });
+  });
+  var copyBtn = document.getElementById('copyBtn');
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var text = activeCode === 'desktop'
+        ? 'git clone https://github.com/astra-praxis/astra.git\ncd astra\npnpm install && pnpm --dir src install\npnpm tauri dev'
+        : 'cargo build --release -p astra-daemon\nastra-daemon pair --bind 0.0.0.0:8787 --name "vps"\nastra-daemon';
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(function () {
+          var lbl = document.getElementById('copyLabel');
+          if (lbl) lbl.textContent = d().copied;
+          setTimeout(function () { if (lbl) lbl.textContent = d().copy; }, 1600);
+        }).catch(function () {});
+      }
+    });
+  }
+
+  /* Release Downloader */
   function kindOf(name) {
     var lower = String(name || '').toLowerCase();
     if (lower.endsWith('.dmg')) return 'mac';
@@ -1314,16 +1880,14 @@
     if (/x64|amd64|x86_64/i.test(name)) return 'x64';
     return '';
   }
-  function archText(name, kind) {
-    var a = archOf(name), d = dict();
-    if (a === 'arm') return kind === 'mac' ? d.arch_arm_mac : d.arch_arm;
-    if (a === 'x64') return d.arch_x64;
-    return '';
-  }
   function assetLabel(asset) {
-    var d = dict();
-    var base = { mac: 'macOS', win: 'Windows', 'win-other': 'Windows', 'win-offline': d.dl_win_offline, 'linux-deb': 'Linux (.deb)', 'linux-appimage': 'Linux (AppImage)', 'linux-other': 'Linux' }[asset.kind] || asset.name;
-    var extra = archText(asset.name, asset.kind);
+    var dict = d();
+    var base = {
+      mac: 'macOS', win: 'Windows', 'win-other': 'Windows', 'win-offline': dict.dl_win_offline,
+      'linux-deb': 'Linux (.deb)', 'linux-appimage': 'Linux (AppImage)', 'linux-other': 'Linux'
+    }[asset.kind] || asset.name;
+    var a = archOf(asset.name);
+    var extra = a === 'arm' ? (asset.kind === 'mac' ? dict.arch_arm_mac : dict.arch_arm) : (a === 'x64' ? dict.arch_x64 : '');
     return extra ? base + ' · ' + extra : base;
   }
   function prefer(list, wantArch) {
@@ -1335,213 +1899,115 @@
     return list[0];
   }
   function chosenAsset(assets) {
-    function ofKind(kind) { return assets.filter(function (a) { return a.kind === kind; }); }
-    if (platform === 'mac') return prefer(ofKind('mac'), arch);
+    function of(k) { return assets.filter(function (a) { return a.kind === k; }); }
+    if (platform === 'mac') return prefer(of('mac'), arch);
     if (platform === 'win') {
-      var online = ofKind('win');
-      if (online.length) return prefer(online, arch === 'arm' ? 'arm' : 'x64');
-      var other = ofKind('win-other');
-      if (other.length) return prefer(other, arch === 'arm' ? 'arm' : 'x64');
-      return null;
+      var online = of('win');
+      return online.length ? prefer(online, arch === 'arm' ? 'arm' : 'x64') : prefer(of('win-other'), arch === 'arm' ? 'arm' : 'x64');
     }
     if (platform === 'linux') {
-      var deb = ofKind('linux-deb');
+      var deb = of('linux-deb');
       if (deb.length) return prefer(deb, arch);
-      var image = ofKind('linux-appimage');
-      if (image.length) return prefer(image, arch);
-      var rpm = ofKind('linux-other');
-      if (rpm.length) return prefer(rpm, arch);
+      var app = of('linux-appimage');
+      if (app.length) return prefer(app, arch);
+      return prefer(of('linux-other'), arch);
     }
     return null;
   }
   function buttonLabel(asset) {
-    var d = dict(), text = d.dl_btn_unknown;
-    if (asset) {
-      if (asset.kind === 'mac') text = d.dl_btn_mac;
-      else if (asset.kind === 'win' || asset.kind === 'win-other') text = d.dl_btn_win;
-      else if (asset.kind.indexOf('linux') === 0) text = d.dl_btn_linux;
-      var size = formatMB(asset.size);
-      if (size) text += ' · ' + size;
-    }
-    return text;
-  }
-  function versionText(rel) {
-    if (!rel) return '';
-    if (rel.tag_name) return String(rel.tag_name).replace(/^v/, '');
-    if (rel.name) return String(rel.name).replace(/^Astra\s+/i, '');
-    return '';
+    var dict = d();
+    if (!asset) return dict.dl_btn_unknown;
+    var text = asset.kind === 'mac' ? dict.dl_btn_mac : (asset.kind.indexOf('win') === 0 ? dict.dl_btn_win : dict.dl_btn_linux);
+    var size = formatMB(asset.size);
+    return size ? text + ' · ' + size : text;
   }
   function renderDownload() {
-    var d = dict();
+    var dict = d();
     var status = document.getElementById('dlStatus');
     var list = document.getElementById('dlList');
+    var heroVer = document.getElementById('heroVer');
+    var navVer = document.getElementById('navVer');
     var assets = [];
     if (release && release.assets) {
       release.assets.forEach(function (raw) {
         var kind = kindOf(raw.name);
-        if (!kind) return;
-        assets.push({ name: raw.name, kind: kind, size: raw.size, url: raw.browser_download_url });
+        if (kind) assets.push({ name: raw.name, kind: kind, size: raw.size, url: raw.browser_download_url });
       });
       assets.sort(function (a, b) {
-        var ao = KIND_ORDER.indexOf(a.kind), bo = KIND_ORDER.indexOf(b.kind);
-        if (ao !== bo) return ao - bo;
-        return a.name < b.name ? -1 : a.name > b.name ? 1 : 0;
+        var d0 = KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind);
+        return d0 !== 0 ? d0 : (a.name < b.name ? -1 : 1);
       });
+    }
+    if (release && release.tag_name) {
+      if (heroVer) heroVer.textContent = release.tag_name;
+      if (navVer) navVer.textContent = release.tag_name;
     }
     var picked = assets.length ? chosenAsset(assets) : null;
     var href = picked && picked.url ? picked.url : RELEASES;
     document.querySelectorAll('.js-dl').forEach(function (a) { a.href = href; });
     document.querySelectorAll('.js-dl-label').forEach(function (el) {
-      el.textContent = assets.length || releaseFailed ? buttonLabel(picked) : d.dl_primary;
+      el.textContent = (assets.length || releaseFailed) ? buttonLabel(picked) : dict.dl_primary;
     });
     if (status) {
-      if (release) status.textContent = d.dl_current.replace('{version}', versionText(release));
-      else if (releaseFailed) status.textContent = d.dl_fail;
-      else status.textContent = d.dl_loading;
+      if (release && release.tag_name) status.textContent = dict.dl_current.replace('{version}', release.tag_name);
+      else if (releaseFailed) status.textContent = dict.dl_fail;
+      else status.textContent = dict.dl_loading;
     }
-    if (!list || !assets.length) { markFallback(list); return; }
+    if (!list || !assets.length) return;
     list.textContent = '';
     assets.forEach(function (asset) {
       var li = document.createElement('li');
-      li.setAttribute('data-kind', asset.kind);
       if (asset.kind === 'win-offline') li.className = 'is-offline';
-      var yours = picked && asset.url === picked.url;
-      if (yours) li.classList.add('is-yours');
       var a = document.createElement('a');
       a.href = asset.url; a.rel = 'noopener';
-      var name = document.createElement('span');
-      name.className = 'name'; name.textContent = assetLabel(asset); a.appendChild(name);
-      if (yours) {
-        var tag = document.createElement('span');
-        tag.className = 'yours'; tag.textContent = d.dl_yours; a.appendChild(tag);
+      var nm = document.createElement('span'); nm.className = 'name'; nm.textContent = assetLabel(asset);
+      a.appendChild(nm);
+      if (picked && asset.url === picked.url) {
+        var tg = document.createElement('span'); tg.className = 'yours'; tg.textContent = dict.dl_yours;
+        a.appendChild(tg);
       }
-      var size = formatMB(asset.size);
-      if (size) {
-        var meta = document.createElement('span');
-        meta.className = 'meta'; meta.textContent = size; a.appendChild(meta);
+      var sz = formatMB(asset.size);
+      if (sz) {
+        var mt = document.createElement('span'); mt.className = 'meta'; mt.textContent = sz;
+        a.appendChild(mt);
       }
       li.appendChild(a); list.appendChild(li);
     });
   }
-  function markFallback(list) {
-    if (!list || (release && release.assets && release.assets.length)) return;
-    var want = platform === 'mac' ? 'mac' : platform === 'win' ? 'win' : platform === 'linux' ? 'linux-deb' : '';
-    var d = dict();
-    list.querySelectorAll('li').forEach(function (li) {
-      var on = want && li.getAttribute('data-kind') === want;
-      li.classList.toggle('is-yours', !!on);
-      var link = li.querySelector('a');
-      if (!link) return;
-      var old = link.querySelector('.yours');
-      if (old) old.remove();
-      if (on) {
-        var tag = document.createElement('span');
-        tag.className = 'yours'; tag.textContent = d.dl_yours;
-        var name = link.querySelector('.name');
-        if (name && name.nextSibling) link.insertBefore(tag, name.nextSibling);
-        else link.appendChild(tag);
-      }
-    });
-  }
-  function applyShots() {
-    Object.keys(PRODUCT_IMAGES).forEach(function (key) {
-      var path = PRODUCT_IMAGES[key];
-      if (!path) return;
-      var slot = document.querySelector('[data-shot="' + key + '"]');
-      if (!slot) return;
-      var img = slot.querySelector('img.shot');
-      var mock = slot.querySelector('.mock');
-      if (!img) return;
-      img.addEventListener('error', function () { img.hidden = true; if (mock) mock.hidden = false; });
-      img.src = path; img.hidden = false; if (mock) mock.hidden = true;
-    });
-  }
 
-  /* ---------- approval card demo ---------- */
-  var permCard = document.getElementById('permCard');
-  var permBadge = document.getElementById('permBadge');
-  var permNote = document.getElementById('permNote');
-  var permState = 'waiting';
-
-  function permCopy(state) {
-    var d = dict();
-    if (state === 'approved') {
-      return { badge: d.perm_ok_short, note: d.perm_state_ok, icon: '#i-check' };
-    }
-    if (state === 'refused') {
-      return { badge: d.perm_no_short, note: d.perm_state_no, icon: '#i-x' };
-    }
-    return { badge: d.perm_state_wait_short, note: d.perm_state_wait, icon: '#i-alert' };
-  }
-  function renderPerm() {
-    if (!permCard) return;
-    permCard.setAttribute('data-state', permState);
-    var c = permCopy(permState);
-    if (permBadge) permBadge.textContent = c.badge;
-    var noteText = permNote ? permNote.querySelector('span') : null;
-    if (noteText) noteText.textContent = c.note;
-    var use = permNote ? permNote.querySelector('use') : null;
-    if (use) { use.setAttribute('href', c.icon); use.setAttribute('xlink:href', c.icon); }
-  }
-  function setupPerm() {
-    if (!permCard) return;
-    permCard.querySelectorAll('.js-perm').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        permState = btn.getAttribute('data-state') || 'waiting';
-        renderPerm();
-      });
-    });
-    var reset = permCard.querySelector('.js-reset');
-    if (reset) reset.addEventListener('click', function () { permState = 'waiting'; renderPerm(); });
-    renderPerm();
-  }
-
-  /* ---------- entrance animations ---------- */
+  /* Reveal on scroll */
   function setupReveal() {
     var items = document.querySelectorAll('.reveal');
-    if (!items.length) return;
-    if (reduceMotion || !('IntersectionObserver' in window)) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce || !('IntersectionObserver' in window)) {
       items.forEach(function (el) { el.classList.add('in'); });
       return;
     }
     var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (entry) {
-        if (entry.isIntersecting) { entry.target.classList.add('in'); io.unobserve(entry.target); }
+      entries.forEach(function (en) {
+        if (en.isIntersecting) { en.target.classList.add('in'); io.unobserve(en.target); }
       });
-    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.12 });
+    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.08 });
     items.forEach(function (el) { io.observe(el); });
   }
-  function playHero() {
-    var stage = document.getElementById('heroStage');
-    if (!stage) return;
-    var caret = stage.querySelector('.caret');
-    stage.classList.add('play');
-    if (!caret) return;
-    if (reduceMotion) { caret.classList.add('done'); return; }
-    setTimeout(function () { caret.classList.add('done'); }, 6200);
-  }
 
-  var toggle = document.getElementById('langToggle');
-  if (toggle) {
-    toggle.addEventListener('click', function () { applyLang(lang === 'en' ? 'zh' : 'en'); });
-  }
-  applyShots();
+  initTheme();
   setupReveal();
-  setupPerm();
+  var langToggle = document.getElementById('langToggle');
+  if (langToggle) langToggle.addEventListener('click', function () { applyLang(lang === 'en' ? 'zh' : 'en'); });
 
-  var saved = null;
-  try { saved = localStorage.getItem('astra-lang'); } catch (e) {}
-  if (saved === 'en' || saved === 'zh') applyLang(saved);
+  var savedLang = null;
+  try { savedLang = localStorage.getItem('astra-lang'); } catch (e) {}
+  if (savedLang === 'en' || savedLang === 'zh') applyLang(savedLang);
   else if (navigator.language && navigator.language.toLowerCase().indexOf('zh') !== 0) applyLang('en');
   else applyLang('zh');
-  playHero();
 
   var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
   var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, 8000);
   Promise.all([
     fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' }, signal: ctrl ? ctrl.signal : undefined })
-      .then(function (res) { if (!res.ok) throw new Error(String(res.status)); return res.json(); })
-      .then(function (data) { if (!data || data.draft || data.prerelease) throw new Error('skip'); return data; })
+      .then(function (r) { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
+      .then(function (j) { if (!j || j.draft || j.prerelease) throw new Error('skip'); return j; })
       .catch(function () { return null; }),
     detectArch()
   ]).then(function (pair) {

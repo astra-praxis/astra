@@ -1,3 +1,9 @@
+[workspace]
+members = [
+    "crates/astra-memory",
+    "crates/astra-memory-provider",
+]
+
 [package]
 name = "astra"
 version = "0.1.2"
@@ -24,8 +30,8 @@ astra-process = "0.2.0"
 astra-relay = "0.2.0"
 # 记忆集成：CME 引擎（加密 sqlite）+ agent-core MemoryProvider 适配器。
 # 提炼/召回为确定性规则 + 词法检索；语义通道由宿主 agent 模型按配置注入。
-astra-memory = { version = "0.2.0", features = ["sqlite"] }
-astra-memory-provider = "0.2.0"
+astra-memory = { path = "crates/astra-memory", features = ["sqlite"] }
+astra-memory-provider = { path = "crates/astra-memory-provider" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-opener = "2"

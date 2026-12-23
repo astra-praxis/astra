@@ -226,8 +226,6 @@ dependencies = [
 [[package]]
 name = "astra-memory"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f603eff29b4c684b44eea686057057b653fb56d5083df641febfd7b132466be6"
 dependencies = [
  "async-trait",
  "chacha20poly1305",
@@ -237,21 +235,22 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
  "thiserror 2.0.21",
+ "tokio",
  "tracing",
 ]
 
 [[package]]
 name = "astra-memory-provider"
 version = "0.2.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "756de20a90930e24658a1fd0c6451d35249d19c076de0dcbeab774cdd115fa4a"
 dependencies = [
  "astra-error",
  "astra-memory",
  "astra-runtime",
  "async-trait",
  "serde_json",
+ "tokio",
 ]
 
 [[package]]

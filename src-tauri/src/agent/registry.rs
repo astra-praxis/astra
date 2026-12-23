@@ -50,16 +50,17 @@ pub(crate) fn host_tool_policy() -> ToolPolicy {
     policy.allowed_readonly.push("generate_image".into());
     // fetch 涉及外部网络访问，走确认弹窗（SSRF 门在工具内部始终生效）
     policy.confirm_tools.push("fetch".into());
-    // Agent 记忆工具：search 只读 Allow；remember 写的是应用自己的
+    // Agent 记忆工具：memory_recall（统一检索入口）只读 Allow；remember 写的是应用自己的
     // 记忆库（非文件系统/系统变更，可经 engine.forget 回退），且设计
     // 要求「显式记住立即生效」——走 Confirm 弹窗会破坏这个语义，
-    // 故 Allow（memory-off 时工具根本不注册，不存在未声明即放行）。
+    // 故 Allow（memory-off 时写工具不注册，不存在未声明即放行）。
     // forget 仅逻辑遗忘（valid_until=now，可逆：重新 remember 同内容
     // 即恢复），物理删除不暴露给 agent，故同为 Allow（docs/13 D2）。
+    // memory_search / recall_history 保留给内部/高级工作流，默认不注册到普通 Agent。
+    policy.allowed_readonly.push("memory_recall".into());
     policy.allowed_readonly.push("memory_search".into());
     policy.allowed_readonly.push("memory_remember".into());
     policy.allowed_readonly.push("memory_forget".into());
-    // 跨会话原话检索：纯只读，无副作用，直接 Allow。
     policy.allowed_readonly.push("recall_history".into());
     policy
 }
@@ -128,10 +129,10 @@ pub(crate) fn build_registry(
     } else {
         agent_core::skill_tools::register_dirs(reg, &skill_dirs)
     };
-    // Agent 记忆工具（memory_remember / memory_search）：memory-off 时不注册，
-    // agent 不会看到无法调用的工具。
+    // Agent 记忆写/遗忘工具（memory_remember / memory_forget）：memory-off 时不注册；
+    // 检索统一由 memory_recall 承担，不暴露底层 memory_search。
     let reg = match memory {
-        Some(engine) => crate::memory::tool::register(reg, engine),
+        Some(engine) => crate::memory::tool::register_write_tools(reg, engine),
         None => reg,
     };
     // 纯聊天（无项目根）时仍授予文件与 Shell 工具，以用户主目录为根；

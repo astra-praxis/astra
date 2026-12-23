@@ -8,28 +8,27 @@
  * - 权限确认卡：批准/拒绝 → agent_permission_decide，UI 状态由 permission_decided 事件回写
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent } from 'react';
+import { useNavigate } from 'react-router';
 import { Virtuoso, type ListRange, type VirtuosoHandle } from 'react-virtuoso';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWebview } from '@tauri-apps/api/webview';
 import { open as openDialog } from '@tauri-apps/plugin-dialog';
 import { openWithDefaultApp, openWithEditor } from '@/lib/openService';
-import { ArrowRight, ChevronDown, CircleAlert, FileText, FolderOpen, FolderTree, GripVertical, Loader2, Pencil, Play, Plus, RotateCcw, Trash, X } from 'lucide-react';
+import { AlertTriangle, ArrowRight, AtSign, ChevronDown, ChevronRight, CircleAlert, FileText, FolderOpen, FolderTree, GripVertical, HelpCircle, Loader2, Paperclip, Pencil, Play, Plug, Plus, RotateCcw, ShieldAlert, Sparkles, Trash, X } from 'lucide-react';
 import OrbArt from '@/components/illustrations/OrbArt';
 
 import { useChatToolbarStore } from '@/stores/chatToolbar';
-import { useAgentStore, ensureAgentListeners, refreshAgentStatus, nextQueuedFor, type Entry, type QueuedMessage, type UserImage } from '@/stores/agent';
+import { useAgentStore, ensureAgentListeners, refreshAgentStatus, nextQueuedFor, type QueuedMessage, type UserImage } from '@/stores/agent';
 import { broadcastUserMessage } from '@/stores/mobile';
 import { useWorkspaceStore } from '@/stores/workspace';
 import { useProjectExplorerStore } from '@/stores/projectExplorer';
 import { isSendEnter } from '@/hooks/useMention';
-import { EntryView, EntriesFooter, userMsgPreview, VIRTUOSO_COMPONENTS } from './EntryView';
+import { EntryView, EntriesFooter, ToolGroupView, userMsgPreview, VIRTUOSO_COMPONENTS } from './EntryView';
+import { buildDisplayItems, collectPendingAttention, type PermissionScope } from './toolGroups';
 import { chatMessageToEntries } from './chatEntries';
 import { MAX_AUTO_RETRIES, RETRY_DELAY_MS, bannerView, finishAction, isDeadRun, nextAutoAttempt } from './retry';
 import { ContextUsage, RunningSubtasks } from './StatusWidgets';
-
-/** 运行中状态行的哨兵条目：占据列表最后一项（见 AgentPage 内 items 处注释） */
-const STATUS_ITEM = Symbol('statusline');
-type ListItem = Entry | typeof STATUS_ITEM;
+import AutonomyPicker, { blockedProjectGrantSet, usePermissionPolicies } from '@/components/agent/AutonomyPicker';
 import ModelPicker from '@/components/agent/ModelPicker';
 import ProjectExplorer from '@/components/layout/ProjectExplorer';
 import { useAgentThemeStore } from '@/lib/agentTheme';
@@ -52,6 +51,7 @@ import './AgentPage.scss';
 
 export default function AgentPage() {
   const t = useT();
+  const navigate = useNavigate();
   // 语言在会话加载后只拉一次（auto 时由后端给出与 TextPack 一致的有效语言）
   const langLoaded = useLangStore((s) => s.loaded);
   useEffect(() => {
@@ -100,6 +100,10 @@ export default function AgentPage() {
   useEffect(() => {
     invoke('agent_set_auto_mode', { mode: useAgentStore.getState().autoMode }).catch(() => {});
   }, []);
+
+  // ===== 运行时权限策略快照（后端单一事实来源，供底栏控制器与审批卡作用域校验共用） =====
+  const policySnapshot = usePermissionPolicies(projectPath);
+  const projectGrantBlockedTools = useMemo(() => blockedProjectGrantSet(policySnapshot), [policySnapshot]);
 
   // ===== 项目选择（绑定在 store；顶部工具栏选择文件夹，@ 只负责引用文件） =====
   const projects = useWorkspaceStore((s) => s.projects);
@@ -404,11 +408,25 @@ export default function AgentPage() {
     return () => owner.removeEventListener('scroll', onScroll);
   }, [scrollerEl]);
 
-  // 状态行哨兵：运行中追加在列表末尾，作为普通数据条目参与虚拟化。
-  // 不要用 components.Footer 承载状态行 —— followOutput 的粘底对齐只针对最后一条
-  // 数据条目，Footer 会留在可视区外被裁掉。Footer 只用来放尾部可滚动余量。
-  const items = useMemo<ListItem[]>
-    (() => (running ? [...entries, STATUS_ITEM] : entries), [entries, running]);
+  // 语义分组后的 Virtuoso 展示序列（连续只读探索工具合并折叠 + 末尾状态行哨兵）
+  const { items: displayItems, entryIndexToDisplayIndex } = useMemo(
+    () => buildDisplayItems(entries, running),
+    [entries, running],
+  );
+
+  // 统一待处理提醒（区分权限授权与用户提问）
+  const pendingAttention = useMemo(
+    () => collectPendingAttention(entries, entryIndexToDisplayIndex),
+    [entries, entryIndexToDisplayIndex],
+  );
+  const [visibleRange, setVisibleRange] = useState<ListRange>({ startIndex: 0, endIndex: 0 });
+  const offscreenPending = useMemo(() => {
+    if (pendingAttention.length === 0) return null;
+    const firstOffscreen = pendingAttention.find(
+      (p) => p.displayIndex < visibleRange.startIndex || p.displayIndex > visibleRange.endIndex,
+    );
+    return firstOffscreen ?? null;
+  }, [pendingAttention, visibleRange]);
 
   // ===== 右侧圆点导轨：用户消息快速定位 =====
   const userMsgIdx = useMemo(
@@ -453,25 +471,30 @@ export default function AgentPage() {
   }, [entries]);
   const [activeDot, setActiveDot] = useState(-1);
 
-  /** 可见范围变化时计算活动提问：视口顶部之上最近的用户消息（未过任何提问时为 -1）。
-   *  虚拟化后视口外条目不在 DOM，改用 Virtuoso 的 rangeChanged，不再测 offsetTop */
+  /** 可见范围变化时同步活动提问与视口区间（供吸顶待处理提醒判断卡片是否已滚出视口） */
   const handleRangeChanged = useCallback(
     (range: ListRange) => {
+      setVisibleRange(range);
       let active = -1;
       for (let n = 0; n < userMsgIdx.length; n++) {
-        if (userMsgIdx[n] <= range.startIndex) active = n;
+        const dIdx = entryIndexToDisplayIndex.get(userMsgIdx[n]) ?? userMsgIdx[n];
+        if (dIdx <= range.startIndex) active = n;
         else break;
       }
       setActiveDot(active);
     },
-    [userMsgIdx],
+    [userMsgIdx, entryIndexToDisplayIndex],
   );
 
-  /** 点击圆点：脱离粘底跟随并定位到对应用户消息（scrollToIndex 取代 DOM 查询） */
-  const jumpToEntry = useCallback((idx: number) => {
-    setFollow(false);
-    virtuosoRef.current?.scrollToIndex({ index: idx, align: 'start', behavior: 'smooth' });
-  }, []);
+  /** 点击圆点或吸顶提醒：脱离粘底跟随并定位到对应条目 */
+  const jumpToEntry = useCallback(
+    (entryIdx: number, align: 'start' | 'center' = 'start') => {
+      setFollow(false);
+      const displayIdx = entryIndexToDisplayIndex.get(entryIdx) ?? entryIdx;
+      virtuosoRef.current?.scrollToIndex({ index: displayIdx, align, behavior: 'smooth' });
+    },
+    [entryIndexToDisplayIndex],
+  );
 
   // 会话切换：重置粘底跟随（Virtuoso 由 initialTopMostItemIndex 定位到末尾）
   useEffect(() => {
@@ -1040,11 +1063,12 @@ export default function AgentPage() {
   }, [setError, sessionId]);
 
   const handleDecide = useCallback(
-    async (callId: string, allow: boolean) => {
+    async (callId: string, allow: boolean, scope: PermissionScope = 'once') => {
       try {
         await invoke('agent_permission_decide', {
           toolCallId: callId,
           decision: allow ? 'allow' : 'deny',
+          scope,
         });
       } catch (e) {
         setError(String(e));
@@ -1110,10 +1134,99 @@ export default function AgentPage() {
     }
   }, [openDraftForProject, recordRecentProject, setError]);
 
-  // ===== 文件夹选择（Zed 式）：底栏文件夹按钮即入口 ——
-  //  已绑定时按钮显示文件夹名（过长省略、悬停看全路径），点击弹出
-  //  向上菜单（最近文件夹点击即直接切换）；未绑定时点击同样弹菜单，
-  //  列表项点击直接绑定。无模式开关、无二级确认 =====
+  // ===== 项目目录可访问性校验（复用现有 file_meta，区分已绑定 / 未绑定 / 不可访问三态） =====
+  const [projectAccessible, setProjectAccessible] = useState<boolean | null>(null);
+  const checkProjectAccess = useCallback(async (path: string) => {
+    if (!path) {
+      setProjectAccessible(null);
+      return;
+    }
+    try {
+      const meta = await invoke<{ is_dir: boolean }>('file_meta', { path });
+      setProjectAccessible(Boolean(meta?.is_dir));
+    } catch {
+      setProjectAccessible(false);
+    }
+  }, []);
+  useEffect(() => {
+    let cancelled = false;
+    if (!projectPath) {
+      setProjectAccessible(null);
+      return;
+    }
+    invoke<{ is_dir: boolean }>('file_meta', { path: projectPath })
+      .then((meta) => {
+        if (!cancelled) setProjectAccessible(Boolean(meta?.is_dir));
+      })
+      .catch(() => {
+        if (!cancelled) setProjectAccessible(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectPath]);
+
+  // ===== MCP 真实启用数量（来自 extensions_list 的 enabled 字段，仅用于状态导航展示） =====
+  const [enabledMcpCount, setEnabledMcpCount] = useState<number | null>(null);
+  const refreshMcpCount = useCallback(async () => {
+    try {
+      const res = await invoke<{ mcp?: Array<{ enabled?: boolean }> }>('extensions_list');
+      const count = (res?.mcp ?? []).filter((m) => m.enabled === true).length;
+      setEnabledMcpCount(count);
+    } catch {
+      setEnabledMcpCount(0);
+    }
+  }, []);
+  useEffect(() => {
+    void refreshMcpCount();
+  }, [refreshMcpCount]);
+
+  // ===== + 消息增强菜单（仅影响当前输入：本地文件 / @ 引用 / / Skill / MCP 导航） =====
+  const [addMenuOpen, setAddMenuOpen] = useState(false);
+  const addRootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    if (!addMenuOpen) return;
+    function onDown(e: MouseEvent) {
+      if (!addRootRef.current?.contains(e.target as Node)) setAddMenuOpen(false);
+    }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setAddMenuOpen(false);
+    }
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
+  }, [addMenuOpen]);
+
+  /** 本地文件选择器：直接复用 handleDroppedPaths → pastedFiles 附件链路 */
+  const pickLocalFiles = useCallback(async () => {
+    try {
+      const picked = await openDialog({
+        directory: false,
+        multiple: true,
+        title: t('agent.page.add-menu.choose-files'),
+      });
+      if (!picked) return;
+      const paths = Array.isArray(picked) ? picked : [picked];
+      await handleDroppedPaths(paths);
+      setError('');
+    } catch (e) {
+      setError(t('agent.page.add-menu.failed-to-choose-files-error', { error: String(e) }));
+    }
+  }, [handleDroppedPaths, setError, t]);
+
+  const toggleAddMenu = useCallback(() => {
+    setFolderMenuOpen(false);
+    setAddMenuOpen((prev) => {
+      const next = !prev;
+      if (next) void refreshMcpCount();
+      return next;
+    });
+  }, [refreshMcpCount]);
+
+  // ===== 文件夹选择（会话项目上下文）：区分 已绑定 / 未选择 / 目录不可访问 三态 =====
   const [folderMenuOpen, setFolderMenuOpen] = useState(false);
   const folderRootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -1121,12 +1234,24 @@ export default function AgentPage() {
     function onDown(e: MouseEvent) {
       if (!folderRootRef.current?.contains(e.target as Node)) setFolderMenuOpen(false);
     }
+    function onKey(e: KeyboardEvent) {
+      if (e.key === 'Escape') setFolderMenuOpen(false);
+    }
     document.addEventListener('mousedown', onDown);
-    return () => document.removeEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey);
+    };
   }, [folderMenuOpen]);
 
   /** 打开菜单：合并工作空间已知项目 + 最近使用记录（点击项直接绑定，不再确认） */
   const openFolderMenu = useCallback(() => {
+    setAddMenuOpen(false);
+    if (folderMenuOpen) {
+      setFolderMenuOpen(false);
+      return;
+    }
     const known = projects.map((p) => ({ name: p.name, path: p.path }));
     let recents: string[] = [];
     try {
@@ -1139,8 +1264,9 @@ export default function AgentPage() {
       .filter((p) => typeof p === 'string' && p && !seen.has(p))
       .map((p) => ({ name: p.split('/').pop() || p, path: p }));
     setRecentPicks([...known, ...extras]);
+    if (projectPath) void checkProjectAccess(projectPath);
     setFolderMenuOpen(true);
-  }, [projects]);
+  }, [projects, folderMenuOpen, projectPath, checkProjectAccess]);
   const [recentPicks, setRecentPicks] = useState<{ name: string; path: string }[]>([]);
 
   // ===== 渲染 =====
@@ -1170,44 +1296,85 @@ export default function AgentPage() {
               </div>
             </div>
           ) : (
-            <Virtuoso
-              key={sessionId}
-              ref={virtuosoRef}
-              className="agent-entries"
-              tabIndex={0}
-              data={items}
-              initialTopMostItemIndex={items.length - 1}
-              scrollerRef={(ref) => setScrollerEl(ref instanceof HTMLElement ? ref : null)}
-              followOutput={follow ? 'auto' : false}
-              increaseViewportBy={{ top: 480, bottom: 480 }}
-              components={VIRTUOSO_COMPONENTS}
-              itemContent={(i, e) => {
-                const body =
-                  e === STATUS_ITEM ? (
-                    <EntriesFooter />
+            <>
+              {/* 统一待处理吸顶提醒：权限授权 / 用户提问滚出视口时浮现，点击精准跳转 */}
+              {offscreenPending && (
+                <button
+                  type="button"
+                  className={`agent-pending-bar is-${offscreenPending.kind}`}
+                  onClick={() => jumpToEntry(offscreenPending.entryIndex, 'center')}
+                >
+                  {offscreenPending.kind === 'permission' ? (
+                    <ShieldAlert size={14} strokeWidth={2} />
                   ) : (
-                    <EntryView
-                      entry={e}
-                      index={i}
-                      fullText={fullRunTexts.get(i)}
-                      isRunFinalAssistant={lastAssistantOfRun.has(i)}
-                      onDecide={handleDecide}
-                      onAnswer={handleAnswer}
-                      onEdit={handleEditUserMessage}
-                      skills={skills}
-                      fileSet={fileSet}
-                      linkPreview
-                    />
+                    <HelpCircle size={14} strokeWidth={2} />
+                  )}
+                  <span className="agent-pending-bar__kind">
+                    {offscreenPending.kind === 'permission'
+                      ? t('agent.pending.permission')
+                      : t('agent.pending.question')}
+                  </span>
+                  <span className="agent-pending-bar__text">
+                    {offscreenPending.toolName ? `${offscreenPending.toolName} · ` : ''}
+                    {offscreenPending.summary}
+                  </span>
+                  {pendingAttention.length > 1 && (
+                    <span className="agent-pending-bar__count">
+                      {t('agent.pending.count', { count: pendingAttention.length })}
+                    </span>
+                  )}
+                  <span className="agent-pending-bar__cta">{t('agent.pending.jump')}</span>
+                </button>
+              )}
+              <Virtuoso
+                key={sessionId}
+                ref={virtuosoRef}
+                className="agent-entries"
+                tabIndex={0}
+                data={displayItems}
+                initialTopMostItemIndex={displayItems.length - 1}
+                scrollerRef={(ref) => setScrollerEl(ref instanceof HTMLElement ? ref : null)}
+                rangeChanged={handleRangeChanged}
+                followOutput={follow ? 'auto' : false}
+                increaseViewportBy={{ top: 480, bottom: 480 }}
+                components={VIRTUOSO_COMPONENTS}
+                itemContent={(i, item) => {
+                  const body =
+                    item.kind === 'status' ? (
+                      <EntriesFooter />
+                    ) : item.kind === 'tool_group' ? (
+                      <ToolGroupView
+                        items={item.items}
+                        hasProject={!!projectPath}
+                        projectGrantBlockedTools={projectGrantBlockedTools}
+                        onDecide={handleDecide}
+                      />
+                    ) : (
+                      <EntryView
+                        entry={item.entry}
+                        index={item.entryIndex}
+                        fullText={fullRunTexts.get(item.entryIndex)}
+                        isRunFinalAssistant={lastAssistantOfRun.has(item.entryIndex)}
+                        hasProject={!!projectPath}
+                        projectGrantBlockedTools={projectGrantBlockedTools}
+                        onDecide={handleDecide}
+                        onAnswer={handleAnswer}
+                        onEdit={handleEditUserMessage}
+                        skills={skills}
+                        fileSet={fileSet}
+                        linkPreview
+                      />
+                    );
+                  // 末尾留白挂在最后一条上：随内容一起被 Virtuoso 测量，
+                  // 滚动到底 / 跟随输出时都保留这段呼吸距离
+                  return i === displayItems.length - 1 ? (
+                    <div className="agent-entries__tail">{body}</div>
+                  ) : (
+                    body
                   );
-                // 末尾留白挂在最后一条上：随内容一起被 Virtuoso 测量，
-                // 滚动到底 / 跟随输出时都保留这段呼吸距离
-                return i === items.length - 1 ? (
-                  <div className="agent-entries__tail">{body}</div>
-                ) : (
-                  body
-                );
-              }}
-            />
+                }}
+              />
+            </>
           )}
 
           {/* 右侧圆点导轨：每个用户消息一颗，点击快速定位（悬停预览原文） */}
@@ -1470,35 +1637,143 @@ export default function AgentPage() {
                   }
                 }}
               />
-              {/* 底栏（Zed thread_view 式 justify-between 两组）：左 = 上下文/思考模式，右 = 用量 + 模型 + 发送 */}
+              {/* 底栏（Zed thread_view 式 justify-between 两组）：左 = + 消息增强 / 📁 项目上下文 / 🛡️ 权限模式，右 = 用量 + 模型 + 发送 */}
               <div className="agent-dock__bar">
                 <div className="agent-dock__bar-left">
-                  {/* 文件夹：已绑定时按钮显示文件夹名（过长省略、悬停看全路径），
-                      点击弹出向上菜单直接切换/解绑；未绑定时列出最近文件夹 */}
-                  <div className="agent-dock__folderwrap" ref={folderRootRef}>
+                  {/* 1. + 消息增强入口（仅影响当前输入：本地文件 / @ 引用 / / Skill / MCP 导航） */}
+                  <div className="agent-dock__addwrap" ref={addRootRef}>
                     <button
                       type="button"
-                      className={`agent-dock__folder-btn${projectPath ? ' is-bound' : ''}${folderMenuOpen ? ' is-open' : ''}`}
-                      onClick={openFolderMenu}
-                      title={projectPath ?? t('agent.page.add-context-folder-file')}
+                      className={`agent-dock__iconbtn agent-dock__add-btn${addMenuOpen ? ' is-active' : ''}`}
+                      onClick={toggleAddMenu}
+                      title={t('agent.page.add-menu.trigger')}
+                      aria-label={t('agent.page.add-menu.trigger')}
                       aria-haspopup="menu"
-                      aria-expanded={folderMenuOpen}
+                      aria-expanded={addMenuOpen}
                     >
                       <Plus size={15} strokeWidth={2} />
-                      {projectPath && (
-                        <span className="agent-dock__folder-name">
-                          {projects.find((p) => p.path === projectPath)?.name ?? projectPath.split('/').pop()}
-                        </span>
-                      )}
-                      {projectPath && (
-                        <ChevronDown size={11} strokeWidth={2.2} className={`agent-dock__folder-chevron${folderMenuOpen ? ' is-open' : ''}`} />
-                      )}
                     </button>
+                    {addMenuOpen && (
+                      <div className="agent-dock__add-menu" role="menu">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="agent-dock__add-item"
+                          title={t('agent.page.add-menu.attach-files-hint')}
+                          onClick={() => {
+                            setAddMenuOpen(false);
+                            void pickLocalFiles();
+                          }}
+                        >
+                          <Paperclip size={13} strokeWidth={1.9} />
+                          <span className="agent-dock__add-label">{t('agent.page.add-menu.attach-files')}</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="agent-dock__add-item"
+                          disabled={!projectPath || projectAccessible === false || files.length === 0}
+                          title={
+                            !projectPath || projectAccessible === false
+                              ? t('agent.page.add-menu.reference-file-need-project')
+                              : t('agent.page.add-menu.reference-file')
+                          }
+                          onClick={() => {
+                            setAddMenuOpen(false);
+                            composerRef.current?.openMention();
+                          }}
+                        >
+                          <AtSign size={13} strokeWidth={1.9} />
+                          <span className="agent-dock__add-label">{t('agent.page.add-menu.reference-file')}</span>
+                          <span className="agent-dock__add-shortcut">@</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="agent-dock__add-item"
+                          disabled={skills.length === 0}
+                          title={
+                            skills.length === 0
+                              ? t('agent.page.add-menu.invoke-skill-empty')
+                              : t('agent.page.add-menu.invoke-skill')
+                          }
+                          onClick={() => {
+                            setAddMenuOpen(false);
+                            composerRef.current?.openSlash();
+                          }}
+                        >
+                          <Sparkles size={13} strokeWidth={1.9} />
+                          <span className="agent-dock__add-label">{t('agent.page.add-menu.invoke-skill')}</span>
+                          <span className="agent-dock__add-shortcut">/</span>
+                        </button>
+                        <div className="agent-dock__folder-sep" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="agent-dock__add-item agent-dock__add-mcp"
+                          title={t('agent.page.add-menu.mcp-manage-hint')}
+                          onClick={() => {
+                            setAddMenuOpen(false);
+                            navigate('/settings/extensions');
+                          }}
+                        >
+                          <Plug size={13} strokeWidth={1.9} />
+                          <span className="agent-dock__add-label">{t('agent.page.add-menu.mcp-extensions')}</span>
+                          <span className="agent-dock__add-badge">
+                            {t('agent.page.add-menu.mcp-enabled-count', { count: enabledMcpCount ?? 0 })}
+                          </span>
+                          <ChevronRight size={12} strokeWidth={2} className="agent-dock__add-arrow" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* 2. 📁 项目上下文选择器（区分：已绑定 / 未选择 / 目录不可访问 三态） */}
+                  <div className="agent-dock__folderwrap" ref={folderRootRef}>
+                    {(() => {
+                      const projectInvalid = Boolean(projectPath) && projectAccessible === false;
+                      const projectLabel = projectPath
+                        ? projects.find((p) => p.path === projectPath)?.name ?? projectPath.split('/').pop()
+                        : t('agent.page.project.select-project');
+                      return (
+                        <button
+                          type="button"
+                          className={`agent-dock__folder-btn${projectInvalid ? ' is-invalid' : projectPath ? ' is-bound' : ''}${folderMenuOpen ? ' is-open' : ''}`}
+                          onClick={openFolderMenu}
+                          title={
+                            projectInvalid
+                              ? `${projectPath} — ${t('agent.page.project.inaccessible-badge')}`
+                              : projectPath || t('agent.page.project.select-project')
+                          }
+                          aria-haspopup="menu"
+                          aria-expanded={folderMenuOpen}
+                        >
+                          {projectInvalid ? (
+                            <AlertTriangle size={14} strokeWidth={2} />
+                          ) : (
+                            <FolderOpen size={14} strokeWidth={1.9} />
+                          )}
+                          <span className="agent-dock__folder-name">{projectLabel}</span>
+                          {projectInvalid && (
+                            <span className="agent-dock__folder-invalid-tag">
+                              {t('agent.page.project.inaccessible-badge')}
+                            </span>
+                          )}
+                          <ChevronDown size={11} strokeWidth={2.2} className={`agent-dock__folder-chevron${folderMenuOpen ? ' is-open' : ''}`} />
+                        </button>
+                      );
+                    })()}
                     {folderMenuOpen && (
                       <div className="agent-dock__folder-menu" role="menu">
                         {projectPath && (
                           <div className="agent-dock__folder-current" title={projectPath}>
                             {projects.find((p) => p.path === projectPath)?.name ?? projectPath.split('/').pop()}
+                          </div>
+                        )}
+                        {projectPath && projectAccessible === false && (
+                          <div className="agent-dock__folder-warn" role="alert">
+                            <AlertTriangle size={13} strokeWidth={2} />
+                            <span>{t('agent.page.project.inaccessible-banner')}</span>
                           </div>
                         )}
                         {recentPicks.length > 0 && (
@@ -1544,6 +1819,7 @@ export default function AgentPage() {
                             type="button"
                             role="menuitem"
                             className="agent-dock__folder-item"
+                            disabled={projectAccessible === false}
                             onClick={() => {
                               setFolderMenuOpen(false);
                               useProjectExplorerStore.getState().openFor(projectPath);
@@ -1558,6 +1834,7 @@ export default function AgentPage() {
                             type="button"
                             role="menuitem"
                             className="agent-dock__folder-item"
+                            disabled={projectAccessible === false}
                             onClick={() => {
                               setFolderMenuOpen(false);
                               void openProjectInFolder();
@@ -1572,6 +1849,7 @@ export default function AgentPage() {
                             type="button"
                             role="menuitem"
                             className="agent-dock__folder-item"
+                            disabled={projectAccessible === false}
                             onClick={() => {
                               setFolderMenuOpen(false);
                               openProjectInEditor();
@@ -1595,9 +1873,16 @@ export default function AgentPage() {
                             {t('agent.page.remove-current-folder-switch-to-plain-ch')}
                           </button>
                         )}
+                        {entries.length > 0 && (
+                          <div className="agent-dock__folder-note">
+                            {t('agent.page.project.new-tab-note')}
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
+                  {/* 3. 🛡️ 运行时权限模式控制器（常驻底栏，与项目上下文同区） */}
+                  <AutonomyPicker snapshot={policySnapshot} />
                 </div>
                 <div className="agent-dock__bar-right">
                   <ContextUsage usage={usage} />

@@ -19,8 +19,10 @@ import {
   FileText,
   HelpCircle,
   ImageOff,
+  Layers,
   Loader2,
   Pencil,
+  ShieldAlert,
   Smartphone,
   Sparkles,
   Terminal,
@@ -37,6 +39,14 @@ import { useAgentStore, userImageUrl, type Entry, type UserImage } from '@/store
 import { useT } from '@/lib/i18n';
 import Modal from '@/components/ui/Modal';
 import type { UserSkillLite } from '@/hooks/useSlash';
+import {
+  summarizeExplorationGroup,
+  toolHeadlineSummary,
+  toolKindOf,
+  type PermissionScope,
+  type ToolEntryItem,
+  type ToolSemanticKind,
+} from './toolGroups';
 
 const STATUS_LABEL: Record<string, string> = {
   analyzing: 'agent.status.analyzing',
@@ -80,52 +90,8 @@ const PERM_ACTION_LABEL: Record<string, string> = {
 
 // ===== 单条条目渲染 =====
 
-/**
- * 工具卡按工具类型区分视觉（term 终端 / edit 编辑 / read 阅读 / memory 记忆 / misc 其他）：
- * 不同类别用不同的卡片造型、图标与配色，避免所有工具长得一样。
- */
-export type ToolKind = 'term' | 'edit' | 'read' | 'memory' | 'misc';
-
-export function toolKindOf(name: string): ToolKind {
-  const n = name.toLowerCase();
-  // 终端 / 命令 / 任务类
-  if (
-    n.includes('shell') ||
-    n.includes('exec') ||
-    n.includes('command') ||
-    n.includes('terminal') ||
-    n.includes('task') ||
-    n.includes('run_command') ||
-    n.includes('build_docx')
-  )
-    return 'term';
-  // 写 / 改文件类
-  if (
-    n.includes('write') ||
-    n.includes('edit') ||
-    n.includes('patch') ||
-    n.includes('append') ||
-    n.includes('create_file')
-  )
-    return 'edit';
-  // 读 / 查 / 搜 / 网络抓取
-  if (
-    n.includes('read') ||
-    n.includes('list') ||
-    n.includes('grep') ||
-    n.includes('find') ||
-    n.includes('search') ||
-    n.includes('fetch') ||
-    n.includes('open') ||
-    n.includes('show') ||
-    n.includes('get')
-  )
-    return 'read';
-  // 记忆 / 嵌入 / 检查点
-  if (n.includes('memory') || n.includes('remember') || n.includes('chunk') || n.includes('embed') || n.includes('checkpoint'))
-    return 'memory';
-  return 'misc';
-}
+export type ToolKind = ToolSemanticKind;
+export { toolKindOf };
 
 interface UserRef {
   kind: 'skill' | 'file';
@@ -273,11 +239,120 @@ function StatusLine({ status }: { status: string | null }) {
   );
 }
 
+/** 权限授权按钮组：按后端安全边界展示单次 / 本会话 / 本项目授权与拒绝 */
+function PermissionActions({
+  callId,
+  toolName,
+  hasProject,
+  projectGrantBlockedTools,
+  onDecide,
+}: {
+  callId: string;
+  toolName: string;
+  hasProject: boolean;
+  projectGrantBlockedTools?: ReadonlySet<string>;
+  onDecide: (callId: string, allow: boolean, scope?: PermissionScope) => Promise<void>;
+}) {
+  const t = useT();
+  const inTool = callId.startsWith('perm-tool-');
+  const canSession = !inTool;
+  const canProject = !inTool && hasProject && !(projectGrantBlockedTools?.has(toolName) ?? false);
+  return (
+    <div className="aentry__perm-actions">
+      <button type="button" className="is-allow" onClick={() => void onDecide(callId, true, 'once')}>
+        <Check size={13} strokeWidth={2} />
+        {t('agent.entry.approve-once')}
+      </button>
+      {canSession && (
+        <button
+          type="button"
+          className="is-allow-scope"
+          title={t('agent.entry.approve-session.desc')}
+          onClick={() => void onDecide(callId, true, 'session')}
+        >
+          {t('agent.entry.approve-session')}
+        </button>
+      )}
+      {canProject && (
+        <button
+          type="button"
+          className="is-allow-scope"
+          title={t('agent.entry.approve-project.desc')}
+          onClick={() => void onDecide(callId, true, 'project')}
+        >
+          {t('agent.entry.approve-project')}
+        </button>
+      )}
+      <button type="button" className="is-deny" onClick={() => void onDecide(callId, false, 'once')}>
+        <X size={13} strokeWidth={2} />
+        {t('agent.entry.deny')}
+      </button>
+    </div>
+  );
+}
+
+/** 连续只读探索工具折叠组：默认收起展示阶段摘要，点击展开查看每条只读调用 */
+export const ToolGroupView = memo(function ToolGroupView({
+  items,
+  hasProject = false,
+  projectGrantBlockedTools,
+  onDecide,
+}: {
+  items: Array<{ entry: ToolEntryItem; entryIndex: number }>;
+  hasProject?: boolean;
+  projectGrantBlockedTools?: ReadonlySet<string>;
+  onDecide: (callId: string, allow: boolean, scope?: PermissionScope) => Promise<void>;
+}) {
+  const t = useT();
+  const [open, setOpen] = useState(false);
+  const stats = summarizeExplorationGroup(items.map((x) => x.entry));
+  const parts: string[] = [];
+  if (stats.readFiles > 0) parts.push(t('agent.group.read-files', { count: stats.readFiles }));
+  if (stats.searches > 0) parts.push(t('agent.group.searches', { count: stats.searches }));
+  if (stats.listings > 0) parts.push(t('agent.group.listings', { count: stats.listings }));
+  if (stats.others > 0) parts.push(t('agent.group.others', { count: stats.others }));
+  const summary = parts.join(' · ') || t('agent.group.steps', { count: items.length });
+
+  return (
+    <div className={`aentry aentry--tool-group${open ? ' is-open' : ''}`}>
+      <button
+        type="button"
+        className="aentry__group-head"
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+      >
+        <CircleCheck size={13} strokeWidth={1.8} className="aentry__group-ok" />
+        <Layers size={12} strokeWidth={1.8} />
+        <span className="aentry__group-title">{t('agent.group.exploration')}</span>
+        <span className="aentry__group-sep">·</span>
+        <span className="aentry__group-summary">{summary}</span>
+        <span className="aentry__group-badge">{t('agent.entry.done')}</span>
+        <ChevronDown size={12} strokeWidth={2} className={`aentry__tool-chev${open ? ' rotated' : ''}`} />
+      </button>
+      {open && (
+        <div className="aentry__group-body">
+          {items.map((item) => (
+            <ToolEntry
+              key={item.entry.id}
+              entry={item.entry}
+              hasProject={hasProject}
+              projectGrantBlockedTools={projectGrantBlockedTools}
+              onDecide={onDecide}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+});
+
 export const EntryView = memo(function EntryView({
   entry,
   index,
   fullText,
   isRunFinalAssistant = false,
+  hasProject = false,
+  projectGrantBlockedTools,
   onDecide,
   onAnswer,
   onEdit,
@@ -292,7 +367,9 @@ export const EntryView = memo(function EntryView({
   fullText?: string;
   /** 是否为该 Run 的最后一条 assistant 条目：只有它展示底部「复制全文」，避免一段回答出现多个复制按钮 */
   isRunFinalAssistant?: boolean;
-  onDecide: (callId: string, allow: boolean) => Promise<void>;
+  hasProject?: boolean;
+  projectGrantBlockedTools?: ReadonlySet<string>;
+  onDecide: (callId: string, allow: boolean, scope?: PermissionScope) => Promise<void>;
   onAnswer: (questionId: string, answer: string | null) => void;
   /** hover 编辑重发（仅用户消息） */
   onEdit?: (index: number) => void;
@@ -380,7 +457,14 @@ export const EntryView = memo(function EntryView({
     case 'thinking':
       return <StreamBlock text={entry.text} done={entry.done} title={t('agent.entry.reasoning')} icon={<Brain size={13} strokeWidth={1.8} />} />;
     case 'tool':
-      return <ToolEntry entry={entry} onDecide={onDecide} />;
+      return (
+        <ToolEntry
+          entry={entry}
+          hasProject={hasProject}
+          projectGrantBlockedTools={projectGrantBlockedTools}
+          onDecide={onDecide}
+        />
+      );
     case 'file_changes':
       return <FileChangesCard runId={entry.runId} files={entry.files} />;
     case 'question':
@@ -391,21 +475,19 @@ export const EntryView = memo(function EntryView({
       return (
         <div className={`aentry aentry--permission is-${entry.state}`}>
           <div className="aentry__perm-head">
-            <CircleAlert size={14} strokeWidth={1.8} />
+            <ShieldAlert size={14} strokeWidth={1.9} />
+            <span className="aentry__perm-tag">{t('agent.entry.permission-request')}</span>
             <b>{entry.toolName}</b> {label}
           </div>
           <code className="aentry__perm-summary">{entry.summary}</code>
           {pending ? (
-            <div className="aentry__perm-actions">
-              <button type="button" className="is-allow" onClick={() => void onDecide(entry.callId, true)}>
-                <Check size={13} strokeWidth={2} />
-                {t('agent.entry.approve')}
-              </button>
-              <button type="button" className="is-deny" onClick={() => void onDecide(entry.callId, false)}>
-                <X size={13} strokeWidth={2} />
-                {t('agent.entry.deny')}
-              </button>
-            </div>
+            <PermissionActions
+              callId={entry.callId}
+              toolName={entry.toolName}
+              hasProject={hasProject}
+              projectGrantBlockedTools={projectGrantBlockedTools}
+              onDecide={onDecide}
+            />
           ) : (
             <div className={`aentry__perm-state is-${entry.state}`}>
               {entry.state === 'allowed' ? t('agent.entry.approved') : entry.state === 'expired' ? t('agent.entry.expired') : t('agent.entry.denied')}
@@ -438,7 +520,7 @@ function QuestionEntry({
   const [freeText, setFreeText] = useState('');
   const answered = entry.answer !== undefined || entry.declined;
   return (
-    <div className="aentry aentry--question is-answered">
+    <div className={`aentry aentry--question ${answered ? 'is-answered' : 'is-pending'}`}>
       <div className="aentry__q-head">
         <HelpCircle size={14} strokeWidth={1.8} />
         <span>{entry.question}</span>
@@ -651,10 +733,14 @@ function EntryImages({
 
 function ToolEntry({
   entry,
+  hasProject = false,
+  projectGrantBlockedTools,
   onDecide,
 }: {
   entry: Extract<Entry, { kind: 'tool' }>;
-  onDecide: (callId: string, allow: boolean) => Promise<void>;
+  hasProject?: boolean;
+  projectGrantBlockedTools?: ReadonlySet<string>;
+  onDecide: (callId: string, allow: boolean, scope?: PermissionScope) => Promise<void>;
 }) {
   const t = useT();
   const [open, setOpen] = useState(false);
@@ -783,6 +869,11 @@ function ToolEntry({
           </span>
         )}
         <code className="aentry__tool-name">{entry.toolName}</code>
+        {toolHeadlineSummary(entry) && (
+          <span className="aentry__tool-arg" title={toolHeadlineSummary(entry)}>
+            {toolHeadlineSummary(entry)}
+          </span>
+        )}
         <span className="aentry__tool-status">
           {perm?.state === 'pending'
             ? t('agent.entry.awaiting-approval')
@@ -835,20 +926,21 @@ function ToolEntry({
           </div>
         );
       })()}
-      {/* Confirm 工具的批准/拒绝直接内嵌在卡片里 */}
+      {/* Confirm 工具的授权操作直接内嵌在卡片里 */}
       {perm?.state === 'pending' && (
         <div className="aentry__perm-inline">
-          <code className="aentry__perm-summary">{perm.summary}</code>
-          <div className="aentry__perm-actions">
-            <button type="button" className="is-allow" onClick={() => void onDecide(entry.callId, true)}>
-              <Check size={13} strokeWidth={2} />
-              {t('agent.entry.approve')}
-            </button>
-            <button type="button" className="is-deny" onClick={() => void onDecide(entry.callId, false)}>
-              <X size={13} strokeWidth={2} />
-              {t('agent.entry.deny')}
-            </button>
+          <div className="aentry__perm-inline-head">
+            <ShieldAlert size={12} strokeWidth={2} />
+            <span>{t('agent.entry.permission-request')}</span>
           </div>
+          <code className="aentry__perm-summary">{perm.summary}</code>
+          <PermissionActions
+            callId={entry.callId}
+            toolName={entry.toolName}
+            hasProject={hasProject}
+            projectGrantBlockedTools={projectGrantBlockedTools}
+            onDecide={onDecide}
+          />
         </div>
       )}
       {open && (showResult || showArtifacts || showImages) && (

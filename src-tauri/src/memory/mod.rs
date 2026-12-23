@@ -4,7 +4,7 @@
 //! - `history_index`：跨会话原话全文检索（FTS5 trigram + 高水位增量同步）
 //! - `reconcile`：记忆验证与演进协调层（Phase 2.1 只读检测、原话回溯、关系判断）
 //! - `evolution`：受控记忆更新提案队列与版本化演进提交（Phase 2.2）
-//! - `tool`：memory_remember / memory_search / memory_forget / recall_history 工具注册
+//! - `tool`：memory_recall（统一检索入口）/ memory_remember / memory_forget（内部保留 memory_search / recall_history）
 //! - `embedding` / `indexer` / `vector_store`：项目索引 RAG 管线
 
 pub(crate) mod embedding;

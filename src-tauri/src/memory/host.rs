@@ -37,8 +37,6 @@ const DEFAULT_SEARCH_LIMIT: usize = 50;
 
 pub struct MemoryHost {
     engine: Arc<MemoryEngine<CmeSqliteStore>>,
-    /// Phase 2.3 原子演进事务句柄（与 engine 共享同一加密 SQLite WAL 库，不引入第二套库）。
-    evolution_store: Arc<crate::memory::evolution::EvolutionTxStore>,
     provider: Arc<CmeMemoryProvider<CmeSqliteStore>>,
     db_path: PathBuf,
     /// 语义确认通道（docs/13 W2）：Some = 宿主 agent LLM 逐条裁决待确认
@@ -80,10 +78,6 @@ impl MemoryHost {
         let db_path = dir.join(DB_FILE);
         let store =
             CmeSqliteStore::open(&db_path, &key).map_err(|e| format!("open memory store: {e}"))?;
-        let evolution_store = Arc::new(
-            crate::memory::evolution::EvolutionTxStore::open(&db_path, &key)
-                .map_err(|e| format!("open memory evolution tx store: {e}"))?,
-        );
         let engine = MemoryEngine::new(store);
         let engine = match options.agent_summary_client {
             Some(client) => {
@@ -118,7 +112,6 @@ impl MemoryHost {
         let provider = Arc::new(CmeMemoryProvider::new(Arc::clone(&engine)));
         Ok(Self {
             engine,
-            evolution_store,
             provider,
             db_path,
             supersede_reviewer,
@@ -146,11 +139,6 @@ impl MemoryHost {
         &self,
     ) -> Option<std::sync::Arc<dyn crate::memory::reconcile::ReconciliationJudge>> {
         self.reconciliation_judge.clone()
-    }
-
-    /// Phase 2.3 原子演进事务句柄（与 engine 共享同一加密 CME SQLite 库）。
-    pub(crate) fn evolution_store(&self) -> Arc<crate::memory::evolution::EvolutionTxStore> {
-        Arc::clone(&self.evolution_store)
     }
 
     pub fn db_path(&self) -> &Path {

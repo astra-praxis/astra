@@ -263,7 +263,6 @@ pub(crate) async fn commit_collected_memory(
     reviewer: Option<&dyn astra_memory::cme::consolidate::SupersedeReviewer>,
     history_db: Option<&std::path::Path>,
     judge: Option<&dyn crate::memory::reconcile::ReconciliationJudge>,
-    evolution_store: Option<&crate::memory::evolution::EvolutionTxStore>,
 ) -> bool {
     if let Err(error) = engine.set_thread_scope(session_id, project).await {
         crate::elog!("[memory] cme set_thread_scope failed (session {session_id}): {error}");
@@ -332,47 +331,44 @@ pub(crate) async fn commit_collected_memory(
                         );
                     }
                 }
-                if let Some(tx_store) = evolution_store {
-                    let outcome = crate::memory::evolution::apply_reconciliation_report(
-                        engine,
-                        tx_store,
-                        db,
-                        &report,
+                let outcome = crate::memory::evolution::apply_reconciliation_report(
+                    engine,
+                    db,
+                    &report,
+                    session_id,
+                    "user",
+                    now_ms as i64,
+                )
+                .await;
+                if outcome.evidence_added > 0
+                    || outcome.evolved > 0
+                    || outcome.idempotent_noop > 0
+                    || outcome.concurrent_conflict > 0
+                    || outcome.skipped_ambiguous > 0
+                    || outcome.blocked_by_guard > 0
+                {
+                    crate::app_log!(
+                        info,
+                        "memory_evolution",
+                        "session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
                         session_id,
-                        "user",
-                        now_ms as i64,
-                    )
-                    .await;
-                    if outcome.evidence_added > 0
-                        || outcome.evolved > 0
-                        || outcome.idempotent_noop > 0
-                        || outcome.concurrent_conflict > 0
-                        || outcome.skipped_ambiguous > 0
-                        || outcome.blocked_by_guard > 0
-                    {
-                        crate::app_log!(
-                            info,
-                            "memory_evolution",
-                            "session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
-                            session_id,
-                            outcome.evidence_added,
-                            outcome.evolved,
-                            outcome.idempotent_noop,
-                            outcome.concurrent_conflict,
-                            outcome.skipped_ambiguous,
-                            outcome.blocked_by_guard
-                        );
-                        crate::elog!(
-                            "[memory][evolution] session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
-                            session_id,
-                            outcome.evidence_added,
-                            outcome.evolved,
-                            outcome.idempotent_noop,
-                            outcome.concurrent_conflict,
-                            outcome.skipped_ambiguous,
-                            outcome.blocked_by_guard
-                        );
-                    }
+                        outcome.evidence_added,
+                        outcome.evolved,
+                        outcome.idempotent_noop,
+                        outcome.concurrent_conflict,
+                        outcome.skipped_ambiguous,
+                        outcome.blocked_by_guard
+                    );
+                    crate::elog!(
+                        "[memory][evolution] session={} evidence_added={} evolved={} idempotent_noop={} concurrent_conflict={} skipped_ambiguous={} blocked_by_guard={}",
+                        session_id,
+                        outcome.evidence_added,
+                        outcome.evolved,
+                        outcome.idempotent_noop,
+                        outcome.concurrent_conflict,
+                        outcome.skipped_ambiguous,
+                        outcome.blocked_by_guard
+                    );
                 }
             }
             ids
@@ -694,7 +690,6 @@ mod tests {
             None,
             Some(&history_db),
             None,
-            None,
         )
         .await;
         assert!(forced, "决策线索应触发立即提炼");
@@ -778,7 +773,6 @@ mod tests {
             Some("astra"),
             "我们决定：测试环境使用内存配置。",
             1_700_000_000_123,
-            None,
             None,
             None,
             None,

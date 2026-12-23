@@ -32,8 +32,12 @@ import './MentionInput.scss';
 export interface MentionInputHandle {
   /** 聚焦并把光标移到末尾（editQueued 回填用） */
   focusEnd: () => void;
-  /** 光标处插入文本（底栏 @ 按钮），触发 input 事件走统一的 onChange/检测链路 */
+  /** 光标处插入文本，触发 input 事件走统一的 onChange/检测链路 */
   insertText: (t: string) => void;
+  /** 在当前光标处插入 @ 并直接打开文件引用菜单（不模拟键盘事件） */
+  openMention: () => void;
+  /** 在输入开头准备 / 并直接打开技能菜单（不模拟键盘事件） */
+  openSlash: () => void;
 }
 
 interface Props {
@@ -420,23 +424,31 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
     [closePops],
   );
 
-  // 外部值同步：仅在值与 DOM 序列化结果不一致时重建（自己 onChange 的回声直接跳过）
+  // 外部值同步：仅在值与 DOM 序列化结果不一致、或文件/技能集合变更时重建
+  // （切换/移除项目后 fileSet 变化，需立即把旧项目的失效 @ 引用 chip 退回普通文本）
+  const prevDepsRef = useRef({ fileSet, skills });
   useLayoutEffect(() => {
     const el = editorRef.current;
     if (!el || composingRef.current) return;
-    if (serializeEl(el) === value) return;
-    rebuildDOM(el, value, skillsRef.current, fileSetRef.current, t('chat.mention.remove'));
+    const depsChanged =
+      prevDepsRef.current.fileSet !== fileSet || prevDepsRef.current.skills !== skills;
+    prevDepsRef.current = { fileSet, skills };
+    const domVal = serializeEl(el);
+    if (!depsChanged && domVal === value) return;
+    const hadFocus = document.activeElement === el;
+    const savedCaret = hadFocus ? computeCaret(el) : null;
+    rebuildDOM(el, value, skills, fileSet, t('chat.mention.remove'));
     const pending = pendingCaretRef.current;
     pendingCaretRef.current = null;
     if (pending !== null) {
-      // pick 路径：点击弹层使编辑器失焦，重建后收回焦点再放光标
+      // pick / openMention / openSlash 路径：点击弹层/菜单使编辑器失焦，重建后收回焦点再放光标
       el.focus();
       placeCaret(el, pending);
-    } else if (document.activeElement === el) {
-      // 发送清空等场景：焦点仍在编辑器内，保住光标位置
-      placeCaret(el, value.length);
+    } else if (hadFocus) {
+      // 集合刷新保住当前光标；发送清空等场景落到末尾
+      placeCaret(el, depsChanged && domVal === value && savedCaret !== null ? savedCaret : value.length);
     }
-  }, [value]);
+  }, [value, fileSet, skills, t]);
 
   // 光标移动跟随检测（方向键/点击；仅在选区位于编辑器内时更新缓存并重检测）
   useEffect(() => {
@@ -765,6 +777,48 @@ const MentionInput = forwardRef<MentionInputHandle, Props>(function MentionInput
         placeCaret(el, serializeEl(el).length);
       }
       document.execCommand('insertText', false, t);
+    },
+    openMention: () => {
+      const el = editorRef.current;
+      if (!el) return;
+      const val = serializeEl(el);
+      const offset = Math.min(Math.max(caretRef.current, 0), val.length);
+      const prevChar = offset > 0 ? val[offset - 1] : '';
+      setSlashPop((p) => (p.active ? { ...p, active: false } : p));
+      // 光标紧跟在已有 @ 后：直接复用当前位置打开菜单，不重复插入
+      if (prevChar === '@' && (offset === 1 || /\s/.test(val[offset - 2]))) {
+        caretRef.current = offset;
+        el.focus();
+        placeCaret(el, offset);
+        setMentionPop({ active: true, query: '', sel: 0 });
+        return;
+      }
+      const prefix = prevChar && !/\s/.test(prevChar) ? ' @' : '@';
+      const next = val.slice(0, offset) + prefix + val.slice(offset);
+      const nextOffset = offset + prefix.length;
+      caretRef.current = nextOffset;
+      pendingCaretRef.current = nextOffset;
+      setMentionPop({ active: true, query: '', sel: 0 });
+      onChangeRef.current(next);
+    },
+    openSlash: () => {
+      const el = editorRef.current;
+      if (!el) return;
+      const val = serializeEl(el);
+      setMentionPop((p) => (p.active ? { ...p, active: false } : p));
+      // / 技能为消息前缀指令：若开头已有 /技能名 则替换之，否则在开头补 / 并将光标落到索引 1
+      const rest = val.replace(/^\/[\w\u4e00-\u9fff.-]*\s*/, '');
+      const next = `/${rest}`;
+      caretRef.current = 1;
+      if (next === val) {
+        el.focus();
+        placeCaret(el, 1);
+        setSlashPop({ active: true, query: '', sel: 0 });
+        return;
+      }
+      pendingCaretRef.current = 1;
+      setSlashPop({ active: true, query: '', sel: 0 });
+      onChangeRef.current(next);
     },
   }));
 

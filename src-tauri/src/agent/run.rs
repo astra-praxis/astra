@@ -114,6 +114,19 @@ fn mcp_config_fingerprint() -> u64 {
     hasher.finish()
 }
 
+/// 按当前运行时能力过滤注入 system prompt 的技能摘要：
+/// `memory-off`（`MemoryHost` 未就绪）时隐藏内置 `astra-memory` 技能，
+/// 避免提示词教 agent 调用未注册的 `memory_search` / `memory_remember` / `memory_forget`。
+fn filter_skills_summary_for_runtime(
+    mut skills: Vec<agent_core::skill_tools::SkillSummary>,
+    memory_available: bool,
+) -> Vec<agent_core::skill_tools::SkillSummary> {
+    if !memory_available {
+        skills.retain(|s| s.name != crate::skills::user::BUILTIN_MEMORY_SKILL_NAME);
+    }
+    skills
+}
+
 /// 组装用户输入内容块（多模态 M1）。
 ///
 /// 顺序：文本块在前（技能包装只影响文本），图片块随后。纯图片消息允许
@@ -245,10 +258,18 @@ pub async fn agent_start_run(
 
     // 2.5 技能库：注册发现/读取工具 + system prompt 注入摘要（跨会话复用，建 Thread 时生效）
     let skills_dir = crate::skills::user::app_skills_dir(&app).ok();
-    let skills_summary = skills_dir
-        .as_deref()
-        .map(crate::skills::user::summary_in)
-        .unwrap_or_default();
+    let memory_available = state
+        .memory
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .is_some();
+    let skills_summary = filter_skills_summary_for_runtime(
+        skills_dir
+            .as_deref()
+            .map(crate::skills::user::summary_in)
+            .unwrap_or_default(),
+        memory_available,
+    );
 
     let dest_changed = threads
         .bind_image_config(
@@ -452,6 +473,12 @@ pub async fn agent_start_run(
                     None
                 }
             };
+            let memory_engine = state
+                .memory
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|m| m.engine().clone());
             let mut registry = build_registry(
                 &session_id,
                 project_root.as_ref(),
@@ -464,17 +491,15 @@ pub async fn agent_start_run(
                 // 生成图片回读（MULTIMODAL.md §4）：恒可用，与媒体目录绑定
                 Some(state.generation.media()
                     as std::sync::Arc<dyn agent_core::astra_generation::AssetSource>),
-                state
-                    .memory
-                    .read()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .as_ref()
-                    .map(|m| m.engine().clone()),
+                memory_engine.clone(),
                 fs_tracking,
             );
-            // 跨会话原话检索工具：直接复用 agent_threads.sqlite3，不依赖 CME 记忆开关。
-            registry = crate::memory::tool::register_history(
+            // 统一记忆检索入口（memory_recall）：同时编排 CME 结构化记忆与
+            // agent_threads.sqlite3 原始对话历史；memory-off 时自动降级为仅查原话。
+            // 底层 memory_search 与 recall_history 保留为内部实现，默认不暴露给普通 Agent。
+            registry = crate::memory::tool::register_unified_recall(
                 registry,
+                memory_engine,
                 directory.join("agent_threads.sqlite3"),
             );
             // 子 Agent 委托（SUBAGENT_SPEC §2）：协调器在此装配。注册表快照
@@ -645,7 +670,6 @@ pub async fn agent_start_run(
     let observe_engine = memory_read.as_ref().map(|m| m.engine().clone());
     let observe_reviewer = memory_read.as_ref().and_then(|m| m.supersede_reviewer());
     let observe_judge = memory_read.as_ref().and_then(|m| m.reconciliation_judge());
-    let observe_store = memory_read.as_ref().map(|m| m.evolution_store());
     drop(memory_read);
     let observe_text = user_text.clone();
     let observe_project = bound_project.clone();
@@ -707,7 +731,6 @@ pub async fn agent_start_run(
                 observe_reviewer.as_deref(),
                 history_db.as_deref(),
                 observe_judge.as_deref(),
-                observe_store.as_deref(),
             )
             .await;
         }
@@ -772,5 +795,29 @@ mod ui_payload_tests {
         assert_eq!(v["type"], "message_delta");
         assert_eq!(v["text"], "你好");
         assert_eq!(v["session_id"], "sess");
+    }
+
+    #[test]
+    fn memory_skill_is_filtered_out_when_memory_unavailable() {
+        let skills = vec![
+            agent_core::skill_tools::SkillSummary {
+                name: crate::skills::user::BUILTIN_MEMORY_SKILL_NAME.into(),
+                description: "memory guide".into(),
+            },
+            agent_core::skill_tools::SkillSummary {
+                name: "git-commit".into(),
+                description: "commit guide".into(),
+            },
+        ];
+
+        let when_off = filter_skills_summary_for_runtime(skills.clone(), false);
+        assert_eq!(when_off.len(), 1);
+        assert_eq!(when_off[0].name, "git-commit");
+
+        let when_on = filter_skills_summary_for_runtime(skills, true);
+        assert_eq!(when_on.len(), 2);
+        assert!(when_on
+            .iter()
+            .any(|s| s.name == crate::skills::user::BUILTIN_MEMORY_SKILL_NAME));
     }
 }

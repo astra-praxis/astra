@@ -1053,7 +1053,6 @@ async fn memory_collection_real_model_run() {
         None,
         Some(&history_db),
         None,
-        None,
     )
     .await;
     assert!(force, "verified shell result must trip the priority gate");
@@ -1215,7 +1214,6 @@ async fn memory_collection_real_model_run() {
         1_800_000_100_000,
         None,
         Some(&history_db),
-        None,
         None,
     )
     .await;

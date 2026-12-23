@@ -1,0 +1,26 @@
+[package]
+name = "astra-memory"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "User-owned, locally encrypted long-term AI memory built into Astra: incremental session compression, provenance-tracked memories and relation-based recall"
+
+[features]
+sqlite = ["dep:rusqlite"]
+
+[dependencies]
+async-trait = "0.1"
+chacha20poly1305 = "0.10"
+hkdf = "0.12"
+hmac = "0.12"
+rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+thiserror = "2"
+tracing = "0.1"
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "macros"] }

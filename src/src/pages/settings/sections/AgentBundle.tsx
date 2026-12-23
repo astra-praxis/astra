@@ -13,6 +13,7 @@ import {
   type SectionProps,
 } from '@/components/settings';
 import { useAgentStore, type AutoMode } from '@/stores/agent';
+import { usePermissionPolicies } from '@/components/agent/AutonomyPicker';
 import { useSettingsStore } from '../hooks/useSettings';
 import { useT } from '@/lib/i18n';
 
@@ -35,33 +36,40 @@ export default function AgentBundle({ title, desc, layout }: SectionProps) {
   const draft = useSettingsStore((s) => s.draft);
   const providers = useSettingsStore((s) => s.providers);
   const update = useSettingsStore((s) => s.update);
+  const policySnapshot = usePermissionPolicies('');
 
   const activeMode = AUTO_MODE_OPTIONS.find((o) => o.value === autoMode);
+  const activePolicy = policySnapshot?.modes.find((m) => m.mode === autoMode) ?? null;
 
   return (
     <SettingsPageShell title={title} desc={desc} layout={layout}>
       <SettingGroup title={t('settings.agent.agent-behavior')}>
-        {/* 策略细节放悬停提示（title），不在页面上占一行解释 */}
-        <SettingRow stacked title={t('settings.agent.autonomy-mode')}>
+        <SettingRow
+          stacked
+          title={t('settings.agent.autonomy-mode')}
+          desc={activePolicy?.summary ?? (activeMode ? t(activeMode.desc) : undefined)}
+        >
           <div
             className="ss-seg"
             role="radiogroup"
             aria-label={t('settings.agent.autonomy-mode')}
-            title={activeMode ? t(activeMode.desc) : undefined}
           >
-            {AUTO_MODE_OPTIONS.map((opt) => (
-              <button
-                key={opt.value}
-                type="button"
-                role="radio"
-                aria-checked={autoMode === opt.value}
-                className={autoMode === opt.value ? 'is-active' : ''}
-                title={t(opt.desc)}
-                onClick={() => setAutoMode(opt.value)}
-              >
-                {t(opt.label)}
-              </button>
-            ))}
+            {AUTO_MODE_OPTIONS.map((opt) => {
+              const dto = policySnapshot?.modes.find((m) => m.mode === opt.value);
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={autoMode === opt.value}
+                  className={autoMode === opt.value ? 'is-active' : ''}
+                  title={dto?.summary ?? t(opt.desc)}
+                  onClick={() => setAutoMode(opt.value)}
+                >
+                  {dto?.label ?? t(opt.label)}
+                </button>
+              );
+            })}
           </div>
         </SettingRow>
 

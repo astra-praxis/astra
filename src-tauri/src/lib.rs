@@ -386,6 +386,7 @@ pub fn run() {
             agent::images::agent_normalize_image,
             agent::commands::agent_cancel,
             agent::commands::agent_permission_decide,
+            agent::commands::agent_permission_policies,
             agent::commands::agent_question_answer,
             agent::commands::agent_set_auto_mode,
             agent::commands::agent_reset_session,

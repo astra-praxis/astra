@@ -355,12 +355,12 @@ pub fn list_user_skills(app: AppHandle) -> Result<Vec<UserSkillMeta>, String> {
 // ===== 内置技能（随应用分发） =====
 
 /// 内置记忆技能：让 agent 知道自己拥有跨会话记忆能力，并提供三个工具
-/// （memory_remember / memory_search / memory_forget）的使用时机与约束。
+/// （memory_recall / memory_remember / memory_forget）的使用时机与约束。
 /// 目录名避开常用名，降低被 sync_global_skills 同名覆盖的概率。
-const BUILTIN_MEMORY_SKILL_NAME: &str = "astra-memory";
+pub(crate) const BUILTIN_MEMORY_SKILL_NAME: &str = "astra-memory";
 const BUILTIN_MEMORY_SKILL_MD: &str = r#"---
 name: astra-memory
-description: Astra 跨会话记忆系统的使用指南。说明自动记忆如何工作，以及 memory_remember（主动记住）、memory_search（主动查记忆）与 memory_forget（遗忘过时记忆）三个工具何时用、怎么用。当用户要求记住/查找/忘记信息、询问之前的决定/偏好/排查经验，或需要判断哪些信息值得长期保存时使用本 skill。
+description: Astra 跨会话记忆系统的使用指南。说明自动记忆如何工作，以及 memory_recall（统一记忆与原话检索）、memory_remember（主动记住）与 memory_forget（遗忘过时记忆）三个工具何时用、怎么用。当用户要求记住/查找/忘记信息、询问之前的决定/偏好/原话/排查经验，或需要判断哪些信息值得长期保存时使用本 skill。
 ---
 
 # Astra 跨会话记忆
@@ -378,6 +378,28 @@ description: Astra 跨会话记忆系统的使用指南。说明自动记忆如�
   标记的不是当前事实，不要当作现行结论使用。
 
 ## 主动记忆工具
+
+### memory_recall：统一检索入口（结构化记忆 + 原始对话历史）
+
+**该用**：用户提到「上次/之前/我们之前决定的/我之前说过什么/我记得好像」
+且对话上下文里没有答案时，先用 `memory_recall` 查再答，不要凭空猜测。
+
+**返回结构与证据边界**：
+- `memories`（`source: "memory"`）：提炼后的结构化认知（事实、偏好、决策、经验），
+  带 `memory_id` 与 `status`（`active` / `superseded` / `expired`）。
+  **不能把结构化记忆当成用户原话引用**。
+- `history`（`source: "history"`）：真实历史对话原话，带 `message_id`、
+  `timestamp` 与前后相邻上下文。
+- 当 `memories` 与 `history` 出现冲突时，系统不会自动丢弃原话——请结合
+  时间戳与原话上下文核实后再回答。
+
+**query 写法**：包含具体实体词（项目名、工具名、文件名、概念词），避免纯泛问句。
+
+**深入查证**：若首次召回的原始证据不足，可再调 `memory_recall` 并传入
+`sources: "history"`，配合 `role`（`user`/`assistant`）、`since_days`、
+`until_ms`、`context_window`（0-3）或 `scope: "all"` 深入检索原始对话。
+
+**结果为空**：如实告知没有找到相关记忆或历史记录，可换实体词或扩大 `scope: "all"` 重试一次；不要编造。
 
 ### memory_remember：立即写入一条长期记忆
 
@@ -423,7 +445,7 @@ fact=环境/项目事实｜experience=经验/解决方案｜task=待续任务。
 - 决策被用户明确推翻，旧 decision 仍会被自动注入时
 - 用户明确说「别再提这个了」「把这个忘掉」
 
-**用法**：先用 memory_search 拿到记忆 id，再传给 memory_forget。
+**用法**：先用 `memory_recall` 从 `memories[].memory_id` 拿到记忆 id，再传给 `memory_forget`。
 
 **不该用**：
 - 不确定是否真的过时——先向用户确认，不要凭猜测遗忘
@@ -431,24 +453,14 @@ fact=环境/项目事实｜experience=经验/解决方案｜task=待续任务。
 
 **边界**：工具只能逻辑遗忘（立即退出召回，历史行保留供审计）。
 彻底删除（连历史一起清除）只能在用户设置界面操作，用户要求时如实说明。
-遗忘后可用 memory_search 确认已搜不到。
-
-### memory_search：主动查记忆
-
-**该用**：用户提到「上次/之前/我们之前决定的/我记得好像」且对话上下文里
-没有答案时，先查再答，不要凭空猜测。
-
-**query 写法**：必须包含具体实体词（项目名、工具名、路径片段等）。记忆
-检索是词法匹配，纯中文问句（如「上次那个问题怎么办」）会检索不到；多给
-几个关键词（工具名 + 项目名）。
-
-**结果为空**：如实告知没有找到相关记忆，可以换实体词重试一次；不要编造。
+遗忘后可用 `memory_recall` 确认已搜不到。
 
 ## 作用域
 
 - 项目记忆只在本项目的会话中可见（以项目根目录名隔离）。
-- 没有打开项目时（纯聊天），只能读写全局记忆（用户偏好等）。
-- 在无项目会话里搜不到某个项目的事实是正常隔离行为，不是记忆丢失。
+- 没有打开项目时（纯聊天），结构化记忆只能读写全局记忆（用户偏好等）。
+- 在无项目会话里搜不到某个项目的结构化记忆是正常隔离行为，不是记忆丢失；
+  如需跨项目查原始对话原话，可传 `scope: "all"`。
 - 用户偏好类（如语言、格式习惯）写全局即可；项目相关事实/决策会自动
   绑定当前项目。
 "#;

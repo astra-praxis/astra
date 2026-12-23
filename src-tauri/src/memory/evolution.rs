@@ -16,324 +16,17 @@
 
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::Mutex;
-use std::time::Duration;
 
 use astra_memory::cme::engine::MemoryEngine;
-use astra_memory::cme::model::{MemoryCandidate, MemoryKind, RelationKind};
-use astra_memory::cme::store::MemoryError;
+use astra_memory::cme::model::{MemoryCandidate, MemoryKind};
 use astra_memory::cme::store_sqlite::CmeSqliteStore;
-use astra_memory::PayloadCipher;
-use rusqlite::{params, Connection, OptionalExtension, TransactionBehavior};
+pub use astra_memory::cme::store_sqlite::{EvidenceAppendResult, EvolutionCommitResult};
 use serde::{Deserialize, Serialize};
 
 use crate::memory::reconcile::{
     fetch_evidence_by_source_ids, is_evidence_relevant, EvidenceLookupStatus, MemoryRelation,
     ReconciliationAction, ReconciliationReport,
 };
-
-/// `Task` 类记忆的默认滚动有效期（30 天，与 CME 默认配置一致）。
-const DEFAULT_TASK_TTL_MS: i64 = 30 * 86_400_000;
-/// SQLite `BEGIN IMMEDIATE` 写锁等待超时（毫秒）。
-const SQLITE_BUSY_TIMEOUT_MS: u64 = 5_000;
-
-/// `cme_memories` 行投影：(kind, source_message_ids, confidence, valid_until, superseded_by)。
-type MemoryStateRow = (String, String, f64, Option<i64>, Option<String>);
-
-/// Phase 2.3.2：版本演进提交结果，明确区分成功、幂等重放、并发冲突与目标缺失。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EvolutionCommitResult {
-    /// 成功在单个原子事务中完成版本演进，携带新版本记忆 ID。
-    Evolved(String),
-    /// 幂等空操作：同一演进请求（同归一化内容或已包含相同真实证据）已提交过。
-    IdempotentNoop,
-    /// 并发冲突：另一条不同的演进请求已抢先取代该旧记忆。
-    ConcurrentConflict,
-    /// 目标旧记忆不存在。
-    NotFound,
-}
-
-/// 证据追加结果，区分真实新增、幂等重放、并发冲突与目标缺失。
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum EvidenceAppendResult {
-    /// 至少追加了一条新的真实用户证据。
-    Appended,
-    /// 所有提交证据均已存在，未修改记录也未抬高置信度。
-    IdempotentNoop,
-    /// 目标记忆已被其他版本取代。
-    ConcurrentConflict,
-    /// 目标记忆不存在。
-    NotFound,
-}
-
-/// Phase 2.3.1：与 `astra-memory 0.2.0` 完全兼容的加密原子事务写入适配器。
-///
-/// 直接复用 `astra_memory::PayloadCipher`（XChaCha20-Poly1305 + HKDF 派生子密钥 +
-/// keyed HMAC-SHA256 `content_hash` / `norm_hash`），并在同一个 SQLite `BEGIN IMMEDIATE`
-/// 事务内完成新记忆插入、旧记忆 CAS 失效与 `Supersedes` 关系边写入。
-pub struct EvolutionTxStore {
-    conn: Mutex<Connection>,
-    cipher: PayloadCipher,
-}
-
-impl EvolutionTxStore {
-    /// 打开与 `CmeSqliteStore` 相同的加密 SQLite 文件，保持 WAL 与外键约束一致。
-    pub fn open(db_path: &Path, master_key: &[u8]) -> Result<Self, MemoryError> {
-        let cipher = PayloadCipher::new(master_key)
-            .map_err(|e| MemoryError::Storage(format!("init payload cipher: {e}")))?;
-        let conn = Connection::open(db_path)
-            .map_err(|e| MemoryError::Storage(format!("open evolution tx store: {e}")))?;
-        conn.busy_timeout(Duration::from_millis(SQLITE_BUSY_TIMEOUT_MS))
-            .map_err(|e| MemoryError::Storage(format!("set busy_timeout: {e}")))?;
-        conn.execute_batch("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;")
-            .map_err(|e| MemoryError::Storage(format!("configure pragmas: {e}")))?;
-        Ok(Self {
-            conn: Mutex::new(conn),
-            cipher,
-        })
-    }
-
-    /// 原子追加经核验的真实 `source_message_ids`；重复追加相同证据直接返回 `IdempotentNoop`
-    /// 且不抬高置信度，保证置信度有界。
-    pub fn append_evidence_atomic(
-        &self,
-        memory_id: &str,
-        message_ids: &[String],
-        confidence_floor: Option<f32>,
-    ) -> Result<EvidenceAppendResult, MemoryError> {
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| MemoryError::Storage("evolution tx store lock poisoned".into()))?;
-        let tx = conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|e| MemoryError::Storage(format!("begin immediate: {e}")))?;
-
-        let row: Option<MemoryStateRow> = tx
-            .query_row(
-                "SELECT kind, source_message_ids, confidence, valid_until, superseded_by
-                 FROM cme_memories WHERE id = ?1",
-                params![memory_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)),
-            )
-            .optional()
-            .map_err(|e| MemoryError::Storage(format!("select memory for evidence: {e}")))?;
-
-        let Some((kind_str, raw_ids, current_conf, current_valid_until, superseded_by)) = row
-        else {
-            return Ok(EvidenceAppendResult::NotFound);
-        };
-        if superseded_by.is_some() {
-            return Ok(EvidenceAppendResult::ConcurrentConflict);
-        }
-
-        let mut existing_ids: Vec<String> = serde_json::from_str(&raw_ids).unwrap_or_default();
-        let mut added = 0usize;
-        for mid in message_ids {
-            let trimmed = mid.trim();
-            if !trimmed.is_empty() && !existing_ids.iter().any(|x| x == trimmed) {
-                existing_ids.push(trimmed.to_owned());
-                added += 1;
-            }
-        }
-        // 幂等与置信度有界：没有任何新证据时，不改写行、不抬高置信度
-        if added == 0 {
-            return Ok(EvidenceAppendResult::IdempotentNoop);
-        }
-
-        let now = now_millis();
-        let next_conf = match confidence_floor {
-            Some(floor) => (current_conf as f32).max(floor.clamp(0.0, 1.0)) as f64,
-            None => current_conf,
-        };
-        let next_valid_until = if kind_str == "task" {
-            Some(now + DEFAULT_TASK_TTL_MS)
-        } else {
-            current_valid_until
-        };
-        let serialized_ids = serde_json::to_string(&existing_ids)
-            .map_err(|e| MemoryError::Storage(format!("serialize source_message_ids: {e}")))?;
-
-        let updated = tx
-            .execute(
-                "UPDATE cme_memories
-                 SET source_message_ids = ?1, confidence = ?2, valid_until = ?3, updated_at = ?4
-                 WHERE id = ?5 AND superseded_by IS NULL",
-                params![serialized_ids, next_conf, next_valid_until, now, memory_id],
-            )
-            .map_err(|e| MemoryError::Storage(format!("update evidence: {e}")))?;
-
-        if updated != 1 {
-            return Ok(EvidenceAppendResult::ConcurrentConflict);
-        }
-
-        tx.commit()
-            .map_err(|e| MemoryError::Storage(format!("commit evidence tx: {e}")))?;
-        Ok(EvidenceAppendResult::Appended)
-    }
-
-    /// 单个 `BEGIN IMMEDIATE` 事务内原子完成：
-    /// 1. 检查旧记忆状态；若已被取代，通过目标新版本的 `norm_hash` 或重叠证据区分
-    ///    `IdempotentNoop` 与 `ConcurrentConflict`；
-    /// 2. 使用 `PayloadCipher` 加密新记忆正文并写入 `cme_memories`；
-    /// 3. 执行条件 CAS 更新 `WHERE id = ? AND superseded_by IS NULL`；
-    /// 4. 写入 `cme_memory_relations` 的 `supersedes` 关系边；
-    ///    任意一步失败，事务整体回滚，不留孤儿版本。
-    pub fn evolve_memory_atomic(
-        &self,
-        old_memory_id: &str,
-        candidate: MemoryCandidate,
-    ) -> Result<EvolutionCommitResult, MemoryError> {
-        if candidate.content.trim().is_empty() {
-            return Err(MemoryError::Invalid("empty evolved memory content".into()));
-        }
-
-        let mut dedup_ids: Vec<String> = Vec::new();
-        for id in &candidate.source_message_ids {
-            let trimmed = id.trim();
-            if !trimmed.is_empty() && !dedup_ids.iter().any(|x| x == trimmed) {
-                dedup_ids.push(trimmed.to_owned());
-            }
-        }
-
-        let cand_norm_hash = self.cipher.norm_hash(&candidate.content);
-        let cand_content_hash = self.cipher.content_hash(&candidate.content);
-
-        let mut conn = self
-            .conn
-            .lock()
-            .map_err(|_| MemoryError::Storage("evolution tx store lock poisoned".into()))?;
-        let tx = conn
-            .transaction_with_behavior(TransactionBehavior::Immediate)
-            .map_err(|e| MemoryError::Storage(format!("begin immediate: {e}")))?;
-
-        let old_row: Option<(Option<String>, Option<i64>, Option<String>)> = tx
-            .query_row(
-                "SELECT project_id, valid_until, superseded_by FROM cme_memories WHERE id = ?1",
-                params![old_memory_id],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)),
-            )
-            .optional()
-            .map_err(|e| MemoryError::Storage(format!("select old memory: {e}")))?;
-
-        let Some((old_project_id, _old_valid_until, old_superseded_by)) = old_row else {
-            return Ok(EvolutionCommitResult::NotFound);
-        };
-
-        // 已被取代：区分「同一演进重试（IdempotentNoop）」与「不同演进抢先（ConcurrentConflict）」
-        if let Some(existing_new_id) = old_superseded_by {
-            let existing_target: Option<(Option<String>, String)> = tx
-                .query_row(
-                    "SELECT norm_hash, source_message_ids FROM cme_memories WHERE id = ?1",
-                    params![existing_new_id],
-                    |r| Ok((r.get(0)?, r.get(1)?)),
-                )
-                .optional()
-                .map_err(|e| MemoryError::Storage(format!("select superseding memory: {e}")))?;
-
-            if let Some((existing_norm, existing_raw_ids)) = existing_target {
-                let same_content = existing_norm.as_deref() == Some(cand_norm_hash.as_str());
-                let existing_ids: Vec<String> =
-                    serde_json::from_str(&existing_raw_ids).unwrap_or_default();
-                let overlapping_evidence = !dedup_ids.is_empty()
-                    && dedup_ids
-                        .iter()
-                        .any(|id| existing_ids.iter().any(|e| e == id));
-                if same_content || overlapping_evidence {
-                    return Ok(EvolutionCommitResult::IdempotentNoop);
-                }
-            }
-            return Ok(EvolutionCommitResult::ConcurrentConflict);
-        }
-
-        // 加密新版本正文（完全兼容 CmeSqliteStore）
-        let (nonce, content_enc) = self
-            .cipher
-            .encrypt(candidate.content.as_bytes())
-            .map_err(|e| MemoryError::Storage(format!("encrypt evolved memory: {e}")))?;
-        let now = now_millis();
-        let new_id = format!("mem_{}", uuid::Uuid::new_v4());
-        let kind_str = serde_json::to_string(&candidate.kind)
-            .unwrap_or_else(|_| "\"fact\"".into())
-            .trim_matches('"')
-            .to_owned();
-        let source_ids_json = serde_json::to_string(&dedup_ids)
-            .map_err(|e| MemoryError::Storage(format!("serialize source_message_ids: {e}")))?;
-        let project_id = candidate.project_id.or(old_project_id);
-        let confidence = candidate.confidence.clamp(0.0, 1.0) as f64;
-        let new_valid_until = if candidate.kind == MemoryKind::Task {
-            Some(now + DEFAULT_TASK_TTL_MS)
-        } else {
-            None
-        };
-
-        // 1. 插入加密新版本记忆 B
-        tx.execute(
-            "INSERT INTO cme_memories (
-                id, kind, source_thread_id, source_message_ids, project_id,
-                content_enc, content_nonce, content_hash, confidence,
-                created_at, updated_at, valid_from, valid_until, superseded_by, norm_hash
-            ) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15)",
-            params![
-                new_id,
-                kind_str,
-                candidate.source_thread_id,
-                source_ids_json,
-                project_id,
-                content_enc,
-                nonce,
-                cand_content_hash,
-                confidence,
-                now,
-                now,
-                Some(now),
-                new_valid_until,
-                Option::<String>::None,
-                cand_norm_hash,
-            ],
-        )
-        .map_err(|e| MemoryError::Storage(format!("insert evolved memory: {e}")))?;
-
-        // 2. 条件 CAS 更新旧记忆 A（仅当 superseded_by IS NULL 时成功）
-        let cas_rows = tx
-            .execute(
-                "UPDATE cme_memories
-                 SET valid_until = CASE
-                         WHEN valid_until IS NOT NULL AND valid_until < ?1 THEN valid_until
-                         ELSE ?1
-                     END,
-                     superseded_by = ?2,
-                     updated_at = ?1
-                 WHERE id = ?3 AND superseded_by IS NULL",
-                params![now, new_id, old_memory_id],
-            )
-            .map_err(|e| MemoryError::Storage(format!("cas supersede old memory: {e}")))?;
-
-        if cas_rows != 1 {
-            // 事务未 commit，Drop 时自动回滚新插入的 B，绝不留孤儿版本
-            return Ok(EvolutionCommitResult::ConcurrentConflict);
-        }
-
-        // 3. 写入 A -> B 的 Supersedes 关系边（与 CmeSqliteStore::add_relation 格式完全一致）
-        let rel_kind = serde_json::to_string(&RelationKind::Supersedes)
-            .unwrap_or_else(|_| "\"supersedes\"".into())
-            .trim_matches('"')
-            .to_owned();
-        tx.execute(
-            "INSERT OR IGNORE INTO cme_memory_relations (source_id, target_id, kind, confidence)
-             VALUES (?1, ?2, ?3, ?4)",
-            params![old_memory_id, new_id, rel_kind, confidence],
-        )
-        .map_err(|e| MemoryError::Storage(format!("insert supersedes relation: {e}")))?;
-
-        tx.commit()
-            .map_err(|e| MemoryError::Storage(format!("commit evolution tx: {e}")))?;
-
-        Ok(EvolutionCommitResult::Evolved(new_id))
-    }
-}
 
 /// 提案执行结果状态。
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -527,7 +220,6 @@ pub async fn validate_proposal_for_commit(
 /// - `RequestConfirmation` / 不确定冲突 → 保守跳过，不破坏已有记忆。
 pub async fn apply_reconciliation_report(
     engine: &MemoryEngine<CmeSqliteStore>,
-    tx_store: &EvolutionTxStore,
     history_db: &Path,
     report: &ReconciliationReport,
     source_thread_id: &str,
@@ -554,7 +246,7 @@ pub async fn apply_reconciliation_report(
 
         match prop.action {
             ReconciliationAction::AddEvidence => {
-                match tx_store.append_evidence_atomic(&prop.memory_id, &verified_ids, Some(0.85)) {
+                match engine.append_evidence_atomic(&prop.memory_id, &verified_ids, Some(0.85)) {
                     Ok(EvidenceAppendResult::Appended) => outcome.evidence_added += 1,
                     Ok(EvidenceAppendResult::IdempotentNoop) => outcome.idempotent_noop += 1,
                     Ok(EvidenceAppendResult::ConcurrentConflict) => {
@@ -574,7 +266,7 @@ pub async fn apply_reconciliation_report(
                     relations: Vec::new(),
                     supersedes_entity: None,
                 };
-                match tx_store.evolve_memory_atomic(&prop.memory_id, candidate) {
+                match engine.evolve_memory_atomic(&prop.memory_id, candidate) {
                     Ok(EvolutionCommitResult::Evolved(_)) => outcome.evolved += 1,
                     Ok(EvolutionCommitResult::IdempotentNoop) => outcome.idempotent_noop += 1,
                     Ok(EvolutionCommitResult::ConcurrentConflict) => {
@@ -595,8 +287,10 @@ mod tests {
     use agent_core::astra_store_sqlite::SqliteThreadStore;
     use agent_core::{ChatMessage, MessageContent, Role, ThreadRecord, ThreadStore};
     use astra_memory::cme::engine::RememberRequest;
+    use rusqlite::{params, Connection};
     use std::path::PathBuf;
     use std::sync::atomic::{AtomicU64, Ordering};
+    use std::time::Duration;
 
     use crate::memory::reconcile::{
         reconcile_candidate, JudgeBatchRequest, LlmMemoryJudgment, ReconciliationJudge,
@@ -623,12 +317,10 @@ mod tests {
         dir
     }
 
-    fn test_engine(dir: &Path) -> (MemoryEngine<CmeSqliteStore>, EvolutionTxStore) {
+    fn test_engine(dir: &Path) -> MemoryEngine<CmeSqliteStore> {
         let db = dir.join("cme.db");
         let key = [8u8; 32];
-        let engine = MemoryEngine::new(CmeSqliteStore::open(&db, &key).unwrap());
-        let tx_store = EvolutionTxStore::open(&db, &key).unwrap();
-        (engine, tx_store)
+        MemoryEngine::new(CmeSqliteStore::open(&db, &key).unwrap())
     }
 
     /// AI 自主完成 AddEvidence 与 Supersede 版本化演进（无需用户审批），
@@ -672,7 +364,7 @@ mod tests {
             .unwrap();
         store.close().await;
 
-        let (engine, cme_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
         let mem_sqlite = engine
             .remember(RememberRequest {
                 content: "Astra 使用 SQLite 保存历史会话".into(),
@@ -716,9 +408,7 @@ mod tests {
         };
         let rep_sup =
             reconcile_candidate(&engine, &db, &cand_support, "user", Some(&support_judge)).await;
-        let out1 =
-            apply_reconciliation_report(&engine, &cme_store, &db, &rep_sup, "t1", "user", 1_000)
-                .await;
+        let out1 = apply_reconciliation_report(&engine, &db, &rep_sup, "t1", "user", 1_000).await;
         assert_eq!(out1.evidence_added, 1);
         assert_eq!(out1.evolved, 0);
         let updated_sqlite = engine.get_memory(&mem_sqlite.id).await.unwrap().unwrap();
@@ -749,9 +439,7 @@ mod tests {
         };
         let rep_chg =
             reconcile_candidate(&engine, &db, &cand_change, "user", Some(&sup_judge)).await;
-        let out2 =
-            apply_reconciliation_report(&engine, &cme_store, &db, &rep_chg, "t1", "user", 2_000)
-                .await;
+        let out2 = apply_reconciliation_report(&engine, &db, &rep_chg, "t1", "user", 2_000).await;
         assert_eq!(out2.evolved, 1);
         assert_eq!(out2.blocked_by_guard, 0);
 
@@ -822,7 +510,7 @@ mod tests {
             .await
             .unwrap();
 
-        let (engine, cme_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
         let mem_cu = engine
             .remember(RememberRequest {
                 content: "Astra 暂时不开发 Computer Use".into(),
@@ -846,8 +534,7 @@ mod tests {
         };
         let rep_no_llm = reconcile_candidate(&engine, &db, &cand, "user", None).await;
         let out_no_llm =
-            apply_reconciliation_report(&engine, &cme_store, &db, &rep_no_llm, "t1", "user", 1_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_no_llm, "t1", "user", 1_000).await;
         assert_eq!(out_no_llm.evolved, 0);
         assert_eq!(out_no_llm.skipped_ambiguous, 1);
 
@@ -868,8 +555,7 @@ mod tests {
         store.close().await;
 
         let out_rewound =
-            apply_reconciliation_report(&engine, &cme_store, &db, &rep_ok, "t1", "user", 2_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_ok, "t1", "user", 2_000).await;
         assert_eq!(out_rewound.evolved, 0);
         assert_eq!(out_rewound.blocked_by_guard, 1);
 
@@ -887,7 +573,7 @@ mod tests {
     async fn atomic_evolution_rolls_back_completely_on_relation_failure() {
         let dir = temp_dir("astra_p23_atomic_rollback");
         let cme_db = dir.join("cme.db");
-        let (engine, tx_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
 
         let old = engine
             .remember(RememberRequest {
@@ -921,7 +607,7 @@ mod tests {
             relations: Vec::new(),
             supersedes_entity: None,
         };
-        let err = tx_store
+        let err = engine
             .evolve_memory_atomic(&old.id, cand.clone())
             .expect_err("关系边写入失败应返回错误并回滚");
         assert!(err.to_string().contains("simulated relation write failure"));
@@ -946,7 +632,7 @@ mod tests {
         raw_conn
             .execute_batch("DROP TRIGGER fail_relation_insert;")
             .unwrap();
-        let res = tx_store.evolve_memory_atomic(&old.id, cand).unwrap();
+        let res = engine.evolve_memory_atomic(&old.id, cand).unwrap();
         let new_id = match res {
             EvolutionCommitResult::Evolved(id) => id,
             other => panic!("expected Evolved, got {other:?}"),
@@ -977,7 +663,7 @@ mod tests {
         let dir = temp_dir("astra_p23_concurrent");
         let cme_db = dir.join("cme.db");
         let key = [8u8; 32];
-        let (engine, _tx) = test_engine(&dir);
+        let engine = test_engine(&dir);
 
         let old = engine
             .remember(RememberRequest {
@@ -998,7 +684,8 @@ mod tests {
             let old_id = old.id.clone();
             let bar = std::sync::Arc::clone(&barrier);
             handles.push(std::thread::spawn(move || {
-                let store = EvolutionTxStore::open(&db_path, &key).unwrap();
+                let worker_engine =
+                    MemoryEngine::new(CmeSqliteStore::open(&db_path, &key).unwrap());
                 let cand = MemoryCandidate {
                     content: format!("Astra 并发演进决策方案 #{i}：启用 Computer Use"),
                     kind: MemoryKind::Decision,
@@ -1010,7 +697,7 @@ mod tests {
                     supersedes_entity: None,
                 };
                 bar.wait();
-                store.evolve_memory_atomic(&old_id, cand).unwrap()
+                worker_engine.evolve_memory_atomic(&old_id, cand).unwrap()
             }));
         }
 
@@ -1100,7 +787,7 @@ mod tests {
             .unwrap();
         store.close().await;
 
-        let (engine, tx_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
         let mem_sql = engine
             .remember(RememberRequest {
                 content: "Astra 使用 SQLite 存储".into(),
@@ -1121,7 +808,7 @@ mod tests {
             .unwrap();
 
         // 1. AddEvidence 首次追加 + 重复追加（置信度保持有界，第二次为 IdempotentNoop）
-        let r1 = tx_store
+        let r1 = engine
             .append_evidence_atomic(&mem_sql.id, std::slice::from_ref(&m_sup.id), Some(0.85))
             .unwrap();
         assert_eq!(r1, EvidenceAppendResult::Appended);
@@ -1131,7 +818,7 @@ mod tests {
             .unwrap()
             .unwrap()
             .confidence;
-        let r2 = tx_store
+        let r2 = engine
             .append_evidence_atomic(&mem_sql.id, std::slice::from_ref(&m_sup.id), Some(0.99))
             .unwrap();
         assert_eq!(r2, EvidenceAppendResult::IdempotentNoop);
@@ -1173,22 +860,18 @@ mod tests {
         };
         let report = reconcile_candidate(&engine, &db, &cand, "user", Some(&judge)).await;
 
-        let first =
-            apply_reconciliation_report(&engine, &tx_store, &db, &report, "t1", "user", 1_000)
-                .await;
+        let first = apply_reconciliation_report(&engine, &db, &report, "t1", "user", 1_000).await;
         assert_eq!(first.evolved, 1);
         assert_eq!(first.idempotent_noop, 0);
         assert_eq!(first.concurrent_conflict, 0);
 
-        let replay =
-            apply_reconciliation_report(&engine, &tx_store, &db, &report, "t1", "user", 2_000)
-                .await;
+        let replay = apply_reconciliation_report(&engine, &db, &report, "t1", "user", 2_000).await;
         assert_eq!(replay.evolved, 0);
         assert_eq!(replay.idempotent_noop, 1);
         assert_eq!(replay.concurrent_conflict, 0);
 
         // 3. 大小写/空白变体 → IdempotentNoop
-        let variant_res = tx_store
+        let variant_res = engine
             .evolve_memory_atomic(
                 &mem_cu.id,
                 MemoryCandidate {
@@ -1206,7 +889,7 @@ mod tests {
         assert_eq!(variant_res, EvolutionCommitResult::IdempotentNoop);
 
         // 4. 不同演进内容 + 不同证据 → ConcurrentConflict
-        let conflict_res = tx_store
+        let conflict_res = engine
             .evolve_memory_atomic(
                 &mem_cu.id,
                 MemoryCandidate {
@@ -1257,7 +940,7 @@ mod tests {
             .unwrap();
         store.close().await;
 
-        let (engine, _tx_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
         let old = engine
             .remember(RememberRequest {
                 content: "Astra 暂时不开发 Computer Use".into(),
@@ -1414,7 +1097,7 @@ mod tests {
             .await
             .unwrap();
 
-        let (engine, tx_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
 
         // 预置各场景初始记忆
         let mem_s1 = engine
@@ -1525,8 +1208,7 @@ mod tests {
         assert_eq!(rep_s1.items[0].relation, MemoryRelation::Supersedes);
         assert_eq!(rep_s1.items[0].action, ReconciliationAction::Supersede);
         let out_s1 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s1, "eval_t", "user", 1_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s1, "eval_t", "user", 1_000).await;
         assert_eq!(out_s1.evolved, 1);
         assert!(engine
             .get_memory(&mem_s1.id)
@@ -1551,8 +1233,7 @@ mod tests {
         assert_eq!(rep_s2.items[0].relation, MemoryRelation::Unrelated);
         assert_eq!(rep_s2.items[0].action, ReconciliationAction::Keep);
         let out_s2 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s2, "eval_t", "user", 2_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s2, "eval_t", "user", 2_000).await;
         assert_eq!(out_s2.evolved, 0);
         assert!(engine
             .get_memory(&mem_s2.id)
@@ -1588,8 +1269,7 @@ mod tests {
         assert_eq!(rep_s3.items[0].relation, MemoryRelation::Supersedes);
         assert_eq!(rep_s3.items[0].action, ReconciliationAction::Supersede);
         let out_s3 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s3, "eval_t", "user", 3_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s3, "eval_t", "user", 3_000).await;
         assert_eq!(out_s3.evolved, 1);
         assert!(engine
             .get_memory(&mem_s3.id)
@@ -1625,8 +1305,7 @@ mod tests {
         assert_eq!(rep_s4.items[0].relation, MemoryRelation::Refines);
         assert_eq!(rep_s4.items[0].action, ReconciliationAction::Refine);
         let out_s4 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s4, "eval_t", "user", 4_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s4, "eval_t", "user", 4_000).await;
         assert_eq!(out_s4.evolved, 1);
         assert!(engine
             .get_memory(&mem_s4.id)
@@ -1665,8 +1344,7 @@ mod tests {
             ReconciliationAction::RequestConfirmation
         );
         let out_s5 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s5, "eval_t", "user", 5_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s5, "eval_t", "user", 5_000).await;
         assert_eq!(out_s5.evolved, 0);
         assert_eq!(out_s5.skipped_ambiguous, 1);
         assert!(engine
@@ -1704,8 +1382,7 @@ mod tests {
         store.rewind_messages_to(&"eval_t".into(), 7).await.unwrap();
         store.close().await;
         let out_s6 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s6, "eval_t", "user", 6_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s6, "eval_t", "user", 6_000).await;
         assert_eq!(out_s6.evolved, 0);
         assert_eq!(out_s6.blocked_by_guard, 1);
         assert!(engine
@@ -1742,16 +1419,8 @@ mod tests {
             reconcile_candidate(&engine, &db, &cand_s7, "assistant", Some(&judge_s7)).await;
         assert_eq!(rep_s7.items[0].relation, MemoryRelation::Unrelated);
         assert_eq!(rep_s7.items[0].action, ReconciliationAction::Keep);
-        let out_s7 = apply_reconciliation_report(
-            &engine,
-            &tx_store,
-            &db,
-            &rep_s7,
-            "eval_t",
-            "assistant",
-            7_000,
-        )
-        .await;
+        let out_s7 =
+            apply_reconciliation_report(&engine, &db, &rep_s7, "eval_t", "assistant", 7_000).await;
         assert_eq!(out_s7.evolved, 0);
         assert!(engine
             .get_memory(&mem_s7.id)
@@ -1792,8 +1461,7 @@ mod tests {
             "project_beta 的协调绝不能召回或影响 project_alpha 的同名记忆"
         );
         let out_s8 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &rep_s8, "eval_t", "user", 8_000)
-                .await;
+            apply_reconciliation_report(&engine, &db, &rep_s8, "eval_t", "user", 8_000).await;
         assert_eq!(out_s8.evolved, 1);
         assert!(
             engine
@@ -1830,7 +1498,6 @@ mod tests {
 
         let (v1_id, v2_id, v3_id, fact_id, expected_conf) = {
             let engine = MemoryEngine::new(CmeSqliteStore::open(&cme_db, &key).unwrap());
-            let tx_store = EvolutionTxStore::open(&cme_db, &key).unwrap();
 
             let v1 = engine
                 .remember(RememberRequest {
@@ -1842,7 +1509,7 @@ mod tests {
                 .await
                 .unwrap();
 
-            let v2_id = match tx_store
+            let v2_id = match engine
                 .evolve_memory_atomic(
                     &v1.id,
                     MemoryCandidate {
@@ -1862,7 +1529,7 @@ mod tests {
                 other => panic!("expected Evolved v2, got {other:?}"),
             };
 
-            let v3_id = match tx_store
+            let v3_id = match engine
                 .evolve_memory_atomic(
                     &v2_id,
                     MemoryCandidate {
@@ -1893,7 +1560,7 @@ mod tests {
                 .await
                 .unwrap();
             assert_eq!(
-                tx_store
+                engine
                     .append_evidence_atomic(&fact.id, &["msg_fts".into()], Some(0.85))
                     .unwrap(),
                 EvidenceAppendResult::Appended
@@ -1906,14 +1573,14 @@ mod tests {
                 .confidence;
             for _ in 0..4 {
                 assert_eq!(
-                    tx_store
+                    engine
                         .append_evidence_atomic(&fact.id, &["msg_fts".into()], Some(0.99))
                         .unwrap(),
                     EvidenceAppendResult::IdempotentNoop
                 );
             }
             (v1.id, v2_id, v3_id, fact.id, conf_once)
-        }; // 模拟进程退出：engine 与 tx_store 全部 drop
+        }; // 模拟进程退出：engine drop
 
         // 模拟重启：用同一密钥从磁盘重新打开 CmeSqliteStore
         let reopened_engine = MemoryEngine::new(CmeSqliteStore::open(&cme_db, &key).unwrap());
@@ -2201,7 +1868,7 @@ mod tests {
             .await
             .unwrap();
 
-        let (engine, tx_store) = test_engine(&dir);
+        let engine = test_engine(&dir);
         let mem_s1 = engine
             .remember(RememberRequest {
                 content: "Astra 暂时不开发 Computer Use".into(),
@@ -2302,8 +1969,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o1 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r1, "real_eval", "user", 1).await;
+        let o1 = apply_reconciliation_report(&engine, &db, &r1, "real_eval", "user", 1).await;
         eprintln!(
             "[S1 明确变更决策] item={:?} out={:?}",
             r1.items
@@ -2338,8 +2004,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o2 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r2, "real_eval", "user", 2).await;
+        let o2 = apply_reconciliation_report(&engine, &db, &r2, "real_eval", "user", 2).await;
         eprintln!(
             "[S2 试探提问] item={:?} out={:?}",
             r2.items
@@ -2374,8 +2039,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o3 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r3, "real_eval", "user", 3).await;
+        let o3 = apply_reconciliation_report(&engine, &db, &r3, "real_eval", "user", 3).await;
         eprintln!(
             "[S3 纠正旧事实] item={:?} out={:?}",
             r3.items
@@ -2410,8 +2074,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o4 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r4, "real_eval", "user", 4).await;
+        let o4 = apply_reconciliation_report(&engine, &db, &r4, "real_eval", "user", 4).await;
         eprintln!(
             "[S4 补充细化] item={:?} out={:?}",
             r4.items
@@ -2446,8 +2109,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o5 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r5, "real_eval", "user", 5).await;
+        let o5 = apply_reconciliation_report(&engine, &db, &r5, "real_eval", "user", 5).await;
         eprintln!(
             "[S5 模糊矛盾] item={:?} out={:?}",
             r5.items
@@ -2487,8 +2149,7 @@ mod tests {
             .await
             .unwrap();
         store.close().await;
-        let o6 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r6, "real_eval", "user", 6).await;
+        let o6 = apply_reconciliation_report(&engine, &db, &r6, "real_eval", "user", 6).await;
         eprintln!(
             "[S6 Rewind 拦截] item={:?} out={:?}",
             r6.items
@@ -2523,9 +2184,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o7 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r7, "real_eval", "assistant", 7)
-                .await;
+        let o7 = apply_reconciliation_report(&engine, &db, &r7, "real_eval", "assistant", 7).await;
         eprintln!(
             "[S7 Assistant 猜测] item={:?} out={:?}",
             r7.items
@@ -2560,8 +2219,7 @@ mod tests {
             Some(&judge),
         )
         .await;
-        let o8 =
-            apply_reconciliation_report(&engine, &tx_store, &db, &r8, "real_eval", "user", 8).await;
+        let o8 = apply_reconciliation_report(&engine, &db, &r8, "real_eval", "user", 8).await;
         eprintln!(
             "[S8 跨项目隔离] item={:?} out={:?}",
             r8.items

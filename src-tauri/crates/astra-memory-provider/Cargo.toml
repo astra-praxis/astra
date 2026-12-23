@@ -1,0 +1,16 @@
+[package]
+name = "astra-memory-provider"
+version = "0.2.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Thin adapter implementing astra-core's frozen MemoryProvider on top of built-in astra-memory"
+
+[dependencies]
+astra-core = { package = "astra-runtime", version = "0.2.0" }
+astra-error = "0.2.0"
+astra-memory = { path = "../astra-memory" }
+async-trait = "0.1"
+serde_json = "1"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt", "macros"] }

@@ -41,14 +41,44 @@ pub(crate) fn agent_cancel_ref(state: &AgentState, session_id: Option<String>) -
     }
 }
 
-/// 回传用户对某次权限请求的决定（批准只对该 tool_call_id 生效）
+/// 回传用户对某次权限请求的决定；`scope` 可选（once / session / project，缺省为 once）
 #[tauri::command]
 pub fn agent_permission_decide(
     state: State<'_, AgentState>,
     tool_call_id: String,
     decision: Decision,
+    scope: Option<String>,
 ) -> Result<(), String> {
-    state.hub.decide(&tool_call_id, decision)
+    let parsed_scope = match scope.as_deref() {
+        Some(s) if !s.trim().is_empty() => PermissionScope::parse(s.trim())?,
+        _ => PermissionScope::Once,
+    };
+    state
+        .hub
+        .decide_with_scope(&tool_call_id, decision, parsed_scope)
+}
+
+/// 返回后端当前真实的权限策略快照（由 AutoMode + host_tool_policy 生成），
+/// 供 Composer 底栏权限控制与设置页共用，避免前端维护第二套规则。
+#[tauri::command]
+pub fn agent_permission_policies(
+    app: tauri::AppHandle,
+    state: State<'_, AgentState>,
+    project_root: Option<String>,
+) -> PermissionPolicySnapshot {
+    let lang = crate::app::i18n::current_language();
+    let project = project_root
+        .as_deref()
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(std::path::PathBuf::from);
+    let workspaces = crate::workspace_roots(&app);
+    build_permission_policy_snapshot(
+        &lang,
+        state.hub.auto_mode(),
+        project.as_deref(),
+        &workspaces,
+    )
 }
 
 /// 回传用户对 ask_user 问题卡的回答（None = 取消/拒绝）
@@ -91,6 +121,7 @@ pub async fn agent_reset_session(
     {
         return Err("会话正在运行，请先停止再重置".into());
     }
+    state.hub.clear_session_grants(&session_id);
     let mut threads = state.threads.lock().await;
     threads.unload(&session_id, &state.persistence_errors)
 }

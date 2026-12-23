@@ -1,115 +1,279 @@
 /* ============================================================
-   星球轨道插画样式（配合 OrbArt.tsx 内联 SVG）
-   - 颜色只引用 var(--...)，亮暗主题自动适配
-   - 动画只用 transform/opacity（合成器友好）
+   Astra 星仪多核插画样式（配合 OrbArt.tsx）
+   - 颜色令牌 --orb-* 派生自全局主题变量，显式区分亮/暗模式避免暗色反色发白
+   - 动画全部限定在 transform / opacity，支持 is-static 与 prefers-reduced-motion
    ============================================================ */
 
 .orbart {
+  /* 亮色模式令牌：清透天青 → 品牌靛蓝 → 深靛紫 */
+  --orb-aura-inner: var(--brand-400);
+  --orb-aura-mid: var(--info-400);
+  --orb-core-bright: var(--info-400);
+  --orb-core-mid: var(--brand-500);
+  --orb-core-deep: var(--brand-700);
+  --orb-specular: #ffffff;
+  --orb-star-light: #ffffff;
+  --orb-star-mid: var(--brand-100);
+  --orb-star-shade: var(--brand-300);
+  --orb-orbit-accent: var(--brand-500);
+  --orb-orbit-bright: var(--info-400);
+  --orb-orbit-muted: var(--border-strong);
+  --orb-dial-stroke: var(--border-strong);
+  --orb-tick-stroke: var(--text-muted);
+  --orb-tick-cardinal: var(--brand-500);
+  --orb-node-primary: var(--brand-500);
+  --orb-node-secondary: var(--info-500);
+  --orb-node-tertiary: var(--brand-400);
+  --orb-glint: var(--brand-400);
+
   display: block;
+  overflow: visible;
 
-  /* 呼吸光晕 */
-  .orbart-glow {
-    transform-origin: 80px 80px;
-    animation: orbart-breathe 4.5s ease-in-out infinite;
+  /* 呼吸星云光晕 */
+  &__aura {
+    transform-origin: 100px 100px;
+    animation: orbart-aura-breathe 7s ease-in-out infinite;
   }
 
-  /* 轨道线 */
-  .orbart-ring {
-    fill: none;
-    stroke: var(--border-strong);
-    stroke-width: 1;
-    stroke-dasharray: 3 5;
-    stroke-linecap: round;
-    opacity: 0.9;
-
-    &--tilt {
-      stroke: var(--brand-300);
-      stroke-dasharray: none;
-      opacity: 0.45;
-    }
+  /* 外圈精密刻度盘 */
+  &__dial {
+    transform-origin: 100px 100px;
+    animation: orbart-spin-cw 56s linear infinite;
   }
 
-  /* 星球缓慢自转般的浮动 */
-  .orbart-core {
-    transform-origin: 80px 80px;
-    animation: orbart-float 6s ease-in-out infinite;
-  }
-
-  .orbart-highlight {
-    fill: #ffffff;
-    opacity: 0.35;
-    animation: orbart-float 6s ease-in-out infinite;
-  }
-
-  .orbart-detail {
-    stroke: var(--brand-200);
-    stroke-width: 1.6;
-    stroke-linecap: round;
+  &__dial-ring {
+    stroke: var(--orb-dial-stroke);
+    stroke-width: 0.9;
+    stroke-dasharray: 2 6;
     opacity: 0.55;
   }
 
-  /* 卫星：绕中心公转 */
-  .orbart-orbit {
-    transform-origin: 80px 80px;
-    animation: orbart-revolve 9s linear infinite;
+  &__tick {
+    stroke: var(--orb-tick-stroke);
+    stroke-width: 1;
+    stroke-linecap: round;
+    opacity: 0.42;
+
+    &.is-cardinal {
+      stroke: var(--orb-tick-cardinal);
+      stroke-width: 1.4;
+      opacity: 0.78;
+    }
   }
 
-  .orbart-sat {
-    fill: var(--accent);
+  /* 异步遥测断弧 */
+  &__telemetry {
+    transform-origin: 100px 100px;
+    animation: orbart-spin-ccw 38s linear infinite;
   }
 
-  .orbart-sat-glow {
-    fill: var(--accent-ring);
-    opacity: 0.5;
+  &__arc {
+    stroke-linecap: round;
+
+    &--outer {
+      stroke: var(--orb-orbit-accent);
+      stroke-width: 1.1;
+      stroke-dasharray: 42 28 14 48 64 230;
+      opacity: 0.36;
+    }
+
+    &--inner {
+      stroke: var(--orb-orbit-bright);
+      stroke-width: 0.95;
+      stroke-dasharray: 28 60 18 110 24 98;
+      opacity: 0.32;
+    }
   }
 
-  /* 星点闪烁（错峰） */
-  .orbart-spark {
-    fill: var(--brand-400);
+  /* 倾斜 3D 轨道平面 */
+  &__plane {
+    stroke-width: 1.25;
+    stroke-linecap: round;
+
+    &--a {
+      opacity: 0.78;
+    }
+
+    &--b {
+      stroke-dasharray: 180 14 32 14;
+      opacity: 0.58;
+    }
+  }
+
+  /* 中心悬浮星核组 */
+  &__core-group {
+    transform-origin: 100px 100px;
+    animation: orbart-core-float 5.6s ease-in-out infinite;
+  }
+
+  &__core-halo {
+    transform-origin: 100px 100px;
+    animation: orbart-aura-breathe 4.4s ease-in-out infinite;
+  }
+
+  &__sphere-rim {
+    stroke-width: 1.4;
+  }
+
+  &__specular {
+    fill: var(--orb-specular);
+    opacity: 0.34;
+  }
+
+  &__inner-arc {
+    stroke: var(--orb-specular);
+    stroke-width: 1.3;
+    stroke-linecap: round;
+    opacity: 0.28;
+  }
+
+  &__reticle {
+    stroke: var(--orb-specular);
+    stroke-width: 0.75;
+    stroke-dasharray: 2 4;
+    opacity: 0.36;
+  }
+
+  &__star {
+    transform-origin: 100px 100px;
+    animation: orbart-star-pulse 4.8s ease-in-out infinite;
+  }
+
+  &__nucleus {
+    fill: var(--orb-specular);
+    opacity: 0.95;
+  }
+
+  /* 三颗多 Agent 协作卫星节点 */
+  &__orbit {
+    transform-origin: 100px 100px;
+
+    &--primary {
+      animation: orbart-spin-cw 13s linear infinite;
+    }
+
+    &--secondary {
+      animation: orbart-spin-ccw 19s linear infinite;
+    }
+
+    &--tertiary {
+      animation: orbart-spin-cw 29s linear infinite;
+    }
+  }
+
+  &__node-halo {
+    fill: var(--orb-node-primary);
+    opacity: 0.22;
+
+    &--soft {
+      fill: var(--orb-node-secondary);
+      opacity: 0.2;
+    }
+  }
+
+  &__node {
+    &--primary {
+      fill: var(--orb-node-primary);
+    }
+
+    &--secondary {
+      fill: var(--orb-node-secondary);
+    }
+
+    &--tertiary {
+      fill: var(--orb-node-tertiary);
+      opacity: 0.85;
+    }
+  }
+
+  /* 错峰闪烁星点 */
+  &__glint {
+    fill: var(--orb-glint);
     transform-box: fill-box;
     transform-origin: center;
-    animation: orbart-twinkle 2.8s ease-in-out infinite;
+    animation: orbart-glint-twinkle 3.2s ease-in-out infinite;
 
     &--1 {
       animation-delay: 0s;
     }
 
     &--2 {
-      fill: var(--brand-300);
-      animation-delay: 0.9s;
+      fill: var(--orb-orbit-bright);
+      animation-delay: 1.1s;
     }
 
     &--3 {
-      animation-delay: 1.7s;
+      animation-delay: 2.1s;
     }
+
+    &--dot {
+      fill: var(--orb-orbit-bright);
+      animation-duration: 2.6s;
+      animation-delay: 0.6s;
+    }
+  }
+
+  &.is-static * {
+    animation: none !important;
   }
 }
 
-@keyframes orbart-breathe {
+/* 暗色模式令牌修正：全局 --brand-500/700 在暗色下偏亮，深部改用 --brand-100/200 保持宝石立体感 */
+[data-theme='dark'] .orbart {
+  --orb-aura-inner: var(--brand-400);
+  --orb-aura-mid: var(--info-500);
+  --orb-core-bright: var(--info-400);
+  --orb-core-mid: var(--brand-400);
+  --orb-core-deep: var(--brand-100);
+  --orb-star-light: #ffffff;
+  --orb-star-mid: var(--brand-700);
+  --orb-star-shade: var(--brand-300);
+  --orb-orbit-accent: var(--brand-400);
+  --orb-orbit-bright: var(--info-400);
+  --orb-node-primary: var(--brand-500);
+  --orb-node-secondary: var(--info-400);
+  --orb-node-tertiary: var(--brand-300);
+  --orb-glint: var(--brand-500);
+}
+
+@keyframes orbart-aura-breathe {
   0%,
   100% {
-    transform: scale(1);
-    opacity: 0.7;
+    transform: scale(0.96);
+    opacity: 0.72;
   }
 
   50% {
-    transform: scale(1.07);
+    transform: scale(1.05);
     opacity: 1;
   }
 }
 
-@keyframes orbart-float {
+@keyframes orbart-core-float {
   0%,
   100% {
     transform: translateY(0);
   }
 
   50% {
-    transform: translateY(-3px);
+    transform: translateY(-3.5px);
   }
 }
 
-@keyframes orbart-revolve {
+@keyframes orbart-star-pulse {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.92;
+  }
+
+  50% {
+    transform: scale(1.04);
+    opacity: 1;
+  }
+}
+
+@keyframes orbart-spin-cw {
   from {
     transform: rotate(0deg);
   }
@@ -119,16 +283,26 @@
   }
 }
 
-@keyframes orbart-twinkle {
+@keyframes orbart-spin-ccw {
+  from {
+    transform: rotate(360deg);
+  }
+
+  to {
+    transform: rotate(0deg);
+  }
+}
+
+@keyframes orbart-glint-twinkle {
   0%,
   100% {
-    opacity: 0.25;
-    transform: scale(0.75);
+    opacity: 0.22;
+    transform: scale(0.72);
   }
 
   50% {
-    opacity: 1;
-    transform: scale(1.1);
+    opacity: 0.96;
+    transform: scale(1.12);
   }
 }
 

@@ -1,0 +1,133 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
+  <defs>
+    <!-- 陶瓷白超椭圆底板渐变（纯净无噪点） -->
+    <linearGradient id="bgTile" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF"/>
+      <stop offset="68%" stop-color="#F8F9FB"/>
+      <stop offset="100%" stop-color="#ECEEF3"/>
+    </linearGradient>
+
+    <!-- 底板微弱边缘光泽 -->
+    <linearGradient id="tileRim" x1="512" y1="100" x2="512" y2="924" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.96"/>
+      <stop offset="50%" stop-color="#E2E6EE" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#CFD5E0" stop-opacity="0.88"/>
+    </linearGradient>
+
+    <!-- 曜石黑丝带渐变（冷调深曜石黑，零颗粒） -->
+    <linearGradient id="inkDark" x1="220" y1="180" x2="780" y2="820" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#232933"/>
+      <stop offset="52%" stop-color="#13171E"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </linearGradient>
+
+    <!-- 曜石黑底部折返稍亮一层，保留叠压层次 -->
+    <linearGradient id="inkDarkAlt" x1="300" y1="580" x2="620" y2="790" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#202630"/>
+      <stop offset="55%" stop-color="#12161D"/>
+      <stop offset="100%" stop-color="#0A0D12"/>
+    </linearGradient>
+
+    <!-- 曜石黑圆点微光泽渐变 -->
+    <radialGradient id="inkOrb" cx="38%" cy="30%" r="74%">
+      <stop offset="0%" stop-color="#29313D"/>
+      <stop offset="52%" stop-color="#13171E"/>
+      <stop offset="100%" stop-color="#090C11"/>
+    </radialGradient>
+
+    <!-- 拉丝银灰丝带（右上至右竖段） -->
+    <linearGradient id="silverTR" x1="512" y1="170" x2="770" y2="480" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C0C5CE"/>
+      <stop offset="58%" stop-color="#A1A6B0"/>
+      <stop offset="100%" stop-color="#767C87"/>
+    </linearGradient>
+
+    <!-- 拉丝银灰丝带（左下弯折） -->
+    <linearGradient id="silverBL" x1="250" y1="410" x2="320" y2="690" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BCC1CA"/>
+      <stop offset="52%" stop-color="#989EA8"/>
+      <stop offset="100%" stop-color="#6F7580"/>
+    </linearGradient>
+
+    <!-- 中心银灰尾翼 -->
+    <linearGradient id="silverTail" x1="520" y1="490" x2="655" y2="610" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#BCC1CA"/>
+      <stop offset="100%" stop-color="#9399A4"/>
+    </linearGradient>
+
+    <!-- macOS 底板柔和阴影 -->
+    <filter id="tileShadow" x="-12%" y="-10%" width="124%" height="128%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0F172A" flood-opacity="0.16"/>
+      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#0F172A" flood-opacity="0.08"/>
+    </filter>
+
+    <!-- Logo 立体悬浮阴影 -->
+    <filter id="logoShadow" x="-14%" y="-14%" width="128%" height="132%">
+      <feDropShadow dx="0" dy="14" stdDeviation="16" flood-color="#0F172A" flood-opacity="0.18"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#0F172A" flood-opacity="0.10"/>
+    </filter>
+
+    <!-- 局部折返叠压阴影 -->
+    <filter id="foldShadow" x="-22%" y="-22%" width="144%" height="144%">
+      <feDropShadow dx="3" dy="6" stdDeviation="7" flood-color="#000000" flood-opacity="0.30"/>
+    </filter>
+
+    <!-- 六边形丝带环形遮罩（内六边形底部自然顺滑过渡至 80px 右下底臂） -->
+    <mask id="hexRingMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#000000"/>
+      <path d="M 447.91 208.03 Q 512.00 171.03 576.09 208.03 L 734.54 299.51 Q 798.63 336.51 798.63 410.51 L 798.63 593.49 Q 798.63 667.49 734.54 704.49 L 576.09 795.97 Q 512.00 832.97 447.91 795.97 L 289.46 704.49 Q 225.37 667.49 225.37 593.49 L 225.37 410.51 Q 225.37 336.51 289.46 299.51 Z" fill="#FFFFFF"/>
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="#000000"/>
+      <circle cx="744.63" cy="638.00" r="85.00" fill="#000000"/>
+    </mask>
+
+    <!-- 中心银灰尾翼遮罩（与右下圆点同心凹弧留白） -->
+    <mask id="tailMask" maskUnits="userSpaceOnUse" x="0" y="0" width="1024" height="1024">
+      <rect width="1024" height="1024" fill="#FFFFFF"/>
+      <circle cx="744.63" cy="638.00" r="130.00" fill="#000000"/>
+    </mask>
+  </defs>
+
+  <!-- 1. macOS Big Sur+ 规范陶瓷白超椭圆底板 -->
+  <g filter="url(#tileShadow)">
+    <rect x="100" y="100" width="824" height="824" rx="185" fill="url(#bgTile)"/>
+    <rect x="101.5" y="101.5" width="821" height="821" rx="183.5" stroke="url(#tileRim)" stroke-width="3"/>
+  </g>
+
+  <!-- 2. Astra 折叠六边形丝带核心（纯矢量无噪点） -->
+  <g transform="translate(99.84 99.84) scale(0.8050)" filter="url(#logoShadow)">
+    <!-- 2a. 中心银灰尾翼 -->
+    <g mask="url(#tailMask)">
+      <path d="M 485.00 527.84 L 666.87 632.84 L 712.87 553.16 L 531.00 448.16 Z" fill="url(#silverTail)"/>
+    </g>
+
+    <!-- 2b. 六边形丝带环 -->
+    <g mask="url(#hexRingMask)">
+      <!-- 银灰金属底层 -->
+      <rect x="0" y="0" width="512" height="1024" fill="url(#silverBL)"/>
+      <rect x="512" y="0" width="512" height="1024" fill="url(#silverTR)"/>
+
+      <!-- 银灰内缘极细高光 -->
+      <path d="M 484.29 320.97 Q 512.00 304.97 539.71 320.97 L 654.92 387.49 Q 682.63 403.49 682.63 435.49 L 682.63 610.08 Q 682.63 642.08 654.92 658.08 L 575.71 703.81 Q 548.00 719.81 520.29 703.81 L 369.08 616.51 Q 341.37 600.51 341.37 568.51 L 341.37 435.49 Q 341.37 403.49 369.08 387.49 Z" fill="none" stroke="#FFFFFF" stroke-width="5" stroke-opacity="0.38"/>
+
+      <!-- 曜石黑：右下底臂 (V3 -> V2, 顺滑收细至 80px) -->
+      <path d="M 537.68 850.48 L 818.27 688.48 L 732.27 539.52 L 451.68 701.52 Z" fill="url(#inkDark)"/>
+
+      <!-- 曜石黑：右侧竖段折返 -->
+      <path d="M 816.63 355.00 C 792.63 418.00, 718.63 436.00, 666.63 472.00 L 666.63 640.00 L 816.63 640.00 Z" fill="url(#inkDark)" filter="url(#foldShadow)"/>
+
+      <!-- 曜石黑：左下至底部圆头胶囊 (V4 -> V3) -->
+      <path d="M 286.38 702.71 L 478.43 813.59 A 58.00 58.00 0 0 0 536.43 713.13 L 344.38 602.25 A 58.00 58.00 0 0 0 286.38 702.71 Z" fill="url(#inkDarkAlt)" filter="url(#foldShadow)"/>
+
+      <!-- 曜石黑：左上至顶部圆头丝带 (左折返 -> V5 -> V0) -->
+      <path d="M 209.37 540.00 C 231.37 468.00, 299.37 428.00, 341.37 403.49 L 534.14 292.19 A 58.00 58.00 0 0 0 476.14 191.73 L 209.37 324.51 L 209.37 540.00 Z" fill="url(#inkDark)" filter="url(#foldShadow)"/>
+    </g>
+
+    <!-- 2c. 中心曜石黑圆点 -->
+    <circle cx="508.00" cy="488.00" r="76.00" fill="url(#inkOrb)" filter="url(#foldShadow)"/>
+    <circle cx="508.00" cy="488.00" r="74.50" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2"/>
+
+    <!-- 2d. 右下角独立曜石黑圆点 -->
+    <circle cx="744.63" cy="638.00" r="68.00" fill="url(#inkOrb)" filter="url(#foldShadow)"/>
+    <circle cx="744.63" cy="638.00" r="66.50" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="2"/>
+  </g>
+</svg>
